@@ -18,6 +18,7 @@ import 'pixel.dart';
 import 'seats.dart';
 import 'extras.dart';
 import 'faces.dart';
+import 'fields.dart';
 import 'perf.dart';
 import 'fullscreen.dart';
 import 'store.dart';
@@ -286,6 +287,7 @@ class _CardViewState extends State<CardView> {
                       ink: codeInkOf(c),
                       paper: codePaperOf(c),
                     ),
+                    FieldsPanel(store: store, card: c, onlyBig: true),
                   ],
                   if (alert != null) ...[
                     const SizedBox(height: 10),
@@ -334,6 +336,7 @@ class _CardViewState extends State<CardView> {
                   ]),
                   const SizedBox(height: 14),
                   ..._typePanels(c),
+                  FieldsPanel(store: store, card: c),
                   if (c.note.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Panel(

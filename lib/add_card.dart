@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'editions.dart';
 import 'faces.dart';
+import 'fields.dart';
 import 'files.dart';
 import 'pixel.dart';
 import 'sounds.dart';
@@ -95,6 +96,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
+  List<Map<String, dynamic>> _custom = [];
   bool _nameWheel = false;
   String _iconMode = 'type'; // type | draw | picture
   List<String> _iconRows = List.filled(12, '............');
@@ -128,6 +130,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _finish = e.s('finish', 'gradient');
       _font = e.s('font', 'modern');
       _corners = e.s('corners', 'round');
+      _custom = fieldsOf(e);
       _edition = e.s('edition', 'base');
       _seal = e.s('seal', 'none');
       _stickers = stickersOf(e).toList();
@@ -436,6 +439,11 @@ class _AddCardPageState extends State<AddCardPage> {
     data['edition'] = _edition;
     data['seal'] = _seal;
     data['stickers'] = _stickers;
+    if (_custom.isEmpty) {
+      data.remove('fields');
+    } else {
+      data['fields'] = _custom;
+    }
     putStr('backText');
     data['font'] = _font;
     data['corners'] = _corners;
@@ -490,6 +498,11 @@ class _AddCardPageState extends State<AddCardPage> {
     data['edition'] = _edition;
     data['seal'] = _seal;
     data['stickers'] = _stickers;
+    if (_custom.isEmpty) {
+      data.remove('fields');
+    } else {
+      data['fields'] = _custom;
+    }
     data['font'] = _font;
     data['corners'] = _corners;
     if (_nameColor == null) {
@@ -1121,6 +1134,13 @@ class _AddCardPageState extends State<AddCardPage> {
           decoration: const InputDecoration(
               labelText: 'NOTE (OPTIONAL)',
               hintText: 'Locker number, what you usually order…'),
+        ),
+        const SizedBox(height: 12),
+        FieldsEditor(
+          fields: _custom,
+          color: _main,
+          cardType: t,
+          onChanged: (l) => setState(() => _custom = l),
         ),
       ],
     );

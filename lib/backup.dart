@@ -195,7 +195,7 @@ Future<void> runBackup(BuildContext context, Store store) async {
   try {
     final bytes = await _busy(context, pw.isEmpty ? 'PACKING…' : 'ENCRYPTING ON YOUR PHONE…', () async {
       final json = jsonEncode(await _pack(store, store.all));
-      return pw.isEmpty ? plainCounter(json) : encryptBackup(json, pw);
+      return pw.isEmpty ? plainCounter(json) : await encryptBackup(json, pw);
     });
     final now = DateTime.now();
     final uri = await FilePicker.saveFile(

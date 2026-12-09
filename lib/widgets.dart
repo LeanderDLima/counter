@@ -249,12 +249,14 @@ class PixPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cell = size.width / 16;
+    final n = math.sqrt(pix.length).round();
+    if (n == 0) return;
+    final cell = size.width / n;
     final p = Paint();
-    for (var i = 0; i < 256; i++) {
+    for (var i = 0; i < n * n; i++) {
       p.color = Color(pix[i]);
       canvas.drawRect(
-          Rect.fromLTWH((i % 16) * cell, (i ~/ 16) * cell, cell + 0.4, cell + 0.4), p);
+          Rect.fromLTWH((i % n) * cell, (i ~/ n) * cell, cell + 0.4, cell + 0.4), p);
     }
   }
 
@@ -264,15 +266,15 @@ class PixPainter extends CustomPainter {
 
 /// Shrinks a picture to 16x16 and snaps every colour to a small palette so
 /// it looks like pixel art. All on the phone.
-Future<List<int>?> pixelate(Uint8List bytes) async {
+Future<List<int>?> pixelate(Uint8List bytes, {int size = 16, int levels = 5}) async {
   try {
-    final codec = await dui.instantiateImageCodec(bytes, targetWidth: 16, targetHeight: 16);
+    final codec = await dui.instantiateImageCodec(bytes, targetWidth: size, targetHeight: size);
     final frame = await codec.getNextFrame();
     final data = await frame.image.toByteData(format: dui.ImageByteFormat.rawRgba);
     if (data == null) return null;
     final out = <int>[];
-    for (var i = 0; i < 256; i++) {
-      int q(int v) => ((v / 255 * 5).round() * 51).clamp(0, 255);
+    for (var i = 0; i < size * size; i++) {
+      int q(int v) => ((v / 255 * levels).round() * (255 / levels)).round().clamp(0, 255);
       final r = q(data.getUint8(i * 4));
       final g = q(data.getUint8(i * 4 + 1));
       final b = q(data.getUint8(i * 4 + 2));
@@ -287,7 +289,8 @@ Future<List<int>?> pixelate(Uint8List bytes) async {
 
 /// Draw your own 12x12 icon: tap or drag to paint, tap a painted cell to erase.
 class PixelEditor extends StatefulWidget {
-  const PixelEditor({super.key, required this.rows, required this.onChanged, this.color = Pal.ink});
+  const PixelEditor({super.key, required this.rows, required this.onChanged, this.color = Pal.ink, this.size = 12});
+  final int size;
   final List<String> rows;
   final ValueChanged<List<String>> onChanged;
   final Color color;
@@ -297,20 +300,21 @@ class PixelEditor extends StatefulWidget {
 }
 
 class _PixelEditorState extends State<PixelEditor> {
-  late List<List<bool>> _g = _from(widget.rows);
+  late List<List<bool>> _g = _from(widget.rows, widget.size);
   bool _paint = true;
 
-  static List<List<bool>> _from(List<String> rows) => List.generate(
-      12, (y) => List.generate(12, (x) => y < rows.length && x < rows[y].length && rows[y][x] != '.'));
+  static List<List<bool>> _from(List<String> rows, int n) => List.generate(
+      n, (y) => List.generate(n, (x) => y < rows.length && x < rows[y].length && rows[y][x] != '.'));
 
   void _emit() => widget.onChanged([
         for (final r in _g) r.map((b) => b ? '#' : '.').join(),
       ]);
 
   void _at(Offset p, double w, {bool start = false}) {
-    final cell = w / 12;
+    final n = widget.size;
+    final cell = w / n;
     final x = (p.dx / cell).floor(), y = (p.dy / cell).floor();
-    if (x < 0 || y < 0 || x > 11 || y > 11) return;
+    if (x < 0 || y < 0 || x > n - 1 || y > n - 1) return;
     if (start) _paint = !_g[y][x];
     if (_g[y][x] == _paint) return;
     setState(() => _g[y][x] = _paint);
@@ -345,11 +349,12 @@ class _EditorPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cell = size.width / 12;
+    final n = g.length;
+    final cell = size.width / n;
     final on = Paint()..color = color;
     final off = Paint()..color = Pal.surface2;
-    for (var y = 0; y < 12; y++) {
-      for (var x = 0; x < 12; x++) {
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
         canvas.drawRect(
             Rect.fromLTWH(x * cell + 1, y * cell + 1, cell - 2, cell - 2), g[y][x] ? on : off);
       }
