@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="site/shots/hero.webp" width="420" alt="COUNTER on a phone: the cards list and a movie ticket">
+  <a href="https://leanderdlima.github.io/counter/"><img src="docs/banner.png" alt="COUNTER: Cards. Tickets. No signal." width="100%"></a>
 </p>
 
-<h1 align="center">COUNTER</h1>
+<h1 align="center"><img src="docs/logo.svg" width="34" valign="middle"> COUNTER</h1>
 
 <p align="center">
   <b>Every card, ticket and pass in one offline Android wallet.</b><br>
@@ -27,11 +27,12 @@ no way to reach the network, and the build fails if that permission ever sneaks 
 ## What it looks like
 
 <p align="center">
-  <img src="site/shots/today.webp" width="200" alt="Today tab: a daily receipt">
-  <img src="site/shots/home.webp" width="200" alt="Cards list">
-  <img src="site/shots/ticket.webp" width="200" alt="A movie ticket on the day">
-  <img src="site/shots/stamps.webp" width="200" alt="Coffee stamp card">
+  <img src="docs/app-today.png" width="260" alt="The Today tab in COUNTER: a daily receipt">
+  &nbsp;&nbsp;
+  <img src="docs/monitor.png" width="330" alt="Network monitor: 0 bytes uploaded, the app's permissions">
 </p>
+
+<p align="center"><img src="docs/features.png" width="100%" alt="COUNTER features"></p>
 
 ## What it does
 
@@ -84,8 +85,7 @@ A Flutter app (`lib/`). The Android project is generated in GitHub Actions with 
 tile, home-screen widget and file handling. Every push to `main` builds both APKs, checks them for the
 INTERNET permission and publishes a release.
 
-The website lives in `site/` and is published with GitHub Pages. Its screenshots are taken from the
-DEV build on an emulator in CI (`tool/screens.sh`).
+The website lives in `site/` and is published with GitHub Pages from the `gh-pages` branch.
 
 Fonts: Inter Tight and Silkscreen, both under the SIL Open Font License (see `assets/fonts`).
 

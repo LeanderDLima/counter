@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COUNTER · Every card. No signal needed.</title>
+<meta name="description" content="COUNTER keeps your loyalty cards, tickets and passes on your phone. No internet permission, no accounts, no trackers. Open source.">
+<meta property="og:title" content="COUNTER · Every card. No signal needed.">
+<meta property="og:description" content="Every loyalty card, stamp card, membership and ticket in one offline Android app. No account, no internet permission. Open source.">
+<meta property="og:url" content="https://leanderdlima.github.io/counter/">
+<meta property="og:image" content="https://leanderdlima.github.io/counter/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://leanderdlima.github.io/counter/og.png">
+<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/vt.woff" as="font" type="font/woff" crossorigin>
+<style>
+@font-face { font-family: Inter; src: url(fonts/inter.woff) format('woff'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: VT; src: url(fonts/vt.woff) format('woff'); font-display: swap; }
+@font-face { font-family: Silk; src: url(fonts/silk.woff) format('woff'); font-display: swap; }
+:root { --ink: #F2EFE8; --muted: #8C8880; --line: #1F1D24; --tile: #0F0E12; --red: #E5484D; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #000; color: var(--ink); font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+nav { position: sticky; top: 0; z-index: 10; background: rgba(0,0,0,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+nav .wrap { display: flex; align-items: center; gap: 28px; height: 74px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand .logo { width: 32px; height: 32px; }
+.brand .wmt { font-size: 30px !important; line-height: 1 !important; }
+.wm { display: inline-flex; align-items: center; gap: .18em; white-space: nowrap; vertical-align: -.12em; }
+.wm .logo { width: .95em; height: .95em; }
+.wmt { font-family: VT, monospace !important; font-weight: 400 !important; font-size: 1.2em; line-height: .8; letter-spacing: .02em !important; color: var(--ink) !important; text-transform: none !important; background: none !important; padding: 0 !important; margin: 0 !important; display: inline !important; }
+.brand .mark { width: 30px; height: 30px; background: var(--ink); border-radius: 7px; display: grid; place-items: center; }
+.brand .mark svg { width: 20px; height: 20px; }
+.links { margin-left: auto; display: flex; gap: 28px; color: var(--muted); font-size: 16px; }
+.links a { text-decoration: none; } .links a:hover { color: var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: 999px; font-size: 18px; font-weight: 500; text-decoration: none; border: 1.5px solid var(--ink); transition: transform .15s ease, background .15s ease; }
+.btn:hover { transform: translateY(-1px); }
+.btn.solid { background: var(--ink); color: #000; }
+.btn.small { padding: 9px 18px; font-size: 15px; }
+.hero { display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; min-height: min(88vh, 780px); gap: 40px; padding-top: 40px; padding-bottom: 60px; }
+.hero h1 { font-size: clamp(64px, 9.5vw, 132px); line-height: .9; letter-spacing: -.055em; font-weight: 500; margin: 0 0 30px; }
+.hero p.sub { font-size: clamp(20px, 2.3vw, 28px); color: var(--muted); margin: 0 0 34px; letter-spacing: -.01em; }
+.cta { display: flex; gap: 14px; flex-wrap: wrap; }
+.hero .shotwrap { position: relative; display: flex; justify-content: center; }
+.hero .shotwrap::before { content: ""; position: absolute; inset: 12% 8%; background: radial-gradient(closest-side, rgba(229,72,77,.45), transparent); filter: blur(40px); }
+.heroimg { position: relative; width: min(380px, 100%); transform: rotate(-4deg); filter: drop-shadow(0 40px 60px rgba(0,0,0,.6)); }
+.kicker { font-family: Silk, monospace; font-size: 12px; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; margin-bottom: 18px; }
+.kicker b { color: #000; background: var(--red); padding: 3px 8px; border-radius: 4px; font-weight: 400; margin-right: 10px; }
+section { padding: 90px 0; }
+h2 { font-size: clamp(48px, 6.5vw, 88px); letter-spacing: -.05em; line-height: .95; font-weight: 500; margin: 0 0 22px; }
+p.lede { font-size: clamp(19px, 2vw, 26px); color: var(--muted); max-width: 760px; margin: 0 0 54px; line-height: 1.35; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 46px 34px; }
+.tile { margin: 0; }
+.tile .art { aspect-ratio: 1.5; background: var(--tile); border-radius: 22px; display: grid; place-items: center; overflow: hidden; }
+.tile .art .ill { width: 100%; height: 100%; }
+.ill { width: 62%; height: 62%; }
+.tile figcaption { margin-top: 16px; font-size: 19px; line-height: 1.35; color: var(--muted); letter-spacing: -.01em; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 34px; margin: 10px 0 90px; }
+.stat { border-top: 1px solid var(--line); padding-top: 26px; }
+.stat b { display: block; font-size: clamp(44px, 6vw, 76px); font-weight: 500; letter-spacing: -.05em; line-height: 1; }
+.stat span { display: block; margin: 12px 0 34px; color: var(--muted); font-size: 17px; }
+.tile figcaption b { color: var(--ink); font-weight: 500; }
+.gallery { display: flex; gap: 26px; overflow-x: auto; padding: 10px 28px 30px; scroll-snap-type: x mandatory; max-width: 1240px; margin: 0 auto; }
+.gallery::-webkit-scrollbar { height: 6px; } .gallery::-webkit-scrollbar-thumb { background: #222; border-radius: 3px; }
+.g { margin: 0; flex: 0 0 260px; scroll-snap-align: start; }
+.g img { width: 100%; display: block; filter: drop-shadow(0 24px 40px rgba(0,0,0,.7)); }
+.g figcaption { margin-top: 14px; color: var(--muted); font-size: 16px; text-align: center; }
+.privacy { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: start; }
+.rows .r { padding: 26px 0; border-top: 1px solid var(--line); font-size: 21px; line-height: 1.45; color: var(--muted); }
+.rows .r:last-child { border-bottom: 1px solid var(--line); }
+.rows .r b { color: var(--ink); font-weight: 500; }
+.panel { background: var(--tile); border-radius: 26px; padding: 34px; position: sticky; top: 110px; }
+.panel .tag { font-family: Silk, monospace; font-size: 11px; color: var(--muted); letter-spacing: .12em; }
+.panel .big { font-family: VT, monospace; font-size: clamp(90px, 12vw, 150px); line-height: .85; margin: 18px 0 6px; }
+.panel .unit { font-family: Silk, monospace; font-size: 13px; color: var(--red); letter-spacing: .1em; }
+.perm { margin-top: 28px; font-family: VT, monospace; font-size: 22px; color: var(--muted); line-height: 1.5; }
+.perm .ok { color: var(--ink); } .perm .no { color: var(--red); text-decoration: line-through; }
+.fgroup { font-size: 40px; letter-spacing: -.04em; font-weight: 500; margin: 70px 0 10px; }
+.frow { display: grid; grid-template-columns: 260px 1fr 80px; gap: 20px; padding: 24px 0; border-top: 1px solid var(--line); font-size: 21px; align-items: baseline; }
+.fname { font-weight: 500; } .fdesc { color: var(--muted); } .fcode { text-align: right; color: var(--muted); font-size: 17px; }
+.dl { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; }
+details { border-top: 1px solid var(--line); padding: 22px 0; }
+details:last-child { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; font-size: 21px; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--muted); font-family: VT, monospace; font-size: 30px; line-height: .7; }
+details[open] summary::after { content: "–"; }
+details p { color: var(--muted); font-size: 18px; line-height: 1.5; margin: 14px 0 0; max-width: 560px; }
+.steps { counter-reset: s; }
+.steps div { display: flex; gap: 18px; padding: 18px 0; border-top: 1px solid var(--line); font-size: 19px; color: var(--muted); }
+.steps div::before { counter-increment: s; content: counter(s, decimal-leading-zero); font-family: VT, monospace; font-size: 30px; color: var(--ink); line-height: .9; }
+.ending { text-align: left; padding: 140px 0 120px; }
+.ending h2 { font-size: clamp(56px, 8.4vw, 120px); max-width: 1000px; }
+.bars { margin-top: 56px; max-width: 880px; }
+.bar { display: grid; grid-template-columns: 220px 1fr 80px; gap: 20px; align-items: center; padding: 18px 0; border-top: 1px solid var(--line); font-size: 19px; }
+.bar .track { height: 14px; background: repeating-linear-gradient(90deg, #1A1820 0 10px, transparent 10px 13px); }
+.bar .fill { height: 14px; background: repeating-linear-gradient(90deg, var(--ink) 0 10px, transparent 10px 13px); }
+.bar.song .fill { background: repeating-linear-gradient(90deg, #4A4752 0 10px, transparent 10px 13px); }
+.bar .mb { text-align: right; color: var(--muted); font-family: VT, monospace; font-size: 26px; }
+footer { border-top: 1px solid var(--line); padding: 40px 0 60px; color: var(--muted); font-size: 15px; }
+footer .wrap { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+footer .sp { margin-left: auto; }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (max-width: 960px) {
+  .hero { grid-template-columns: 1fr; min-height: auto; padding-top: 14px; gap: 30px; }
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  .privacy, .dl { grid-template-columns: 1fr; }
+  .panel { position: static; }
+  .frow { grid-template-columns: 1fr 60px; } .fdesc { grid-column: 1 / -1; grid-row: 2; }
+  .links { display: none; }
+  nav .btn:not(.solid) { display: none; }
+  nav .btn.solid { margin-left: auto; }
+  .bar { grid-template-columns: 1fr 70px; } .bar .track { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 960px) { .tiles { grid-template-columns: repeat(2, 1fr); gap: 34px 18px; } .stats { grid-template-columns: 1fr 1fr; gap: 0 22px; } }
+@media (max-width: 560px) { .wrap { padding: 0 20px; } .tile .art { border-radius: 16px; } .tile figcaption { font-size: 16px; margin-top: 12px; } }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+
+/* live receipt */
+.rcpt-wrap { position: relative; display: flex; justify-content: center; }
+.rcpt-wrap::before { content: ""; position: absolute; inset: 10% 6%; background: radial-gradient(closest-side, rgba(229,72,77,.35), transparent); filter: blur(50px); }
+.printer { position: relative; width: min(380px, 92%); }
+.slot { height: 14px; background: #1b1a20; border-radius: 8px; box-shadow: inset 0 3px 6px #000; position: relative; z-index: 2; }
+.rcpt { margin: 0 !important; --zig: polygon(0 0,100% 0,100% calc(100% - 8px),95% 100%,90% calc(100% - 8px),85% 100%,80% calc(100% - 8px),75% 100%,70% calc(100% - 8px),65% 100%,60% calc(100% - 8px),55% 100%,50% calc(100% - 8px),45% 100%,40% calc(100% - 8px),35% 100%,30% calc(100% - 8px),25% 100%,20% calc(100% - 8px),15% 100%,10% calc(100% - 8px),5% 100%,0 calc(100% - 8px)); position: relative; margin: -6px 12px 0; background: #FBF3E4; color: #16141A; font-family: VT, monospace; font-size: 22px; line-height: 1.12;
+  padding: 26px 22px 34px; clip-path: var(--zig);
+}
+.feed { clip-path: inset(0 0 100% 0); margin: -6px 12px 0; }
+.feed.go { animation: print 2.2s steps(22) .1s both; }
+@keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-40px); } to { clip-path: inset(0 0 -20px 0); transform: none; } }
+.rcpt .c { text-align: center; } .rcpt .t { font-family: Silk, monospace; font-size: 12px; letter-spacing: .08em; margin: 4px 0 2px; }
+.rcpt .f { color: #7A746B; } .rcpt .r { display: flex; gap: 6px; } .rcpt .r i { flex: 1; border-bottom: 3px dotted #B9B1A4; margin-bottom: 6px; }
+.rcpt .hr { border-top: 2px dashed #B9B1A4; margin: 10px 0; } .rcpt .red { color: #C8323A; }
+.rcpt .bc { height: 54px; margin-top: 8px; background: repeating-linear-gradient(90deg,#16141A 0 2px,transparent 2px 4px,#16141A 4px 7px,transparent 7px 9px,#16141A 9px 10px,transparent 10px 13px); }
+
+/* about */
+.about { font-size: clamp(30px, 4.4vw, 54px); line-height: 1.08; letter-spacing: -.035em; font-weight: 500; margin: 0 0 30px; max-width: 1100px; }
+.about span { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chips span { font-family: Silk, monospace; font-size: 11px; letter-spacing: .08em; color: var(--muted); border: 1px solid var(--line); padding: 8px 12px; border-radius: 99px; }
+/* how it works */
+.how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin-top: 10px; }
+.how > div { padding-top: 0; font-size: 19px; color: var(--muted); line-height: 1.4; }
+.how .sart { background: var(--tile); border-radius: 18px; aspect-ratio: 5 / 3; margin-bottom: 18px; overflow: hidden; } .how .sart svg { width: 100%; height: 100%; display: block; }
+.how b { display: block; font-family: Silk, monospace; font-weight: 400; font-size: 13px; color: var(--red); letter-spacing: .1em; margin-bottom: 14px; }
+.how strong { color: var(--ink); font-weight: 500; }
+
+/* play: stamp + tilt */
+.play { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+.playbox { background: var(--tile); border-radius: 22px; padding: 30px; min-height: 340px; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.playcap { margin-top: 16px; font-size: 19px; color: var(--muted); } .playcap b { color: var(--ink); font-weight: 500; }
+.scard { width: min(380px, 100%); background: #2B1D14; border: 2px solid #A87B54; border-radius: 16px; padding: 18px; }
+.scard .h { display: flex; justify-content: space-between; font-family: Silk, monospace; font-size: 12px; color: #E8D3BC; margin-bottom: 14px; letter-spacing: .06em; }
+.scard .g { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.st { aspect-ratio: 1; border-radius: 50%; border: 2px dashed #6E5440; cursor: pointer; display: grid; place-items: center; font-family: Silk, monospace; font-size: 10px; color: #E5484D; transition: transform .1s; }
+.st:hover { transform: scale(1.06); }
+.st.on { border: 2px solid #E8D3BC; background: repeating-conic-gradient(#E8D3BC 0 25%, #A87B54 0 50%) 0 0/6px 6px; animation: wob .45s cubic-bezier(.3,1.8,.5,1); }
+.st.free { border-color: #E5484D; }
+@keyframes wob { 0% { transform: scale(.4) rotate(-20deg); } 60% { transform: scale(1.18) rotate(6deg); } 100% { transform: none; } }
+.pop { position: absolute; font-family: Silk, monospace; font-size: 16px; color: #F5B14C; pointer-events: none; animation: pop .8s ease-out forwards; text-shadow: 0 2px 0 #000; }
+@keyframes pop { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-46px) scale(1.4); } }
+.shake { animation: shake .5s; } @keyframes shake { 20% { transform: rotate(-3deg) scale(1.04); } 40% { transform: rotate(3deg) scale(1.06); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(1deg); } }
+.burst { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.burst span { font-family: Silk, monospace; font-size: 30px; color: #fff; background: #E5484D; padding: 10px 18px; border-radius: 10px; box-shadow: 0 6px 0 #8E1F25; animation: boom .9s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes boom { 0% { transform: scale(0) rotate(-12deg); } 70% { transform: scale(1.1) rotate(3deg); } 100% { transform: scale(1) rotate(-2deg); } }
+.tiltstage { perspective: 900px; }
+.tcard { width: 300px; height: 190px; border-radius: 18px; position: relative; transform-style: preserve-3d; transition: transform .08s linear; background: linear-gradient(135deg, #1D1A24, #0E0D12); border: 1px solid #3A3742; box-shadow: 0 30px 50px rgba(0,0,0,.6); }
+.tcard .holo { position: absolute; inset: 0; border-radius: 18px; mix-blend-mode: color-dodge; opacity: .75;
+  background: repeating-linear-gradient(115deg, #E5484D 0 6%, #F5B14C 6% 12%, #7ED6A5 12% 18%, #7AA2F7 18% 24%, #C38FFF 24% 30%); background-size: 300% 300%;
+  -webkit-mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; }
+.tcard .shine { position: absolute; inset: 0; border-radius: 18px; background: radial-gradient(circle at var(--sx,50%) var(--sy,50%), rgba(255,255,255,.35), transparent 45%); }
+.tcard .nm { position: absolute; left: 20px; top: 18px; font-family: Silk, monospace; font-size: 14px; letter-spacing: .1em; }
+.tcard .ed { position: absolute; left: 20px; bottom: 18px; font-family: VT, monospace; font-size: 22px; color: var(--muted); }
+.tcard .seal { position: absolute; right: 18px; bottom: 16px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F2747A, #B4232B 60%, #7A1218); box-shadow: inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.4); display: grid; place-items: center; font-family: Silk, monospace; font-size: 15px; color: #FFD9DB; transform: translateZ(30px); }
+.tbtn { margin-top: 18px; font-family: Silk, monospace; font-size: 11px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; cursor: pointer; }
+
+/* secret chest */
+.secret { position: fixed; inset: 0; background: rgba(0,0,0,.86); display: none; place-items: center; z-index: 99; cursor: pointer; }
+.secret.on { display: grid; animation: fadein .3s; } @keyframes fadein { from { opacity: 0; } }
+.secret .in { text-align: center; }
+.secret svg { width: 220px; image-rendering: pixelated; }
+.secret .sprite { animation: peek 1s .35s cubic-bezier(.3,1.7,.5,1) both; }
+@keyframes peek { 0% { transform: translateY(30px); } 55% { transform: translateY(-4px); } 75% { transform: translateY(2px) rotate(-3deg); } 100% { transform: translateY(0) rotate(0); } }
+.secret .wave { transform-origin: 24px 25px; animation: wave .5s 1.3s ease-in-out 4 alternate; }
+@keyframes wave { to { transform: translate(-1px, -4px) rotate(-30deg); } }
+.secret p { font-family: Silk, monospace; color: #7ED6A5; font-size: 18px; letter-spacing: .08em; margin: 22px 0 6px; animation: fadein .4s 1.4s both; }
+.secret small { font-family: VT, monospace; color: var(--muted); font-size: 22px; animation: fadein .4s 1.7s both; display: block; }
+
+
+@media (max-width: 960px) { .how, .play { grid-template-columns: 1fr; } .tcard { width: 260px; height: 165px; }
+  .hero .rcpt-wrap { order: -1; margin: 0 0 10px; }
+  .printer { width: min(360px, 100%); }
+  .rcpt { font-size: clamp(16px, 4.6vw, 20px); padding: 18px 16px 26px; }
+  .rcpt .bc { height: 40px; } }
+@media (prefers-reduced-motion: reduce) { .feed, .feed.go { animation: none; clip-path: none; } }
+
+
+.mon { padding: 26px; }
+.mhead { display: flex; justify-content: space-between; font-family: Silk, monospace; font-size: 11px; letter-spacing: .12em; color: var(--muted); }
+.rec { color: var(--red); display: flex; align-items: center; gap: 7px; } .rec i { width: 8px; height: 8px; background: var(--red); border-radius: 50%; animation: blink 1.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#scope { width: 100%; height: auto; display: block; margin: 18px 0; border-radius: 12px; background: #08080A; image-rendering: pixelated; }
+.reads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.reads small { display: block; font-family: Silk, monospace; font-size: 9px; letter-spacing: .12em; color: var(--muted); }
+.reads b { font-family: VT, monospace; font-weight: 400; font-size: 40px; line-height: 1; }
+.reads div:first-child b { color: #7ED6A5; }
+.mani { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; font-family: VT, monospace; font-size: 21px; }
+.mani .mt { font-family: Silk, monospace; font-size: 9px; letter-spacing: .12em; color: var(--muted); margin-bottom: 6px; }
+.pr { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 6px 0; }
+.pr em { font-style: normal; color: var(--muted); font-size: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pr.off span { color: var(--muted); } .pr.no span { color: var(--red); text-decoration: line-through; } .pr.no em { color: var(--red); opacity: .75; }
+.sw { width: 34px; height: 18px; border-radius: 9px; background: #2A2830; position: relative; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #5A5662; }
+.sw.on { background: #2E5E45; } .sw.on::after { left: 19px; background: #7ED6A5; }
+.sw.lock { background: #3A1518; } .sw.lock::after { background: var(--red); border-radius: 2px; }
+
+
+.ticker { overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 16px 0; margin: 20px 0 0; background: #070709; }
+.tk { display: flex; gap: 26px; width: max-content; animation: tk 38s linear infinite; font-family: Silk, monospace; font-size: 13px; letter-spacing: .14em; color: var(--muted); }
+.tk i { font-style: normal; color: var(--red); }
+@keyframes tk { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .tk { animation: none; } }
+/* feature grid */
+.fgroup { display: flex; align-items: center; gap: 12px; }
+.fgroup::before { content: ""; width: 12px; height: 12px; background: var(--acc, var(--red)); }
+.fgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.fcard { background: var(--tile); border-radius: 18px; padding: 20px 20px 22px; position: relative; border-top: 3px solid var(--acc, var(--red)); }
+.fcard .fcode { position: absolute; right: 16px; top: 16px; font-family: Silk, monospace; font-size: 10px; color: var(--acc, var(--muted)); letter-spacing: .1em; }
+.fcard .fname { display: block; font-size: 20px; font-weight: 500; margin-bottom: 8px; padding-right: 40px; }
+.fcard .fdesc { display: block; color: var(--muted); font-size: 16px; line-height: 1.4; }
+@media (max-width: 960px) { .fgrid { grid-template-columns: 1fr 1fr; gap: 10px; } .fcard { padding: 16px 14px 18px; border-radius: 14px; } .fcard .fname { font-size: 16px; } .fcard .fdesc { font-size: 14px; } .fcard .fcode { font-size: 8px; right: 10px; top: 12px; } }
+
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="#top"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></a>
+  <div class="links"><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#specs">Specs</a><a href="#download">Download</a></div>
+  <a class="btn small solid" href="https://github.com/LeanderDLima/counter/releases/latest/download/COUNTER.apk">Android</a>
+  <a class="btn small" href="https://github.com/LeanderDLima/counter">GitHub</a>
+</div></nav>
+
+<main id="top">
+<div class="wrap hero">
+  <div>
+    <div class="kicker"><b>1.0</b>Open source · Android</div>
+    <h1>Cards.<br>Tickets.<br>No signal.</h1>
+    <p class="sub">Every card you carry. No signal needed.</p>
+    <div class="cta">
+      <a class="btn solid" href="https://github.com/LeanderDLima/counter/releases/latest/download/COUNTER.apk">Download for Android</a>
+      <a class="btn" href="https://github.com/LeanderDLima/counter">Read the code</a>
+    </div>
+  </div>
+  
+<div class="rcpt-wrap"><div class="printer"><div class="slot"></div>
+<div class="feed"><div class="rcpt" aria-label="A sample COUNTER daily receipt">
+  <div class="c t">COUNTER DAILY</div>
+  <div class="r"><span id="rDay">WED 9 DEC 2026</span><i></i><span id="rTime">09:41</span></div>
+  <div class="f">NO. <span id="rNo">20261209</span> · OFFLINE</div>
+  <div class="hr"></div>
+  <div class="t">TICKETS TODAY</div>
+  <div class="r"><span>MOVIE NIGHT</span><i></i><span id="rShow">20:30</span></div>
+  <div class="f">&nbsp;M-12 M-13 · <span class="red" id="rIn">IN 10:49</span></div>
+  <div class="hr"></div>
+  <div class="t">THIS WEEK</div>
+  <div class="r"><span>COFFEE</span><i></i><span>6/10</span></div>
+  <div class="r"><span>GYM</span><i></i><span>3/4 VISITS</span></div>
+  <div class="r"><span>POINTS WORTH</span><i></i><span>AED 27.80</span></div>
+  <div class="hr"></div>
+  <div class="t">YOU'LL PROBABLY NEED</div>
+  <div class="r"><span>SUPERMARKET</span><i></i><span>AROUND NOW</span></div>
+  <div class="bc"></div>
+  <div class="hr"></div>
+  <div class="c">*** NO SIGNAL NEEDED ***</div>
+  <div class="c f">THANK YOU FOR NOT UPLOADING</div>
+</div></div></div></div>
+
+</div>
+
+
+<div class="ticker" aria-hidden="true"><div class="tk">
+<span>NO ACCOUNT</span><i>✦</i><span>NO ADS</span><i>✦</i><span>NO TRACKERS</span><i>✦</i><span>NO SIGN-UP</span><i>✦</i><span>NO CLOUD</span><i>✦</i><span>NO SIGNAL NEEDED</span><i>✦</i><span>OPEN SOURCE</span><i>✦</i><span>MADE IN DUBAI</span><i>✦</i><span>NO ACCOUNT</span><i>✦</i><span>NO ADS</span><i>✦</i><span>NO TRACKERS</span><i>✦</i><span>NO SIGN-UP</span><i>✦</i><span>NO CLOUD</span><i>✦</i><span>NO SIGNAL NEEDED</span><i>✦</i><span>OPEN SOURCE</span><i>✦</i><span>MADE IN DUBAI</span><i>✦</i>
+</div></div>
+
+
+<section id="about"><div class="wrap">
+  <div class="kicker reveal">The short version</div>
+  <p class="about reveal">A wallet for everything you show at a counter. <span>Loyalty and points cards, coffee stamps, gym memberships, gift cards, library cards and tickets, in one app on your phone. No account, no sign-up, and no internet: your cards never leave the phone.</span></p>
+  <div class="chips reveal"><span>Points</span><span>Stamps</span><span>Memberships</span><span>Gift cards</span><span>IDs</span><span>Movies</span><span>Concerts</span><span>Matches</span><span>Theatre</span></div>
+</div></section>
+
+
+<section id="how"><div class="wrap">
+  <h2 class="reveal">Three steps.<br>Then forget it.</h2>
+  <div class="how">
+    <div class="reveal"><div class="sart"><svg class="ill" viewBox="0 0 120 72" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABICAYAAAA9HjF/AAAA1ElEQVR42u3dTQqCQBiA4W/EI7QIXHUbN522jbdxFbTwDrkSZGhTMGIzz7OSysB5UWrwJwIAAADakUp98fKa39+uc7neUi0DW/32/7KBLSs1Xp2hrZvAAiMwAiMwAiMwAgNRYKpuP123Leev7T/36b0j1neIRmAERmAEFhiBERiBERiBERiBBUZgouFrk3LP8e5SlswwPZI9mHBGhzM67MF+ZCEwAiMwAiMwAiOwwAgMAEC4GambkeJvEgIjMAIjMAILjMD8pT5ONDvT+nOTAAAAKG4F6+HFc/THfcIAAAAASUVORK5CYII=" width="120" height="72" style="image-rendering:pixelated"/><text x="60" y="60" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">EAN-13</text></svg></div><b>01</b><strong>Scan it.</strong> Point the camera at the barcode, pick a screenshot, or type the number. <span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span> guesses the format.</div>
+    <div class="reveal"><div class="sart"><svg class="ill" viewBox="0 0 120 72" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABICAYAAAA9HjF/AAABGUlEQVR42u3asW3CQBSA4eeIIZAYAIkRoKOKUNJReAMqJkjNBFTZgIIuCKVKF3e0SAwQKStQkQVwF3Nw930LnHS/fbbsFwEAAAAAAN2qul7gd/9ysc0R/dmuSrFuL8Wiw7opKu5pM0629pN7K28CC4zACIzACIzACCwwAiMwAiMwAhP39cN/WDfxvpza/YioV9squx/+bRbrr6Li3uIid0R7BiNwPM6MUml6qaYJN29z05aOaARGYIERGIERGIERGIEROHyLTuE4npSz+4dz/Dy/Xv0mP/j8qLIMfM2o+S7qrvvPi9wR7RmMwPE4M0pesiLtNGHbSweOaAQWGIERGIERGIERWGAERmAERmAEJrKbySpqEA8AyMIf7XAnbIg94WcAAAAASUVORK5CYII=" width="120" height="72" style="image-rendering:pixelated"/><text x="34" y="21" fill="#E8B64C" font-family="Silk, monospace" font-size="5" text-anchor="start">PTS</text><text x="40" y="38" fill="#A87B54" font-family="Silk, monospace" font-size="5" text-anchor="start">STAMPS</text><text x="46" y="55" fill="#E5484D" font-family="Silk, monospace" font-size="5" text-anchor="start">TICKET</text></svg></div><b>02</b><strong>It sorts itself.</strong> Points, stamps, memberships, gift cards and tickets each get their own tools and land in Today when they matter.</div>
+    <div class="reveal"><div class="sart"><svg class="ill" viewBox="0 0 120 72" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAABICAYAAAA9HjF/AAABT0lEQVR42u3dzW0CMRCG4VlECRz2iiLRAF0gWkl3iC5IAUiI6x5SQqTkzClIXpax/bw3DvyYl5n5ZFkmAmiJ6Xz87Wm9K8oJRsWsa/vA39O9qMX+fH0WvcZm3A5+NokFl8zg0vfWokEwCEbPM7jW91bBqEdwrbtNve2SveTLytqiyZ1JckbB5M4oOZtgcqVoIavGAKNyVbAKBsEgGASHEx1CV7R5gkMFq+A6+NjtHx7frpdFnquCQTAIRu8zuGRutjRzuwpZLYcnLRoEEwwzOHPI6nHmvlXwf6cgxsNpaCV4Lb3WFIKXWlQGsqzVDBayYAYLXgSHHS8tGgSDYHQ9g3sLXipYi4YW/UbcPKeCCQbBIBgEg+BwR0e4oyPc0dFMBWevFJXspju4q5LcKmYwyUKWkAWCpV6CQTDBIBgEg2CEQ3cx14ZD6d/LAgAAPMMfYpvqRrNnHE8AAAAASUVORK5CYII=" width="120" height="72" style="image-rendering:pixelated"/><text x="60" y="60" fill="#E8B64C" font-family="Silk, monospace" font-size="5" text-anchor="middle">MAX</text></svg></div><b>03</b><strong>Show it.</strong> Tap the card. Brightness goes to max, the code sits on white paper, and the visit is counted.</div>
+  </div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2 class="reveal">One app for<br>the whole wallet.</h2>
+  <p class="lede reveal">Loyalty cards, stamp cards, memberships, gift cards, IDs and tickets. Each one gets its own tools, not just a barcode.</p>
+  <div class="stats">
+    <div class="stat"><b>0&nbsp;B</b><span>uploaded, ever</span></div>
+    <div class="stat"><b>36&nbsp;MB</b><span>the whole app</span></div>
+    <div class="stat"><b>15</b><span>custom field types</span></div>
+    <div class="stat"><b>7</b><span>card editions</span></div>
+  </div>
+  <div class="tiles"><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAABaUlEQVR42u3cTcqCQBzA4X/REVoIrTyNIbTxoG2EqNO0Clp0B9tKCErYhzPPAy/iC4IDPxwdtAgAAABYpMf92uW0zxejymWLK5UrVyphGe//WcsUYSEshAXCQlgIC4SFsBAWCAthISwQFsJCWDCLTQqDuO0Ps70Itzu3q7pqutPl+LHtlHPenduVPMMblcZrKkRYCAuEhbCw3JDyU9O2KGddbhg7521RWm7w+G28pkKEhbBAWAgLYf32qendv4iIumq+up1yztL0+G28pkKEhbAgybDqqun6N8Yp7EvTzazxmgoRFsICK+9/sCJv5d3NrPGaChEWwgJhISyElcVygxf9sNzgioWpEISFsBAWCAthIaxIZc3ndaGx//8YWKR899ih48aOFRYIC2EhLBAWwkJYICyEhbBAWAgLYYGwEBbCAmFB+BLal9AgLISFsEBYCAthQSY/FZnyPj/6lD6HLa5UrlwAAMByPAHbsj/vT2H4KQAAAABJRU5ErkJggg==" width="150" height="100" style="image-rendering:pixelated"/><text x="75" y="17" fill="#ECE8DF" font-family="Silk, monospace" font-size="6" text-anchor="middle">DAILY</text></svg></div><figcaption><b>Start with today.</b> A little receipt every morning: tickets, what's due, your streaks.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAACnklEQVR42u3dMYrbQBSA4ZFRnUDYwq2IceMu6d0GzFa5x/owzj1SGUNaH2C7NCHg1kVOEBaUSsGQxLs2mnie9P3NLl40jEf/vjcajZ5SAgAAAAAAL+C4u2+NwsuYGALkoB7aF/pxPGSLKk+PD9nav5s2FR1HKlauVJizzyJWz8xnizZCu9++f62kwmD0f9Kats82c8lPrIwpa7k+XHXs6sPHMyf759m/7758rq6duyHIHCvHfKjvNuezRXvc3bdDnGNZbgCxLmG5PhS/oLnfNGm62lbEQhHzQGLdmOlqW/UZtYYaXYhVgFx9RauhSyoVglhDSWFjSKkTW16SrTfEih8lxnIBYI4FYoFYIBZALBDLJfmYx6su/TaM+3PPC1XiGNWlrzsRLJZQgw333W7MCPvJuz5esoM0yjShjrhLYYz/qaLUjSPY0CJW1AuZegz3/kp7WOGSp56jRijrWCAWiFUsb+fv//j5r8/+9vm5Y547tvv99as3LbEAYoFYIBZALBALxAKIBWKBWACxQCwkVZPTzZ4usXMy1rjVCmQkBU6kQkShGmKd97tpU81ni99vkSh1a3LXx67PJu8AsUAsEAsgFoiFZOU9Ct63LGKBWACxQCwQCyAWiJWU7I7+PSfRBnlstThPq0erf69qclI1WbXgsO+4LnlMakLFTo/G6D9NWIeeCqOkx4mnUDy1Y7kBlhtALIBYIBaIlSxhJPf+iBX4knwsSykT0Up/iAVilRQdSks/pzeSiYVkPxSxio1Wp1Frv2mIFY39pin+Cmy5Pgw2CkqFSGo3XJACl+tDirMjNLXECnKy5rNFm2OzX44263efUkpbYkWgK2zbL02bp12pMEWpnJyj3afHh+IqMMM6VrKOBRALAAAAAHA1vwBk3WgXSD88rgAAAABJRU5ErkJggg==" width="150" height="100" style="image-rendering:pixelated"/><text x="75" y="76" fill="#E5484D" font-family="Silk, monospace" font-size="7" text-anchor="middle">100%</text><text x="75" y="84" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">BRIGHT</text></svg></div><figcaption><b>Show it fast.</b> Full brightness, code on white, one tap from the home screen.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAACeElEQVR42u3dPU7jQBgG4Mlqj0Cx7d4FCYREgyi4BCegpuIiFNwpFVKK3GGoLFnZrDMztmOP53kkBFLWH7bnzfjvWxICAAAAAAAAAAAAAG3ZlS74+fYc7b7te3n/2l31FwrW9o0Z4192H3MQLAQLwUKwQLAQLAQLBAvBQrBAsBAsBAsEC8FCsECwWLHf1/pFx8P+nzbXmz9/d2rXVzss3Q99POxj99Vfpvt++nrujuu+Tut+vj3HqWq3vN6L/L+G1GCd23nndmbpO/JS/dLa1nuFwRp6Rw5tbMoGD70jhwYpp7b1XnGwcjYy552UOzg5M4D1riBYBr/+9V5VsEo3MmVjSwcnZZCsdwXBMvjbWG8zltCasQy+GcuMZcZyVeiqcONXhQbffSx33q139KzQs0LPCnUJ6G4Y9TdIc/4+pb6m+mrnjnFYotFvziYzta9bO2hNRrAQLBAsth2s/qVu6eX0/zzcPcWHu6fY/Tzletda+/v+MX7fP8bu57ClTy2Y837Q6cCce22qQa+pdj9Q515b/aePLH3nPXUASgaq1tqpwUn9d009K2wtLKnLlBzuLi3TVHdD6aEiZblaa5eeQ1UZrLlaRKY+yd1C7blOzpvpIJ3ipHlrtceGamj5ZnrezVbXm62amrFaDc9SwTRjORS2ESwzlhmrmatCtxvcxyLU/2HjTdx5H3o2t5XaubPW0DPFpp8VOq+a/xbFmGDN3jZz+/oRjod9fHn/2nXN+d3342Efb18/Ju8QGDswtda+NAtV0T6Tm+a5+7H6gzblu73W2v1erJTDXlWHQto9edeaTNDzjmARfOSJ8ywAAAAAAAAAAAAAYJwfWrzACIcSFHMAAAAASUVORK5CYII=" width="150" height="100" style="image-rendering:pixelated"/><text x="20" y="28" fill="#A87B54" font-family="Silk, monospace" font-size="6" text-anchor="start">COFFEE · 6/10</text><text x="120" y="70.5" fill="#E5484D" font-family="Silk, monospace" font-size="5" text-anchor="middle">FREE</text></svg></div><figcaption><b>Stamp it.</b> Coffee cards that count to the free one.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAAB/0lEQVR42u3cW26DMBAFUFN1EVlTlOVGWVN2kX5FqhBPY8AezvlJUkUFlasZMypOCQAAAAAAAAAAAAAAAAAAoDZdayf8fj0+c9+53Z+dSytYWWG63Z/d+/X49F+FjEWB+oZly+uSKodQCRf5gSoZqqHfi1AJF3WHSrisqQ4Jl7+6UAkXbYRKuC4QrBpeESrhou42qB2qWCoW9c2tzLW0Qe2QWG1QsFQsFQsVCxVLsFQsFQsVC3MsVCwVCxULFQt3he4KmWyFNbRBwQraCs9sf4IVNFjp5Kd0BCv4GuuM5wqtsQIH68hwzbVgggRr6P1RezeMvSdIsMY+7zmnmvtMwMX73vtjWbynuDv6fS/k/x33hn5Weke/NcclSLCWXOQte5DmHpOGxw1zrbJk211zHuT5qXnz2hIXfKoaCdN+fs8+gbG10Vi4lrSrNd/X/oIGq78Qn7v4pfZ5nzoejQerf3GXXOwSYTDDusgaq+Saasuai4DBOiJcQmXcYNygYhk3YNxg3GDcYNwgWMYNGDe4MzRuECqMGzBusLYybjBuECzjBup8BOyo1jT1GBjGDe4MBcu4gQruCM8YN2DcYNzAtqo1tp/D2v1Nc49Lau+B1dzbf+MGiq2DWj4WFwmXUAmXUFF3CASK4oEQqovfFZb6b4Wc73PRYO0xbgAAACCl9AfDGu0PM2O9MgAAAABJRU5ErkJggg==" width="150" height="100" style="image-rendering:pixelated"/><text x="84" y="46" fill="#4A4752" font-family="Silk, monospace" font-size="10" text-anchor="start">=</text><text x="96" y="40" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="start">AED</text><text x="96" y="54" fill="#E8B64C" font-family="Silk, monospace" font-size="9" text-anchor="start">27.80</text></svg></div><figcaption><b>Know what points are worth.</b> Copy one receipt. <span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span> does the maths.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAAA9ElEQVR42u3ZMQrCQBAF0Ch6AwvBytMogo0nsEnr0WwE0dNYCRZewCoeIEVcs0uy7Ht1IMswzPxsqgoAAAAAAAAAAAAAAAAAAAAAAAAAAKBAz+2+UYX/TZUAAJCxZCwAQMaSsQAAGUvGAgCQsWQsAICRmihBd2hf3S7qJLzH/xL0haixkl0vaK7Eq/D9erQKvFiuB18Vfc4V0jSp1uJuc2id4Xo/D1bXvucxsRjvxMrd53j6+dm6mRfbLCETaxbjhSWtwlTrKYdVKLzjHiunn87us0ysYF1No6k0VvTm0lQAAAAAAAAAAAAAAAAAAAAAAACQty9h9lBDUGCEPQAAAABJRU5ErkJggg==" width="150" height="100" style="image-rendering:pixelated"/><text x="14" y="50" fill="#ECE8DF" font-family="Silk, monospace" font-size="6" text-anchor="middle">19:30</text><text x="14" y="76" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">DOORS</text><text x="52" y="50" fill="#ECE8DF" font-family="Silk, monospace" font-size="6" text-anchor="middle">20:00</text><text x="52" y="76" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">START</text><text x="100" y="50" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">22:40</text><text x="100" y="76" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">END</text><text x="136" y="50" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">23:10</text><text x="136" y="76" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">HOME</text><text x="70" y="32" fill="#E5484D" font-family="Silk, monospace" font-size="8" text-anchor="middle">IN 02:39</text></svg></div><figcaption><b>Know your night.</b> Doors, start, end and when to leave, live.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAACB0lEQVR42u3dQW6bQAAF0D+Ve4ocqFYlb3KHnCp36CZSlB7Ip8iCrFIhROKaGbCB95bGhmHmC6NvJCcAAAAAAAAAAAAAAHCfyp5P/nw8dXMf4+HtpQjWzkKzxKLfyzgEq9HCrWmxtnAOqw7W2AJs+atmzedb1jSxe71fWeOcFJMmaJsMljBtcy6LIAnaaoMlTPsLWVnqZITpPkM217pU7fT3r8fR/uW5vCdJnrqfo597/funfPf5z+01Y+jv49J7arcvtY855+K5vOfh7aW0WJNq/UGcj6fufDx1/dfGBnnN9qmTOXytdhxLHKPFfNQcY2z9pq5JkhxaXVY/L6lTBsHt9ddvuKZTHGrC9NS5d9pyyPrrfK0ftVcoth2wYchmu2INA3Xpq692e81N69LjXGIft5oLFxIAyM0L0pbFo4J0mYK05ZpkjptmBWlWWZC2XJNJdQMIFoLFthzmLicVpNlEQQoAREGqIFWQKkgVpCBYCBZRkCpIoyAFAKIgVZAqSBWkClIQLASLKEgVpFGQAgBRkH7xnkv/ZfM//3Vz6T17K0irb96HBxwOrHZ7izG0Os7cc9VinC2O0WKu1A1Ej4VgEQWpgjQ3+9FeQQoAUZB6gtQTpJ4g9QSpJ0iJHgsEiyhIPUGqIAWAKEgVpArSKEgVpApSoscCwSIKUgWpghQAAAAAAPjnA3722oEeO3rVAAAAAElFTkSuQmCC" width="150" height="100" style="image-rendering:pixelated"/><text x="75" y="13" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">SCREEN</text><text x="141" y="70" fill="#E5484D" font-family="Silk, monospace" font-size="6" text-anchor="end">M</text></svg></div><figcaption><b>Find your seat.</b> <span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span> draws the room and lights up yours.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAABMklEQVR42u3bPYrCQBiA4Yl4AAsLwWpPo4g23sIT7S2ERRA9jZVgYWFjPfZarGNmiI7P0wQEBxM+X3+ShAAAAAAAAAAAAAAAAAAAAAAAAAAAANSsabvA+XSIqc8Zjn6a3GvMJsvkNbb7dfbXcZwuktcY7zbZ9yXHGm30a3qXpByYVw586rAcp4v437bkvnR5PHqi3d1Q3ZeqJgargGeH6pWPTYOlWIqFYhksxTJYiqVYKJbBUiyDpViKhWLlU9UpndKnaVKH65ltyX15p+MBAAAAAAAAhE7PXUL46juh+axa1XwNGIpFjd+tVAvF4rN+CaoWioVigWLRvlaDVQyX30a1yOv6N4/uK6TA96v48JhioVgoFoqlWLStVnSVA8H/WLi6AQAAAAAAAAAAAAAA4OvdADesZvYZYB/YAAAAAElFTkSuQmCC" width="150" height="100" style="image-rendering:pixelated"/><text x="22" y="30" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">M</text><text x="39" y="30" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">T</text><text x="56" y="30" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">W</text><text x="73" y="30" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">T</text><text x="90" y="30" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">F</text><text x="107" y="30" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">S</text><text x="124" y="30" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="middle">S</text><text x="16" y="70" fill="#ECE8DF" font-family="Silk, monospace" font-size="7" text-anchor="start">3/4 VISITS</text><text x="16" y="82" fill="#4A4752" font-family="Silk, monospace" font-size="6" text-anchor="start">AED 15 / VISIT</text></svg></div><figcaption><b>Keep the streak.</b> Gym visits per week and what each one costs.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAACCElEQVR42u3csU3DQBgG0DPKFmyQSdKkj5QB6BnAhQdIzwCR6GmYJC1VJAp2MO3JRLF9Piw7955EA0Yk5st/nw+TEAAAAAAAAAAAAMihSv3G+nJunb7H12yP1aw/sMRglfacpzzfJ6/JBb96V0ywECxLoWAhWOhYgoVg6ViCBYKlYwkWgoWOJVgIlo4lWCBYOpZgIVjoWILFgm3m7hxrftXXl3O71sc/dz/czLk0KL/rWsrd865jPdZSGArfYhA0wUoOVByebse6dQyCNThQfRNLwHSsSaHq+7yLExMr+1ZCHC6Ty8QadVmd+7jYz/dXG38Ilq0EV4qCNW0JHHPc0Kl13e1bwWKy627fxmF6/vww4ab2iKVdNY19PKnHL2Eqzf37MrFmmFAlTiXBylzMLXXBPlauiRQHSGcysZJ7SnciCZNg6UyWwuUtdc32WDVOiYmVspF5q3ynTKjS/2ZoKRzRmdy9IFiDvby+h7fTwT9d6Fjp0ygWbw/Up0M7JAxDwmKqFTqxbi11uaeLOxwshX+K/L2J0/c1S6BghZy3GLvnvcCONXar4N4/SHSDI1A2SP9legmUYGUp4jrUgt8UhOCN44RKEF0VYrvBUiJYIFjeH0uwECx0LMFCsHQswQLB0rEEC8FCxxIsBEvHEiwQLB1LsBAsHctZGKZykrH8AwAAAAAAAADl+QWmTUmwN9vlzwAAAABJRU5ErkJggg==" width="150" height="100" style="image-rendering:pixelated"/><text x="75" y="11" fill="#ECE8DF" font-family="Silk, monospace" font-size="5" text-anchor="middle">AL WASL 2 · 1 AL AIN</text></svg></div><figcaption><b>Keep score.</b> Movies, concerts, matches, theatre and parks.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAAB6UlEQVR42u3cP07CUBwH8F+Ni7uDiZOnwZC4cAA4hJsH8CBewcXbMJkwsDvWiUQaXwuV1vfaz2chooWm7+vv/StEAAAAAAAAAHNUDfXC+922dnnzd3v3UBV1woI17za6cnkRLAQLwQLBQrAQLBAsBAvBggu6Dts6hH0o7BVijAWChWAhWCBYCFbKcrGql4tVPdZx3lPFgrBAqo1ULHSFCBYIFoJFuB8rb5+PT8nZz/3HeyUGprK9QpUKVtvvtJGusFOqKqlWE/xvGGOro1mNUsd2Va2pbumoWJDTGOvU8dNcx1kqFuQ4K1StVKxRwzXnUEXJX26byxenWiDNv43cj6UrDFs6BXt5+zpq9Nf1TWWvkD8Hqhmk1PPh7gb6hurnc81KJlicpK0ildQd+viX91Sxpt4NljZAt9xQ6Eyw799YeSfc886/V61SZoSClemM8LcAlbaOZYG0kHBZeZ/RxGPIDdzSZ4i6wo7QpB6x3NDr3A/n3/WojZz02efe9ihYtnR6HXu4CW6/29brzfPRz+d0h3Pd0jF4bxljtYXLFdIVGmMZYxljaSMVS7CsYw1TuTB477U4ioqFYCFYIFgIFoIVPv7l418qFmGvECvvIFgIFoIFgoVgIVggWMR0b/SzSAoAAAAAAHAJ30L7BJ1Bv8CqAAAAAElFTkSuQmCC" width="150" height="100" style="image-rendering:pixelated"/><text x="28" y="21" fill="#ECE8DF" font-family="Silk, monospace" font-size="6" text-anchor="start">DEC 2026</text></svg></div><figcaption><b>See what's coming.</b> Tickets, expiries and renewals on one grid.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAAGZ0lEQVR42u2dT2odRxDG50HWCQQvvDUILaKLaGGdIDfxIotcwJAjGHIAn8GQGySLENBKoIXIzng5WY2ptOtvT89M1bzvg4fGI+khqX9dXfVNdXuaIAiCIAiCIAiCIAiCIAiCIAiCIAiCIAiCIAiCIAhKqwv+BNehl+fHebl+9frN5uP+Hf7k5wWI6rd//5h+/enni/R5gAW5ALq9uZv//ufPy+3N3TxN00SvIWh6eX6cudfnj2/naZqmBRYKzXL9y1+//w+k5f5eUQtKDJEGUAtR+zULWLc3d/O7D1++XgMsRKFvohD9Gg4gei29B8A6KUTtQHsBasGz3mP5+O7Dl5leA6wTRCFuoJ/uH+a1AElLHwWofY/lHsA6EUBP9w9dAH3++FbMndplsAWIfh+9BlhJl7F2oD+9n1mAlvfh7nkAWsDjANLyKfpxgQx5VqIopAH06f1sAtRGCg9AUgJPIZJAohBxSyL9mQHWAQDRAeIAau9xg71AJgFkQeb1pziAuKUQEesggLjBiAK03G8jFwdLBCDJWvAAJEVbgNUBURQgaYA4yNqBoxBxS+Fe3hRnLdCJ0d4DWIFqjC4REiz0vuRiU4i4QeIAOtqbspbr9j2uDqwIQJqn41kmOMjogHBLoTTQR3tTWrRtl8JT51kaQNIyEim5LYCkaikC0BbeFPc7ef0pCSAagU9XGVqPNeiAePKSHoAiS80e3pRkcHKTxWMtSABJE6gUWFZFRgckAhBdErhqyQMQzUtGe1MSWJo/1QuQFW09Efjp/iF/xLIAiiS7dJZb5XYEoB5vSloKNX9qrbWwxpvi7nGV4fI7lAArutRQgLi8ZARA0mD0GpxWtD3am9IKkZKPdZYfkCa2VrWkzXDP44z2GZjXn9IS22relASZp/AoAdfL8+NMZziX2EYA0paJiMFZ0ZuSgPL6U1JlKI1PerCsAdISW++MrupNWUm715+KWgvcWLT3yuRZHoDogFT1przLo1TNbuVNaROcG5syeVZlb6qFbFTv1J7elGQtSGNTJmJl8aasxHar3qmjvSkrcnE/c4k8a0tvysq51vRORQGKFiNbeVMaWN73Tg9WjzflTdA1f2qENzXa3FzjTVkGp6cylCYLNz5lIpZURXme5vf0TmXxpqTfaW3vVBSgqHdYtjLUZnR2b0oCb8/eqag3FfUOS1aGGb0pK0rt2Tu1hTfltX2W8SgTsbJ4U9K/R/ROZfamuIgqFVDlK8NR3lSWfX1HeVPcZHm6f5jpq8c7TA+WNpu5pe+I3qks3pRmHVjRtoVJenmjbZlnhmtbX6p6U56csKd3alkKe14e77BMAr+2dyqTN+VN0Nc033kqw0ikkiKXVIiUavrL7E2t2dwwYl9fjzclvX74/sevr97IVSLPGg2Qx5vyeFaZ9vVFvSkvUBpg2ik1JfKsiDflfZyxR/NdJm+Ka+fhoNKimLQkShG4VAKvPfvrAWjLfX1be1NWlLJySQ84Fnha4VEarEz7+kZ4U9LZDiN7p6LRSoNP8w5PVRlm8qasDRtb9U5Zj5ui0Ur7Oi1nLFsZHuFNSeCN6J0a5U15IBwFlpWalKwMR3lTow8t6+2dGuVNWX1TkeTcC5Y0PiUrQyux5WZwpTOnRvdN0fsjk3fN+kkPFl0OpUPLLH9qhDfVC5DnsUzUm9KKEetxUiSB1z5n9bWVyrN6e6e2Mjej3lTk4bHmT0UPGfE479QktRx4T19b2cowuzfljUKje6c80bb3OWELldWWk345zOJNZd7XF+2b6oHKOhqzHZ8SleFW3pR3c8NR+/q2Og+sB66Id9gejJcSrIi1kGVf317elLTMW/89XFtBa1FK8w6tozpL5VkV9vWN8qasPLH3TLDolrnSAHnyrKrnoWuweLoS1pwJpkVgbrKcDqBIZZjFm4oeWib5U2u8KQ9AUt/U1UDkrQy39KasQ8u8/tRe3hQAGnCEZK835dnSnnVfnzfaAqAVR0hGElvPJsuq3hQA2ijPivZOVfamEIl2yrMqe1NaFQiAklSGWbypyTi0DQCdrDJc402NMDgBUKGI5bEWeg8tW9M7BYAKg7Xm0LJRvVOIQldaGY7a1weArrgyHOFNASDom4gV9aYAEOSqDCVvClEI6opYAOh6dDnifNJXr99c8KeHIAiCIAiCIAiCIAiCIAiCIAiCIAiCIMil/wBS7Yhi9MO2hgAAAABJRU5ErkJggg==" width="150" height="100" style="image-rendering:pixelated"/><text x="26.977553831756918" y="48.31338682022364" fill="#ECE8DF" font-family="Silk, monospace" font-size="6" text-anchor="start">HOLO</text></svg></div><figcaption><b>Make it yours.</b> Holo, foil, gold, seals, stickers, your own icons.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAADkUlEQVR42u2dy43bMBCGKWG7SAcuYbeABAFyydVdpIAc3MsCe8olQJAUkJTgDlLH5iSvwVDia/ic7wN8kWlJu/w983NEk8YAAAAAAAAAAAAAAAAAAAAAAACABAv/Ajcf339+tY/9+PVtcbVzHUdYkC0OW4QITbGw7sWAEKBYmit9vdrXBGWCRmBEp5sQ7l8S50dcikSVE02OhId5n1BQPlOOgYdhfUzo/RDtoJjAZhLXSsce8/X6/Hr/cr0fcp7QVDuLuBYtBt7XsfcCuZzOS4zwUj5X8kkAVBj5hUSAvWg0W6GWiCUcjVoQGsmITpN5plYioxo/aAo86qRUUe0ZeCmBHokL0Q3gt3xC8I0AW0VAxEVh1CvgFCGOmC6nqmO5THBIlKoprs3Ix1wXc9/xyKxFCksVNX6r47qPhHBso15rRMlIseNiooSoYsy+9P0grIbCShGbLz22SL2xKREKpwbJ1CiV4lIE1OqREsLaEZXreGynjjDQIJI1FlvsNz/UG23tUoqntTwhdPKtl0iNIefYm8NFhBpcWKnPBqU+I5GaRxTWVJV3e3pKrEC29qkT9lzXk5r8BwNEMIn0VCoKutqRCifzYUcmPsVXISx8WHJNKtfrUdMiiqm5H+jEEyEOKBYxEBaA4edfTfj74dN/0efdz+9LyYhJ/WtyQblE5XsPIElUdhv8FGSlv5x2AMFi2YqZdnsimKJljCSn1mzHL6fzEmqytYlt0SgslxgkU5prxKhtpPdA4nvj9Od39jmuj09R1flZxaZOWC060nXN2VOjOo/VU8fagmMNUsSVPa9+dr+lVlixHXt9fLq9aqbeUaPYqnlTpdJRI9Zb2avKjLw4yMqOXfX8Vsp1QsWGsIzMuleSnqeG3zn6BdCeWPb+7hHWy1o1+qoWI8K9Kv2sqyY/jLxaX01fJVE8zU3vI4mQckOjcsP2ZdnbwNwMvmSk6kc6l9N5uXX8l5cuZoHOUiRdta+OXMq4+3ajMIPttGE0zG5I8Rq+Tis9uyFHOGyL0nldKzba2f6o5gK3/Lx+woJpb5ud09vsZhF1/pD36SXEFb2PIvsVKk2zIYbZFgcmezJhSQ/V7fPVEBCjv4GNcqv0o20Xe7XiqtWJoYJCVJQsDLUqzHtyB8d4HQw85YTkKLKdRyJtkfYQmGEfQug2WiAohAaY93LiSp2Sg4FHWFWFBwAAAAAAAAAAAAAAANAh/wC0Fco+AJAU+AAAAABJRU5ErkJggg==" width="150" height="100" style="image-rendering:pixelated"/></svg></div><figcaption><b>Hide what's private.</b> A vault behind your fingerprint and a panic hide.</figcaption></figure><figure class="tile"><div class="art"><svg class="ill" viewBox="0 0 150 100" aria-hidden="true"><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAABkCAYAAABkW8nwAAABXklEQVR42u3dsanCUBiG4T/iCBaCldMogo3jZJysYOM2qQIp0lseFwhIFJKcnOcBsc29vnwqJhoBAAAAAAAAALBmVe5/wNC3aYsPzOF4ruSZUVhD36a6eaeIiLnufzlGj2yGYc0ZVd28k7AslsViHYs19G0au1ksi/X309zYzWJZLIuFxcJiWSyLZbGwWFgsi2WxLBYWC4tlsSyWxcJiYbGEZbGcj4XzsbBYxYW1iYspplx4sNSDNvUYc7+YYl/awrn6ZR47/wKEhbAQFggLYSEsEBbCQlggLMJnheGb/qK8zy73PnAWv6dChIWwQFgIC2GBsBAWwgJhISyEBcJCWAgLhIWwFne7PNKa7ok8T0HO4ezMnI/dYiEshAXCQlibe1eId4WO3WIhLIQFwkJYfNdd76m73pOwIPyWzuqdXs9KWOHL1yg0LL/y5TUWwoKCngq9lgIAAAAAAAAAYJoPXli7qz/GLQ4AAAAASUVORK5CYII=" width="150" height="100" style="image-rendering:pixelated"/><text x="75" y="59" fill="#ECE8DF" font-family="Silk, monospace" font-size="5" text-anchor="middle">.COUNTER</text><text x="120" y="44" fill="#7AA2F7" font-family="Silk, monospace" font-size="6" text-anchor="middle">AES</text><text x="120" y="52" fill="#4A4752" font-family="Silk, monospace" font-size="5" text-anchor="middle">GCM</text></svg></div><figcaption><b>Keep a copy.</b> An encrypted .counter file, or a paper backup.</figcaption></figure></div>
+</div></section>
+
+
+
+
+<section id="play"><div class="wrap">
+  <h2 class="reveal">Go on,<br>try it.</h2>
+  <div class="play">
+    <figure class="tile" style="margin:0">
+      <div class="playbox" id="stampBox">
+        <div class="scard" id="scard">
+          <div class="h"><span>COFFEE CLUB</span><span id="sCount">0/10</span></div>
+          <div class="g" id="sGrid"></div>
+        </div>
+      </div>
+      <figcaption class="playcap"><b>Stamp it.</b> Tap the circles. Every tenth coffee is on the house.</figcaption>
+    </figure>
+    <figure class="tile" style="margin:0">
+      <div class="playbox tiltstage" id="tiltBox">
+        <div class="tcard" id="tcard"><div class="holo"></div><div class="shine"></div>
+          <div class="nm">MEMBER</div><div class="ed">HOLO · No. 001</div><div class="seal">C</div></div>
+        <button class="tbtn" id="gyroBtn" hidden>TILT WITH YOUR PHONE</button>
+      </div>
+      <figcaption class="playcap"><b>Make it yours.</b> Move your mouse, or tilt your phone. Cards in the app do this too.</figcaption>
+    </figure>
+  </div>
+</div></section>
+
+<section id="privacy"><div class="wrap privacy">
+  <div>
+    <h2 class="reveal">No internet.<br>Ever.</h2>
+    <p class="lede reveal"><span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span> doesn't upload, sync or phone home. Not because we promise, but because it can't.</p>
+    <div class="rows">
+      <div class="r reveal"><b>No permission to go online.</b> Android apps need permission to use the internet. <span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span> doesn't ask for it, so the system won't let it connect.</div>
+      <div class="r reveal"><b>Checked on every build.</b> Each release is built in public, and the build fails if that permission ever appears.</div>
+      <div class="r reveal"><b>No accounts, no trackers, no ads.</b> Nothing to sign up for, nothing watching you.</div>
+      <div class="r reveal"><b>Your copy, your call.</b> Export a .counter file whenever you want, with a password if you like, or print a paper backup.</div>
+      <div class="r reveal"><b>Open source.</b> GPL-3.0. Every line is on GitHub.</div>
+    </div>
+  </div>
+
+  <div class="panel mon reveal">
+    <div class="mhead"><span>X-01 · NETWORK MONITOR</span><span class="rec"><i></i>LIVE</span></div>
+    <canvas id="scope" width="600" height="150" aria-hidden="true"></canvas>
+    <div class="reads">
+      <div><small>UPLOADED</small><b>0 B</b></div>
+      <div><small>DOWNLOADED</small><b>0 B</b></div>
+      <div><small>WATCHING</small><b id="watch">00:00</b></div>
+    </div>
+    <div class="mani">
+      <div class="mt">ANDROIDMANIFEST.XML</div>
+      <div class="pr"><span>CAMERA</span><em>scan codes</em><i class="sw on"></i></div>
+      <div class="pr"><span>NOTIFICATIONS</span><em>reminders</em><i class="sw on"></i></div>
+      <div class="pr"><span>RUN AT STARTUP</span><em>keep reminders</em><i class="sw on"></i></div>
+      <div class="pr off"><span>LOCATION</span><em>not asked</em><i class="sw"></i></div>
+      <div class="pr off"><span>CONTACTS</span><em>not asked</em><i class="sw"></i></div>
+      <div class="pr no"><span>INTERNET</span><em>removed for good</em><i class="sw lock"></i></div>
+    </div>
+  </div>
+
+</div></section>
+
+<section id="specs"><div class="wrap">
+  <h2 class="reveal">Everything in it.</h2>
+  <h3 class="fgroup reveal" style="--acc:#E8B64C">Cards</h3><div class="fgrid" style="--acc:#E8B64C"><div class="fcard reveal"><span class="fcode">C-01</span><span class="fname">Points</span><span class="fdesc">Value, earn rate from a receipt, reward ladder, history.</span></div><div class="fcard reveal"><span class="fcode">C-02</span><span class="fname">Stamps</span><span class="fdesc">Pixel stamps, your usual order, your pace to a freebie.</span></div><div class="fcard reveal"><span class="fcode">C-03</span><span class="fname">Membership</span><span class="fdesc">Weekly goal, streak, cost per visit, locker code.</span></div><div class="fcard reveal"><span class="fcode">C-04</span><span class="fname">Gift cards</span><span class="fdesc">Balance, spends, split the bill at the till.</span></div><div class="fcard reveal"><span class="fcode">C-05</span><span class="fname">IDs</span><span class="fdesc">Library and student cards, due dates, expiry.</span></div><div class="fcard reveal"><span class="fcode">C-06</span><span class="fname">Custom fields</span><span class="fdesc">Fifteen types, from secrets to checklists. Save as templates.</span></div></div><h3 class="fgroup reveal" style="--acc:#E5484D">Tickets</h3><div class="fgrid" style="--acc:#E5484D"><div class="fcard reveal"><span class="fcode">T-01</span><span class="fname">Status board</span><span class="fdesc">Doors, start and end, live, with a leave-by time.</span></div><div class="fcard reveal"><span class="fcode">T-02</span><span class="fname">Seats</span><span class="fdesc">Entered one by one, drawn on a map of the room.</span></div><div class="fcard reveal"><span class="fcode">T-03</span><span class="fname">Kinds</span><span class="fdesc">Movie, concert, sport, theatre, event, park.</span></div><div class="fcard reveal"><span class="fcode">T-04</span><span class="fname">Calendar</span><span class="fdesc">Every date in one month view.</span></div><div class="fcard reveal"><span class="fcode">T-05</span><span class="fname">Dim mode</span><span class="fdesc">Mid-show, the screen drops so you don't light up the row.</span></div></div><h3 class="fgroup reveal" style="--acc:#7AA2F7">Today</h3><div class="fgrid" style="--acc:#7AA2F7"><div class="fcard reveal"><span class="fcode">D-01</span><span class="fname">Daily receipt</span><span class="fdesc">Tickets today, what's due, this week's streaks, wallet totals.</span></div><div class="fcard reveal"><span class="fcode">D-02</span><span class="fname">Suggestion</span><span class="fdesc">The card you usually need around now, with its barcode ready.</span></div></div><h3 class="fgroup reveal" style="--acc:#7ED6A5">Private by design</h3><div class="fgrid" style="--acc:#7ED6A5"><div class="fcard reveal"><span class="fcode">X-01</span><span class="fname">No internet</span><span class="fdesc">The app has no permission to go online. Every build checks it.</span></div><div class="fcard reveal"><span class="fcode">X-02</span><span class="fname">Vault</span><span class="fdesc">Hidden cards behind fingerprint, face or PIN.</span></div><div class="fcard reveal"><span class="fcode">X-03</span><span class="fname">Panic hide</span><span class="fdesc">Three taps or face down, and everything shuts.</span></div><div class="fcard reveal"><span class="fcode">X-04</span><span class="fname">Backups</span><span class="fdesc">.counter files with an optional password, and a printable PDF.</span></div><div class="fcard reveal"><span class="fcode">X-05</span><span class="fname">Open source</span><span class="fdesc">GPL-3.0. Read every line.</span></div></div>
+</div></section>
+
+<section id="download"><div class="wrap dl">
+  <div>
+    <h2 class="reveal">Get <span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span>.</h2>
+    <p class="lede reveal">Free. Android 7 and up.</p>
+    <div class="steps">
+      <div>Tap Download on your Android phone.</div>
+      <div>Open COUNTER.apk when it finishes.</div>
+      <div>Allow installing from your browser when Android asks.</div>
+      <div>Add your first card. Scan it, name it, done.</div>
+    </div>
+    <div class="cta" style="margin-top:30px"><a class="btn solid" href="https://github.com/LeanderDLima/counter/releases/latest/download/COUNTER.apk">Download for Android</a><a class="btn" href="https://github.com/LeanderDLima/counter/releases">All releases</a></div>
+  </div>
+  <div><details><summary>How do I install it?</summary><p>On your Android phone, tap Download, open COUNTER.apk, and allow installing from your browser when Android asks. That's it.</p></details><details><summary>Why isn't it on the Play Store?</summary><p>Not yet. For now every release is built in public on GitHub, and you can check exactly what went into it.</p></details><details><summary>Does it really never go online?</summary><p>The app doesn't have Android's internet permission, so it can't. Every build runs a check that fails if that permission ever sneaks in.</p></details><details><summary>How do updates work?</summary><p>Download the new COUNTER.apk and open it. It installs over the old one and your cards stay.</p></details><details><summary>What if I lose my phone?</summary><p>Export a .counter file now and then (Settings → Data), and keep it somewhere safe. Lock it with a password if you like.</p></details><details><summary>Is there an iPhone version?</summary><p>Android only for now.</p></details><details><summary>How do I move to a new phone?</summary><p>On the old phone go to Settings → Data → Export. Send yourself the .counter file however you like, then open it on the new phone. Everything comes across, looks and all.</p></details><details><summary>Does it work in airplane mode?</summary><p>It works exactly the same. It never needed a signal in the first place.</p></details><details><summary>What if <span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span> disappears one day?</summary><p>Your cards are in a file you own, and the code is public. Anyone can build it. There's also a printable backup with every barcode on paper.</p></details></div>
+</div></section>
+
+<section class="ending"><div class="wrap">
+  <h2 class="reveal">The whole app is 36&nbsp;MB.<br><span style="color:var(--muted)">Smaller than one lossless song.</span></h2>
+  <div class="bars">
+    <div class="bar reveal"><span><span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span></span><div class="track"><div class="fill" style="width:90%"></div></div><span class="mb">36 MB</span></div>
+    <div class="bar song reveal"><span>One lossless song</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="mb">~40 MB</span></div>
+  </div>
+  <p style="color:var(--muted);font-size:15px;margin-top:18px">Song: about four minutes of 24-bit lossless audio. <span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span>: the Android download.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span><span class="wm"><svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg><span class="wmt">COUNTER</span></span> · made in Dubai</span>
+  <span>GPL-3.0</span>
+  <a href="https://github.com/LeanderDLima/counter/issues">Feedback</a>
+  <span class="sp">No signal needed.</span>
+</div></footer>
+
+
+<div class="secret" id="secret" role="dialog" aria-label="A hidden forest sprite">
+  <div class="in">
+    <svg viewBox="0 0 64 56" shape-rendering="crispEdges">
+      <g class="sprite">
+        <!-- our acorn sprite: cap, sprout, face -->
+        <rect x="31" y="6" width="2" height="5" fill="#7ED6A5"/><rect x="33" y="5" width="4" height="2" fill="#7ED6A5"/><rect x="35" y="4" width="2" height="2" fill="#4FAE7E"/>
+        <rect x="24" y="11" width="16" height="3" fill="#6E4527"/><rect x="22" y="14" width="20" height="4" fill="#8A5A34"/>
+        <rect x="24" y="14" width="2" height="2" fill="#B07A4C"/><rect x="30" y="14" width="2" height="2" fill="#B07A4C"/><rect x="36" y="14" width="2" height="2" fill="#B07A4C"/>
+        <rect x="24" y="18" width="16" height="12" fill="#E8B64C"/><rect x="26" y="30" width="12" height="3" fill="#E8B64C"/><rect x="29" y="33" width="6" height="2" fill="#E8B64C"/>
+        <rect x="27" y="22" width="2" height="3" fill="#2B1D14"/><rect x="35" y="22" width="2" height="3" fill="#2B1D14"/>
+        <rect x="25" y="26" width="3" height="2" fill="#F2747A"/><rect x="36" y="26" width="3" height="2" fill="#F2747A"/>
+        <rect x="30" y="27" width="4" height="1" fill="#2B1D14"/><rect x="31" y="28" width="2" height="1" fill="#2B1D14"/>
+        <rect x="21" y="24" width="3" height="2" fill="#E8B64C" class="wave"/>
+      </g>
+      <!-- bush in front -->
+      <g fill="#2E5E45"><rect x="8" y="38" width="48" height="16"/><rect x="12" y="34" width="12" height="6"/><rect x="40" y="33" width="12" height="7"/><rect x="26" y="36" width="12" height="4"/></g>
+      <g fill="#4FAE7E"><rect x="14" y="35" width="6" height="2"/><rect x="42" y="34" width="6" height="2"/><rect x="10" y="40" width="4" height="2"/><rect x="50" y="41" width="4" height="2"/><rect x="28" y="37" width="6" height="2"/></g>
+      <g fill="#7ED6A5"><rect x="18" y="44" width="2" height="2"/><rect x="34" y="46" width="2" height="2"/><rect x="46" y="44" width="2" height="2"/></g>
+    </svg>
+    <p id="hehe">HEHEHE! YOU FOUND ME!</p>
+    <small>1 OF 1 SEEDS FOUND. TAP TO HIDE ME AGAIN.</small>
+  </div>
+</div>
+
+<script>
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll('.reveal, .tile, .fcard').forEach(el => { el.classList.add('reveal'); io.observe(el); });
+
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+scrollTo(0, 0);
+// live receipt: the visitor's own date and time
+(() => {
+  const D = ['SUN','MON','TUE','WED','THU','FRI','SAT'], M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  const two = n => String(n).padStart(2, '0');
+  let tick = () => {
+    const n = new Date();
+    const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    set('rDay', `${D[n.getDay()]} ${n.getDate()} ${M[n.getMonth()]} ${n.getFullYear()}`);
+    set('rTime', `${two(n.getHours())}:${two(n.getMinutes())}`);
+    set('rNo', `${n.getFullYear()}${two(n.getMonth() + 1)}${two(n.getDate())}`);
+  };
+  // the movie is always about 2.5 hours away, on a quarter hour
+  const show = new Date(Date.now() + 150 * 60000); show.setMinutes(Math.ceil(show.getMinutes() / 15) * 15, 0, 0);
+  const tick0 = tick;
+  tick = undefined;
+  const run = () => { tick0(); const el = document.getElementById('rShow'); if (el) el.textContent = two(show.getHours()) + ':' + two(show.getMinutes());
+    const s = Math.max(0, Math.floor((show - new Date()) / 1000)); const r = document.getElementById('rIn');
+    if (r) r.textContent = `IN ${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+  run(); setInterval(run, 1000);
+  // print only once it's on screen
+  const rc = document.querySelector('.feed'), pr = document.querySelector('.printer');
+  if (rc) new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { rc.classList.add('go'); o.disconnect(); } }, { threshold: .05 }).observe(pr);
+})();
+
+// tiny sound, made here, no files
+let ac;
+const beep = (f, t = 0, d = .09, type = 'square', v = .05) => {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = v;
+    g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + d);
+    o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + d + .02);
+  } catch (e) {}
+};
+
+// stamp card
+(() => {
+  const grid = document.getElementById('sGrid'), card = document.getElementById('scard'), box = document.getElementById('stampBox'), cnt = document.getElementById('sCount');
+  if (!grid) return;
+  let n = 0;
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement('div'); s.className = 'st' + (i === 9 ? ' free' : ''); if (i === 9) s.textContent = 'FREE';
+    grid.appendChild(s);
+  }
+  const stamps = [...grid.children];
+  const pop = (txt, x, y) => { const p = document.createElement('div'); p.className = 'pop'; p.textContent = txt; p.style.left = x + 'px'; p.style.top = y + 'px'; box.appendChild(p); setTimeout(() => p.remove(), 800); };
+  grid.addEventListener('click', e => {
+    if (n >= 10) { n = 0; stamps.forEach(s => s.classList.remove('on')); stamps[9].textContent = 'FREE'; cnt.textContent = '0/10'; box.querySelector('.burst')?.remove(); return; }
+    const s = stamps[n]; s.classList.add('on'); if (n === 9) s.textContent = '';
+    n++; cnt.textContent = n + '/10';
+    const r = s.getBoundingClientRect(), b = box.getBoundingClientRect();
+    pop('+1', r.left - b.left + r.width / 4, r.top - b.top - 6);
+    beep(330 + n * 45, 0, .07);
+    if (n === 10) {
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      const bu = document.createElement('div'); bu.className = 'burst'; bu.innerHTML = '<span>FREE ☕ ×1</span>'; box.appendChild(bu);
+      [523, 659, 784, 1046].forEach((f, i) => beep(f, i * .08, .12));
+    }
+  });
+})();
+
+// tilt card: mouse on desktop, gyro on phones
+(() => {
+  const c = document.getElementById('tcard'), box = document.getElementById('tiltBox'), btn = document.getElementById('gyroBtn');
+  if (!c) return;
+  const holo = c.querySelector('.holo');
+  const apply = (x, y) => { // x, y in -1..1
+    c.style.transform = `rotateY(${x * 18}deg) rotateX(${-y * 14}deg)`;
+    c.style.setProperty('--sx', (50 + x * 40) + '%'); c.style.setProperty('--sy', (50 + y * 40) + '%');
+    holo.style.backgroundPosition = `${50 + x * 50}% ${50 + y * 50}%`;
+  };
+  box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); apply((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); });
+  box.addEventListener('pointerleave', () => apply(0, 0));
+  let base = null;
+  const onOri = e => { if (e.beta == null) return; base = base || { b: e.beta, g: e.gamma }; apply(Math.max(-1, Math.min(1, (e.gamma - base.g) / 25)), Math.max(-1, Math.min(1, (e.beta - base.b) / 25))); };
+  // only listen to the gyro while the card is on screen
+  const io = new IntersectionObserver(es => es.forEach(en => {
+    if (en.isIntersecting) { base = null; window.addEventListener('deviceorientation', onOri); } else window.removeEventListener('deviceorientation', onOri);
+  }));
+  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    btn.hidden = false;
+    btn.onclick = () => DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') { io.observe(box); btn.hidden = true; } }).catch(() => {});
+  } else if ('ontouchstart' in window) io.observe(box);
+})();
+
+// secret: Konami code, or tap the logo 7 times
+(() => {
+  const sec = document.getElementById('secret');
+  const open = () => {
+    if (sec.classList.contains('on')) return;
+    sec.classList.add('on');
+    [523, 659, 587, 784, 1046].forEach((f, i) => beep(f, .55 + i * .09, .12, 'triangle', .07)); // our own giggly chime
+  };
+  sec.addEventListener('click', () => sec.classList.remove('on'));
+  const code = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+  let i = 0;
+  addEventListener('keydown', e => { i = (e.key === code[i] || e.key.toLowerCase() === code[i]) ? i + 1 : (e.key === code[0] ? 1 : 0); if (i === code.length) { i = 0; open(); } if (e.key === 'Escape') sec.classList.remove('on'); });
+  let taps = 0, t;
+  document.querySelector('.brand')?.addEventListener('click', e => { taps++; clearTimeout(t); t = setTimeout(() => taps = 0, 1500); if (taps >= 7) { e.preventDefault(); taps = 0; open(); } });
+  console.log('%cCOUNTER', 'font: 700 20px monospace; color: #E5484D', '\nPsst. ↑ ↑ ↓ ↓ ← → ← → B A');
+})();
+
+
+// network monitor: a flat line that never moves, and a timer since you opened the page
+(() => {
+  const cv = document.getElementById('scope'); if (!cv) return;
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, t0 = Date.now();
+  let x = 0, on = false;
+  new IntersectionObserver(es => on = es[0].isIntersecting).observe(cv);
+  const draw = () => {
+    if (on) {
+      g.fillStyle = '#08080A'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#16151B';
+      for (let i = 0; i < W; i += 30) g.fillRect(i, 0, 2, H);
+      for (let j = 0; j < H; j += 30) g.fillRect(0, j, W, 2);
+      g.fillStyle = '#7ED6A5'; g.fillRect(0, H - 34, W, 4);           // the line: zero, always
+      g.fillStyle = 'rgba(126,214,165,.18)'; g.fillRect(0, H - 40, W, 16);
+      g.fillStyle = '#ECE8DF'; g.fillRect(x, H - 38, 6, 12);           // scan head
+      g.fillStyle = '#4A4752'; g.font = '20px VT, monospace'; g.fillText('0 B/s', 14, 28);
+      x = (x + 3) % W;
+      const s = Math.floor((Date.now() - t0) / 1000);
+      document.getElementById('watch').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+    requestAnimationFrame(draw);
+  };
+  draw();
+})();
+
+</script>
+</body>
+</html>
