@@ -734,7 +734,7 @@ class _AddCardPageState extends State<AddCardPage> {
           crossAxisCount: 2,
           mainAxisSpacing: 14,
           crossAxisSpacing: 12,
-          childAspectRatio: 0.72,
+          childAspectRatio: 0.62,
           children: [
             for (var i = 0; i < cardTypes.length; i++)
               _TypeTile(
@@ -1735,6 +1735,11 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  const SizedBox(height: 4),
+                  Text('e.g. ${t.examples}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono(15, color: widget.accent)),
                 ],
               ),
             ),

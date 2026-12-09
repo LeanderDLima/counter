@@ -161,7 +161,7 @@ class _UltraShellState extends State<UltraShell> {
                   Expanded(child: _btn('[ SCAN ]', () => openAddCard(context, store, scan: true))),
                 ]),
                 const SizedBox(height: 8),
-                _btn('[ EXIT ULTRA ]', () => store.put('ultra', false)),
+                _btn('[ EXIT 1-BIT ]', () => store.put('ultra', false)),
               ]),
             ),
           ),

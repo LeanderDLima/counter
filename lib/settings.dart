@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'backup.dart';
+import 'layouts.dart';
 import 'lock.dart';
 import 'printout.dart';
 import 'reminders.dart';
@@ -197,16 +198,10 @@ class SettingsPage extends StatelessWidget {
 
               _section('VIEW'),
               _group([
-                _cycle('layout', Icons.grid_view_rounded, Pal.ink, 'Home layout',
-                    'Data shows everything · Minimal is colour and name · Grid · Wallet stack',
-                    const ['data', 'minimal', 'grid', 'stack'], (v) => v.toString().toUpperCase()),
-                _toggle('ultra', Icons.contrast_rounded, Pal.ink, 'Ultra minimal',
-                    'Black and white, retro, only what you need'),
-                _cycle('saver', Icons.battery_saver_outlined, Pal.ink, 'Battery saver',
-                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
-                    (v) => v.toString().toUpperCase()),
-                _toggle('hz120', Icons.speed_rounded, Pal.ink, 'Force 120 Hz',
-                    'Smoothest, but warmer. Off lets your phone choose'),
+                LayoutPicker(store: store),
+                VisualsPicker(store: store),
+                _toggle('ultra', Icons.contrast_rounded, Pal.ink, '1-bit',
+                    'The whole app in black and white, no frills. Just your cards and codes'),
                 _cycle('memberEdition', Icons.auto_awesome_motion_outlined, Pal.ink, 'Member card shine',
                     'Balatro-style editions for your own card', cardEditions,
                     (v) => v.toString().toUpperCase()),
@@ -227,8 +222,8 @@ class SettingsPage extends StatelessWidget {
                 _cycle('rotate', Icons.screen_rotation_alt_rounded, amber, 'Rotate barcode',
                     'Turns long barcodes sideways so they are bigger', const ['off', 'on'],
                     (v) => v.toString().toUpperCase()),
-                _cycle('quiet', Icons.crop_free_rounded, amber, 'Quiet zone',
-                    'White margin around the barcode. Scanners need it',
+                _cycle('quiet', Icons.crop_free_rounded, amber, 'White border',
+                    'Space around the barcode. Scanners need it to read',
                     const [8, 16, 24, 32], (v) => '$v PX'),
               ]),
 
@@ -287,25 +282,35 @@ class SettingsPage extends StatelessWidget {
                     onChanged: store.setAccent,
                   ),
                 ),
-                _toggle('motion', Icons.animation_rounded, violet, 'Animations',
-                    'Drifting gradients, springs and transitions'),
-                _toggle('blur', Icons.blur_on_rounded, violet, 'Blur',
-                    'Behind search, and on cards that are not open'),
-                _toggle('dither', Icons.grain_rounded, violet, 'Pixel dither',
-                    'A fine pixel grid over every gradient'),
-                _toggle('tilt', Icons.screen_rotation_rounded, violet, 'Tilt with the phone',
-                    'Cards lean and shine as you move your phone'),
                 _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
                     'Tiny beeps for taps, stamps and chests. Uses system volume'),
               ]),
 
               _section('POWER USER'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                child: Text('Fine-tune what Visuals sets for you, plus extras for tinkerers.',
+                    style: ui(13, color: Pal.muted)),
+              ),
               _group([
+                _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
+                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
+                    (v) => v.toString().toUpperCase()),
+                _toggle('hz120', Icons.speed_rounded, teal, 'Force 120 Hz',
+                    'Smoothest, but warmer. Off lets your phone choose'),
+                _toggle('motion', Icons.animation_rounded, teal, 'Animations',
+                    'Drifting gradients, springs and transitions'),
+                _toggle('blur', Icons.blur_on_rounded, teal, 'Blur',
+                    'Behind search, and on cards that are not open'),
+                _toggle('dither', Icons.grain_rounded, teal, 'Pixel dither',
+                    'A fine pixel grid over every gradient'),
+                _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
+                    'Cards lean and shine as you move your phone'),
                 _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
                     'Type / in search to run actions'),
-                _toggle('raw', Icons.data_object_rounded, teal, 'Show raw data',
+                _toggle('raw', Icons.data_object_rounded, teal, 'Show exact numbers',
                     'Exact values, timestamps and IDs on every card'),
-                _toggle('measure', Icons.timer_outlined, teal, 'Time to barcode',
+                _toggle('measure', Icons.timer_outlined, teal, 'Speed check',
                     ttb == null
                         ? 'Times app open to barcode. Never leaves the phone'
                         : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
