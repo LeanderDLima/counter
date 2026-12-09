@@ -3,6 +3,10 @@ run-name: COUNTER screenshots · ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
+  push:
+    branches: [shots]
+    paths-ignore:
+      - 'site/shots/**'
 
 permissions:
   contents: write
