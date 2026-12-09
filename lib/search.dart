@@ -357,7 +357,7 @@ class _SearchPageState extends State<SearchPage>
             border: Border.all(color: alpha(c.main, 0.45)),
           ),
           child: Row(children: [
-            CardChip(type: c.type, a: c.main, b: c.second, size: 46),
+            CardChip.of(c, size: 46),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

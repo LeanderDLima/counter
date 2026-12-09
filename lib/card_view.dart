@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as dui;
@@ -17,11 +18,34 @@ import 'widgets.dart';
 /// is showing, back to normal when you leave.
 const _screen = MethodChannel('counter/screen');
 
-Future<void> setCounterScreen({required bool bright, required bool awake}) async {
+Future<void> setCounterScreen(
+    {required bool bright, required bool awake, bool dim = false}) async {
   try {
-    await _screen.invokeMethod<void>(
-        'counterMode', <String, bool>{'bright': bright, 'awake': awake});
+    await _screen.invokeMethod<void>('counterMode',
+        <String, bool>{'bright': bright, 'awake': awake, 'dim': dim});
   } catch (_) {}
+}
+
+/// Ticket timing, worked out on the phone from the date and runtime.
+class ShowTimes {
+  ShowTimes(CardItem c)
+      : start = c.date('when'),
+        runtime = Duration(minutes: c.n('runtime', 150).toInt()),
+        doorsBefore = Duration(minutes: c.n('doors', 30).toInt());
+  final DateTime? start;
+  final Duration runtime;
+  final Duration doorsBefore;
+  DateTime? get doors => start?.subtract(doorsBefore);
+  DateTime? get end => start?.add(runtime);
+
+  /// 0 awaiting doors, 1 doors open, 2 on now, 3 ended
+  int stage(DateTime now) {
+    if (start == null) return 0;
+    if (now.isBefore(doors!)) return 0;
+    if (now.isBefore(start!)) return 1;
+    if (now.isBefore(end!)) return 2;
+    return 3;
+  }
 }
 
 /// Opens a card with a soft zoom, fade and blur.
@@ -60,6 +84,7 @@ class CardView extends StatefulWidget {
 
 class _CardViewState extends State<CardView> {
   bool _big = false;
+  bool _dimmed = false;
   Timer? _tick;
 
   Store get store => widget.store;
@@ -67,9 +92,14 @@ class _CardViewState extends State<CardView> {
   @override
   void initState() {
     super.initState();
-    setCounterScreen(
-        bright: store.flag('brightness'), awake: store.flag('awake'));
     final c = store.byId(widget.cardId);
+    _dimmed = c != null &&
+        c.type == 'ticket' &&
+        ShowTimes(c).stage(DateTime.now()) == 2;
+    setCounterScreen(
+        bright: store.flag('brightness') && !_dimmed,
+        awake: store.flag('awake'),
+        dim: _dimmed);
     if (c != null && c.type == 'ticket') {
       _tick = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
@@ -107,10 +137,13 @@ class _CardViewState extends State<CardView> {
               label: Text('BACK', style: pixel(11)),
             ),
             actions: [
-              if (store.flag('brightness'))
+              if (store.flag('brightness') || _dimmed)
                 Padding(
                   padding: const EdgeInsets.only(right: 16),
-                  child: Center(child: _LiveChip(color: a)),
+                  child: Center(
+                      child: _LiveChip(
+                          color: a,
+                          label: _dimmed ? 'DIMMED · SHOW ON' : 'BRIGHTNESS MAX')),
                 ),
             ],
           ),
@@ -252,7 +285,9 @@ class _CardViewState extends State<CardView> {
               ),
               Align(
                 alignment: Alignment.topRight,
-                child: PixelArt(t.art, size: 64, ink: fg, accent: fg),
+                child: customIconOf(c) != null || pictureOf(c) != null
+                    ? CardChip.of(c, size: 64)
+                    : PixelArt(t.art, size: 64, ink: fg, accent: fg),
               ),
             ],
           ),
@@ -315,6 +350,20 @@ class _CardViewState extends State<CardView> {
         ],
       );
 
+  /// Four nodes at 25/50/75/100% of something.
+  Widget _quarterTrack(double frac, Color color, List<TrackNode> nodes) {
+    final f = frac.clamp(0.0, 1.0);
+    final reached = (f * 4).floor() - 1;
+    final partial = f * 4 - (reached + 1);
+    return PixelTrack(
+      nodes: nodes,
+      reached: reached.clamp(-1, 3),
+      partial: partial,
+      color: color,
+      motion: store.flag('motion'),
+    );
+  }
+
   // ---------- points ----------
   Widget _points(CardItem c) {
     final pts = c.n('points');
@@ -330,8 +379,13 @@ class _CardViewState extends State<CardView> {
           Text('≈ ${aed(pts / rate)}  ·  ${groupDigits(rate)} PTS = AED 1',
               style: ui(15, color: Pal.muted)),
         if (goal > 0) ...[
-          const SizedBox(height: 16),
-          _bar(pts / goal, c.main),
+          const SizedBox(height: 18),
+          _quarterTrack(pts / goal, c.main, [
+            TrackNode(iconCoin, groupDigits(goal * 0.25)),
+            TrackNode(iconCoin, groupDigits(goal * 0.5)),
+            TrackNode(iconCoin, groupDigits(goal * 0.75)),
+            TrackNode(iconChest, 'REWARD'),
+          ]),
           const SizedBox(height: 8),
           Text(
               pts >= goal
@@ -393,35 +447,12 @@ class _CardViewState extends State<CardView> {
       tag: 'S-01',
       title: 'STAMP CARD · ${reward.toUpperCase()}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: List.generate(total, (i) {
-            final on = i < s;
-            return AnimatedScale(
-              scale: on ? 1 : 0.92,
-              duration: const Duration(milliseconds: 380),
-              curve: Curves.easeOutBack,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: 54,
-                height: 54,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: on ? c.main : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: on ? c.main : Pal.line, width: 1.5),
-                  boxShadow: on
-                      ? [BoxShadow(color: alpha(c.main, 0.4), blurRadius: 14)]
-                      : null,
-                ),
-                child: PixelArt(iconCup,
-                    size: 34,
-                    ink: on ? onColor(c.main) : Pal.line,
-                    accent: on ? onColor(c.main) : Pal.line),
-              ),
-            );
-          }),
+        StampPass(
+          stamps: s,
+          total: total,
+          redeemed: c.n('redeemed').toInt(),
+          color: c.main,
+          motion: store.flag('motion'),
         ),
         const SizedBox(height: 16),
         Text(ready ? 'REWARD READY' : 'FREE IN ${total - s}',
@@ -496,6 +527,13 @@ class _CardViewState extends State<CardView> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _big2('$visits', 'VISITS · ${monthsShort[now.month - 1]}'),
         const SizedBox(height: 14),
+        _quarterTrack(visits / 16, c.main, [
+          TrackNode(typeOf('member').icon, '4'),
+          TrackNode(typeOf('member').icon, '8'),
+          TrackNode(typeOf('member').icon, '12'),
+          TrackNode(iconChest, '16 · BEAST'),
+        ]),
+        const SizedBox(height: 16),
         Row(
           children: [
             for (final e in days)
@@ -650,6 +688,22 @@ class _CardViewState extends State<CardView> {
           _big2(inDays(daysUntil(due)), label.isEmpty ? 'DUE' : label.toUpperCase(),
               color: daysUntil(due) <= 3 ? Pal.warn : Colors.white),
           Text(dateLabel(due), style: pixel(10, color: Pal.muted)),
+          const SizedBox(height: 16),
+          () {
+            final d = daysUntil(due);
+            final reached = d > 7 ? -1 : d > 3 ? 0 : d > 1 ? 1 : d > 0 ? 2 : 3;
+            return PixelTrack(
+              nodes: [
+                TrackNode(iconCalendar, '7 DAYS'),
+                TrackNode(iconCalendar, '3 DAYS'),
+                TrackNode(iconCalendar, 'TOMORROW'),
+                TrackNode(iconExit, 'DUE'),
+              ],
+              reached: reached,
+              color: d <= 3 ? Pal.warn : c.main,
+              motion: store.flag('motion'),
+            );
+          }(),
         ],
         const SizedBox(height: 14),
         Row(children: [
@@ -692,23 +746,56 @@ class _CardViewState extends State<CardView> {
 
   // ---------- ticket ----------
   Widget _ticket(CardItem c) {
-    final w = c.date('when');
-    final d = w?.difference(DateTime.now());
-    String status;
+    final st = ShowTimes(c);
+    final now = DateTime.now();
+    final stage = st.stage(now);
+    const names = ['AWAITING DOORS', 'DOORS OPEN', 'SHOW ON', 'ENDED'];
+    String label;
     String big;
-    if (w == null || d == null) {
-      status = 'NO DATE SET';
+    if (st.start == null) {
+      label = 'NO DATE SET';
       big = '--:--:--';
-    } else if (!d.isNegative) {
-      status = 'STARTS IN';
-      big = d.inHours >= 48 ? '${d.inDays} DAYS' : countdown(d);
-    } else if (d.inHours > -3) {
-      status = 'ON NOW';
-      big = 'ENJOY';
     } else {
-      status = 'ENDED';
-      big = 'DONE';
+      switch (stage) {
+        case 0:
+          label = 'DOORS OPEN IN';
+          final d = st.doors!.difference(now);
+          big = d.inHours >= 48 ? '${d.inDays} DAYS' : countdown(d);
+          break;
+        case 1:
+          label = 'STARTS IN';
+          big = countdown(st.start!.difference(now));
+          break;
+        case 2:
+          label = 'ENDS IN';
+          big = countdown(st.end!.difference(now));
+          break;
+        default:
+          label = 'ENDED';
+          big = 'DONE';
+      }
     }
+    double partial = 0;
+    if (st.start != null) {
+      DateTime? from, to;
+      if (stage == 0) {
+        from = st.doors!.subtract(const Duration(hours: 24));
+        to = st.doors;
+      } else if (stage == 1) {
+        from = st.doors;
+        to = st.start;
+      } else if (stage == 2) {
+        from = st.start;
+        to = st.end;
+      }
+      if (from != null && to != null) {
+        final total = to.difference(from).inSeconds;
+        if (total > 0) {
+          partial = (now.difference(from).inSeconds / total).clamp(0.0, 1.0);
+        }
+      }
+    }
+    String hm(DateTime? d) => d == null ? '--:--' : '${two(d.hour)}:${two(d.minute)}';
     Widget row(String k, String v) => Container(
           constraints: const BoxConstraints(minHeight: 44),
           decoration: const BoxDecoration(
@@ -725,18 +812,52 @@ class _CardViewState extends State<CardView> {
       tag: 'T-01',
       title: 'STATUS BOARD',
       border: alpha(c.main, 0.5),
+      trailing: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: Container(
+          key: ValueKey(stage),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: alpha(c.main, 0.15),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: alpha(c.main, 0.6)),
+          ),
+          child: Text(names[stage], style: pixel(9, color: c.main)),
+        ),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(status, style: pixel(10, color: c.main)),
-        const SizedBox(height: 6),
+        Text(label, style: ui(16, color: Pal.muted)),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(big, style: mono(80, color: Colors.white)),
         ),
-        const SizedBox(height: 12),
-        if (w != null) row('WHEN', dateTimeLabel(w)),
+        const SizedBox(height: 16),
+        PixelTrack(
+          nodes: [
+            const TrackNode(iconCards, 'BOOKED ✓'),
+            TrackNode(iconDoor, 'DOORS ${hm(st.doors)}'),
+            TrackNode(iconScreen, 'START ${hm(st.start)}'),
+            TrackNode(iconExit, 'ENDS ~${hm(st.end)}'),
+          ],
+          reached: stage,
+          partial: partial,
+          color: c.main,
+          motion: store.flag('motion'),
+        ),
+        if (stage == 2) ...[
+          const SizedBox(height: 12),
+          Text('SCREEN DIMMED SO YOU DON\'T BLIND THE ROW BEHIND YOU',
+              style: pixel(8, color: Pal.muted)),
+        ],
+        const SizedBox(height: 14),
+        if (st.start != null) row('WHEN', dateTimeLabel(st.start!)),
         if (c.s('venue').isNotEmpty) row('VENUE', c.s('venue')),
         if (c.s('seats').isNotEmpty) row('SEATS', c.s('seats')),
+        if (parseSeats(c.s('seats')).isNotEmpty) ...[
+          const SizedBox(height: 16),
+          SeatMap(seats: c.s('seats'), color: c.main),
+        ],
       ]),
     );
   }
@@ -763,8 +884,9 @@ class _CardViewState extends State<CardView> {
 }
 
 class _LiveChip extends StatefulWidget {
-  const _LiveChip({required this.color});
+  const _LiveChip({required this.color, required this.label});
   final Color color;
+  final String label;
 
   @override
   State<_LiveChip> createState() => _LiveChipState();
@@ -797,7 +919,7 @@ class _LiveChipState extends State<_LiveChip>
           child: Container(width: 8, height: 8, color: widget.color),
         ),
         const SizedBox(width: 8),
-        Text('BRIGHTNESS MAX', style: pixel(9)),
+        Text(widget.label, style: pixel(9)),
       ]),
     );
   }
@@ -893,4 +1015,369 @@ Future<String?> textDialog(BuildContext context, String title, String hint,
     ),
   );
   return v;
+}
+
+
+// ---------- seat map (drawn on the phone from the seats you typed) ----------
+
+/// Reads 'M-12 · M-13', 'M12, M13' or 'M-12 to M-14' into (row, seat) pairs.
+List<MapEntry<int, int>> parseSeats(String s) {
+  final re = RegExp(r'([A-Za-z])\s*-?\s*(\d{1,3})');
+  final found = re
+      .allMatches(s)
+      .map((m) => MapEntry(m.group(1)!.toUpperCase().codeUnitAt(0) - 65,
+          int.parse(m.group(2)!)))
+      .toList();
+  final out = <MapEntry<int, int>>[];
+  if (found.length == 2 &&
+      RegExp(r'\bto\b|–|—', caseSensitive: false).hasMatch(s) &&
+      found[0].key == found[1].key &&
+      found[1].value > found[0].value &&
+      found[1].value - found[0].value < 20) {
+    for (var n = found[0].value; n <= found[1].value; n++) {
+      out.add(MapEntry(found[0].key, n));
+    }
+    return out;
+  }
+  return found;
+}
+
+class SeatMap extends StatelessWidget {
+  const SeatMap({super.key, required this.seats, required this.color});
+  final String seats;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = parseSeats(seats);
+    if (mine.isEmpty) return const SizedBox.shrink();
+    final rows = mine.map((e) => e.key);
+    final nums = mine.map((e) => e.value);
+    final maxRow = rows.reduce((a, b) => a > b ? a : b);
+    final minRow = rows.reduce((a, b) => a < b ? a : b);
+    final firstRow = (maxRow - 7).clamp(0, minRow);
+    final lastRow = maxRow + 2;
+    final maxSeat = nums.reduce((a, b) => a > b ? a : b);
+    final cols = (maxSeat + 3).clamp(12, 24);
+    final shift = maxSeat + 3 > 24 ? maxSeat + 3 - 24 : 0;
+    final aisles = {cols ~/ 4, cols - cols ~/ 4};
+    bool isMine(int r, int n) => mine.any((e) => e.key == r && e.value == n);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('YOUR SEATS', style: pixel(9, color: Pal.muted)),
+        const SizedBox(height: 10),
+        CustomPaint(
+          size: const Size(double.infinity, 18),
+          painter: _ScreenArc(color),
+        ),
+        Text('SCREEN', textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+        const SizedBox(height: 10),
+        for (var r = firstRow; r <= lastRow; r++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(children: [
+              SizedBox(
+                width: 16,
+                child: Text(String.fromCharCode(65 + r),
+                    style: mono(16, color: rows.contains(r) ? Colors.white : Pal.faint)),
+              ),
+              for (var i = 1; i <= cols; i++) ...[
+                if (aisles.contains(i - 1)) const SizedBox(width: 8),
+                Expanded(
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: Container(
+                      margin: const EdgeInsets.all(1.2),
+                      decoration: BoxDecoration(
+                        color: isMine(r, i + shift) ? color : Pal.surface2,
+                        borderRadius: BorderRadius.circular(2),
+                        boxShadow: isMine(r, i + shift)
+                            ? [BoxShadow(color: alpha(color, 0.6), blurRadius: 8)]
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        const SizedBox(height: 6),
+        Text('A ROUGH MAP DRAWN FROM YOUR SEAT NUMBERS, NOT THE REAL HALL',
+            style: pixel(7, color: Pal.faint)),
+      ],
+    );
+  }
+}
+
+class _ScreenArc extends CustomPainter {
+  _ScreenArc(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    final path = Path()
+      ..moveTo(size.width * 0.08, size.height)
+      ..quadraticBezierTo(size.width / 2, -size.height * 0.6, size.width * 0.92, size.height);
+    canvas.drawPath(path, p);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScreenArc old) => old.color != color;
+}
+
+
+// ---------- stamp reward pass ----------
+
+/// A pixel reward track, Gold Pass style: rows of stamp slots you climb, and
+/// a chest at the end that shakes when it's ready and bursts when redeemed.
+class StampPass extends StatelessWidget {
+  const StampPass({
+    super.key,
+    required this.stamps,
+    required this.total,
+    required this.redeemed,
+    required this.color,
+    this.motion = true,
+  });
+  final int stamps;
+  final int total;
+  final int redeemed;
+  final Color color;
+  final bool motion;
+
+  @override
+  Widget build(BuildContext context) {
+    const perRow = 5;
+    final rows = (total / perRow).ceil();
+    return Column(children: [
+      for (var r = 0; r < rows; r++) ...[
+        Row(
+          // snake: every other row runs right to left
+          textDirection: r.isOdd ? TextDirection.rtl : TextDirection.ltr,
+          children: [
+            for (var k = 0; k < perRow; k++) ...[
+              if (k > 0)
+                Expanded(
+                  child: Container(
+                    height: 4,
+                    color: r * perRow + k <= stamps ? color : Pal.line,
+                  ),
+                ),
+              if (r * perRow + k < total)
+                _StampNode(
+                  index: r * perRow + k,
+                  filled: r * perRow + k < stamps,
+                  next: r * perRow + k == stamps,
+                  color: color,
+                  motion: motion,
+                )
+              else
+                const SizedBox(width: 46),
+            ],
+          ],
+        ),
+        if (r < rows - 1)
+          Align(
+            alignment: r.isOdd ? Alignment.centerLeft : Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 21),
+              child: Container(
+                width: 4,
+                height: 14,
+                color: (r + 1) * perRow <= stamps ? color : Pal.line,
+              ),
+            ),
+          ),
+      ],
+      const SizedBox(height: 14),
+      _Chest(
+        ready: stamps >= total,
+        redeemed: redeemed,
+        color: color,
+        motion: motion,
+      ),
+    ]);
+  }
+}
+
+class _StampNode extends StatefulWidget {
+  const _StampNode({
+    required this.index,
+    required this.filled,
+    required this.next,
+    required this.color,
+    required this.motion,
+  });
+  final int index;
+  final bool filled;
+  final bool next;
+  final Color color;
+  final bool motion;
+
+  @override
+  State<_StampNode> createState() => _StampNodeState();
+}
+
+class _StampNodeState extends State<_StampNode> with SingleTickerProviderStateMixin {
+  late final AnimationController _pop = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 650), value: 1);
+
+  @override
+  void didUpdateWidget(covariant _StampNode old) {
+    super.didUpdateWidget(old);
+    if (!old.filled && widget.filled && widget.motion) _pop.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.color;
+    Widget box = AnimatedBuilder(
+      animation: _pop,
+      builder: (context, _) {
+        final v = _pop.value;
+        final scale = v < 1 ? 1 + 0.45 * math.sin(v * math.pi) : 1.0;
+        final flash = v < 1 ? (1 - v) : 0.0;
+        return Transform.scale(
+          scale: scale,
+          child: Container(
+            width: 46,
+            height: 46,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: widget.filled
+                  ? Color.lerp(c, Colors.white, flash * 0.8)
+                  : Colors.black,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                  color: widget.filled || widget.next ? c : Pal.line, width: 2),
+              boxShadow: widget.filled
+                  ? [BoxShadow(color: alpha(c, 0.4 + flash * 0.5), blurRadius: 10 + 20 * flash)]
+                  : null,
+            ),
+            child: widget.filled
+                ? PixelArt(iconCup, size: 28, ink: onColor(c), accent: onColor(c))
+                : Center(
+                    child: Text('${widget.index + 1}',
+                        style: mono(22, color: widget.next ? c : Pal.faint))),
+          ),
+        );
+      },
+    );
+    if (widget.next && widget.motion) box = Pulse(child: box);
+    return box;
+  }
+}
+
+class _Chest extends StatefulWidget {
+  const _Chest({
+    required this.ready,
+    required this.redeemed,
+    required this.color,
+    required this.motion,
+  });
+  final bool ready;
+  final int redeemed;
+  final Color color;
+  final bool motion;
+
+  @override
+  State<_Chest> createState() => _ChestState();
+}
+
+class _ChestState extends State<_Chest> with TickerProviderStateMixin {
+  late final AnimationController _shake = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1400));
+  late final AnimationController _burst = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600), value: 1);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.ready && widget.motion) _shake.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Chest old) {
+    super.didUpdateWidget(old);
+    if (widget.ready && widget.motion && !_shake.isAnimating) _shake.repeat();
+    if (!widget.ready && _shake.isAnimating) {
+      _shake.stop();
+      _shake.value = 0;
+    }
+    if (widget.redeemed > old.redeemed && widget.motion) _burst.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    _burst.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.color;
+    return AnimatedBuilder(
+      animation: Listenable.merge([_shake, _burst]),
+      builder: (context, _) {
+        final bursting = _burst.value < 1;
+        // wiggle in short bursts, rest in between
+        final t = _shake.value;
+        final wiggle = widget.ready && t < 0.3 ? math.sin(t / 0.3 * math.pi * 6) * 0.08 : 0.0;
+        return SizedBox(
+          height: 120,
+          child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+            if (bursting)
+              Positioned.fill(
+                child: CustomPaint(painter: _BurstPainter(_burst.value, c)),
+              ),
+            Transform.rotate(
+              angle: wiggle,
+              child: PixelArt(
+                bursting ? chestOpen : chestClosed,
+                size: 96,
+                ink: widget.ready || bursting ? Pal.ink : Pal.faint,
+                accent: widget.ready || bursting ? c : Pal.line,
+              ),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _BurstPainter extends CustomPainter {
+  _BurstPainter(this.t, this.color);
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final fade = (1 - t).clamp(0.0, 1.0);
+    for (var i = 0; i < 18; i++) {
+      final a = i / 18 * math.pi * 2;
+      final dist = 20 + 110 * Curves.easeOut.transform(t) * (0.6 + (i % 3) * 0.2);
+      final p = center + Offset(math.cos(a), math.sin(a) - 0.4 * t) * dist;
+      final s = 7.0 - (i % 3) * 2;
+      canvas.drawRect(
+          Rect.fromCenter(center: p, width: s, height: s),
+          Paint()..color = alpha(i.isEven ? color : Colors.white, fade));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BurstPainter old) => old.t != t;
 }

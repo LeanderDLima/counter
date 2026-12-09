@@ -95,7 +95,7 @@ class _TicketsPageState extends State<TicketsPage> {
                               borderRadius: BorderRadius.circular(18),
                             ),
                             child: Row(children: [
-                              CardChip(type: 'ticket', a: c.main, b: c.second, size: 42),
+                              CardChip.of(c, size: 42),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(

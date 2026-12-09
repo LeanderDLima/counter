@@ -67,9 +67,13 @@ class MainActivity : FlutterFragmentActivity() {{
                     "counterMode" -> {{
                         val bright = call.argument<Boolean>("bright") ?: false
                         val awake = call.argument<Boolean>("awake") ?: false
+                        val dim = call.argument<Boolean>("dim") ?: false
                         val lp = window.attributes
-                        lp.screenBrightness =
-                            if (bright) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        lp.screenBrightness = when {{
+                            dim -> 0.02f
+                            bright -> 1f
+                            else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        }}
                         window.attributes = lp
                         if (awake) {{
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

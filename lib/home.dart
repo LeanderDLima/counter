@@ -657,7 +657,7 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Row(children: [
-          CardChip(type: c.type, a: a, b: b),
+          CardChip.of(c),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

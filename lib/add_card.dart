@@ -65,7 +65,7 @@ class _AddCardPageState extends State<AddCardPage> {
   final Map<String, TextEditingController> _f = {
     for (final k in [
       'points', 'rate', 'goal', 'goalLabel', 'stamps', 'total', 'reward',
-      'plan', 'balance', 'pin', 'dueLabel', 'venue', 'seats'
+      'plan', 'balance', 'pin', 'dueLabel', 'venue', 'seats', 'runtime'
     ])
       k: TextEditingController()
   };
@@ -75,6 +75,9 @@ class _AddCardPageState extends State<AddCardPage> {
   Color? _second;
   String _slot = 'main';
   String _pattern = 'dots';
+  String _iconMode = 'type'; // type | draw | picture
+  List<String> _iconRows = List.filled(12, '............');
+  List<int>? _pix;
 
   Store get store => widget.store;
   bool get _editing => widget.editing != null;
@@ -92,6 +95,15 @@ class _AddCardPageState extends State<AddCardPage> {
       _main = e.main;
       _second = e.color2 != null ? Color(e.color2!) : null;
       _pattern = e.s('pattern', 'dots');
+      final ic = customIconOf(e);
+      final px = pictureOf(e);
+      if (px != null) {
+        _iconMode = 'picture';
+        _pix = px;
+      } else if (ic != null) {
+        _iconMode = 'draw';
+        _iconRows = ic;
+      }
       _f.forEach((k, c) {
         final v = e.data[k];
         if (v != null) c.text = v is double && v == v.roundToDouble() ? v.toInt().toString() : v.toString();
@@ -278,10 +290,18 @@ class _AddCardPageState extends State<AddCardPage> {
       case 'ticket':
         putStr('venue');
         putStr('seats');
+        putNum('runtime');
         putDate('when');
         break;
     }
     data['pattern'] = _pattern;
+    data.remove('icon');
+    data.remove('pix');
+    if (_iconMode == 'draw' && _iconRows.any((r) => r.contains('#'))) {
+      data['icon'] = _iconRows;
+    } else if (_iconMode == 'picture' && _pix != null) {
+      data['pix'] = _pix;
+    }
     final card = CardItem(
       id: e?.id ?? store.newId(),
       type: t,
@@ -313,6 +333,11 @@ class _AddCardPageState extends State<AddCardPage> {
     _dates.forEach((k, v) {
       if (v != null) data[k] = v.millisecondsSinceEpoch;
     });
+    if (_iconMode == 'draw' && _iconRows.any((r) => r.contains('#'))) {
+      data['icon'] = _iconRows;
+    } else if (_iconMode == 'picture' && _pix != null) {
+      data['pix'] = _pix;
+    }
     return CardItem(
       id: 'preview',
       type: _type ?? 'points',
@@ -454,7 +479,9 @@ class _AddCardPageState extends State<AddCardPage> {
                 ],
               ),
             ),
-            PixelArt(t.art, size: 56, ink: fg, accent: fg),
+            customIconOf(c) != null || pictureOf(c) != null
+                ? CardChip.of(c, size: 56)
+                : PixelArt(t.art, size: 56, ink: fg, accent: fg),
           ]),
         ),
       ),
@@ -721,6 +748,7 @@ class _AddCardPageState extends State<AddCardPage> {
           _dateField('when', 'DATE & TIME', withTime: true),
           _field('venue', 'VENUE', hint: 'e.g. VOX Mall of the Emirates'),
           _field('seats', 'SEATS', hint: 'e.g. M-12 to M-14'),
+          _field('runtime', 'RUNTIME (MINUTES)', hint: '150', number: true),
         ]);
         break;
     }
@@ -840,8 +868,88 @@ class _AddCardPageState extends State<AddCardPage> {
               ),
           ],
         ),
+        const SizedBox(height: 22),
+        Row(children: [
+          Text('ICON', style: pixel(11, color: Pal.muted)),
+          const Spacer(),
+          SegmentedButton<String>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 'type', label: Text('Type')),
+              ButtonSegment(value: 'draw', label: Text('Draw')),
+              ButtonSegment(value: 'picture', label: Text('Picture')),
+            ],
+            selected: {_iconMode},
+            onSelectionChanged: (v) {
+              setState(() => _iconMode = v.first);
+              if (v.first == 'picture' && _pix == null) _pickPicture();
+            },
+          ),
+        ]),
+        const SizedBox(height: 14),
+        if (_iconMode == 'type')
+          Text('Uses the ${typeOf(_type ?? 'points').label.toLowerCase()} icon.',
+              style: ui(14, color: Pal.muted)),
+        if (_iconMode == 'draw') ...[
+          PixelEditor(
+            rows: _iconRows,
+            color: _main,
+            onChanged: (r) => setState(() => _iconRows = r),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Text('TAP OR DRAG TO PAINT', style: pixel(9, color: Pal.muted)),
+            const Spacer(),
+            TextButton(
+              onPressed: () => setState(() => _iconRows = List.filled(12, '............')),
+              child: const Text('Clear'),
+            ),
+            TextButton(
+              onPressed: () => setState(() => _iconRows = List.of(typeOf(_type ?? 'points').icon)),
+              child: const Text('Start from type'),
+            ),
+          ]),
+        ],
+        if (_iconMode == 'picture')
+          Row(children: [
+            Container(
+              width: 96,
+              height: 96,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                  color: Pal.surface2, borderRadius: BorderRadius.circular(20)),
+              child: _pix == null
+                  ? Center(child: Text('NONE', style: pixel(9, color: Pal.muted)))
+                  : CustomPaint(painter: PixPainter(_pix!), size: const Size.square(96)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Pick a logo or poster from your photos. It gets shrunk to 16x16 pixels on your phone.',
+                    style: ui(14, color: Pal.muted, height: 1.35)),
+                const SizedBox(height: 10),
+                SoftButton(label: _pix == null ? 'Pick a picture' : 'Pick another', onPressed: _pickPicture),
+              ]),
+            ),
+          ]),
       ],
     );
+  }
+
+  Future<void> _pickPicture() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (x == null || !mounted) return;
+    final px = await pixelate(await x.readAsBytes());
+    if (!mounted) return;
+    if (px == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('COULD NOT READ THAT PICTURE')));
+      return;
+    }
+    setState(() {
+      _pix = px;
+      _iconMode = 'picture';
+    });
   }
 }
 

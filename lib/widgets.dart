@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as dui;
 
 import 'package:barcode_widget/barcode_widget.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'pixel.dart';
+import 'store.dart';
 import 'theme.dart';
 import 'types.dart';
 
@@ -167,25 +169,41 @@ class _BarcodeViewState extends State<BarcodeView> {
 // Small pieces
 // ---------------------------------------------------------------------------
 
-/// A colour tile with the card type's pixel icon.
+/// A colour tile with the card's icon: a picture you pixelated, an icon you
+/// drew, or the type's pixel icon.
 class CardChip extends StatelessWidget {
   const CardChip(
       {super.key,
       required this.type,
       required this.a,
       required this.b,
-      this.size = 48});
+      this.size = 48,
+      this.rows,
+      this.pix});
   final String type;
   final Color a;
   final Color b;
   final double size;
+  final List<String>? rows;
+  final List<int>? pix;
+
+  factory CardChip.of(CardItem c, {double size = 48}) => CardChip(
+        type: c.type,
+        a: c.main,
+        b: c.second,
+        size: size,
+        rows: customIconOf(c),
+        pix: pictureOf(c),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final picture = pix != null && pix!.length == 256;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * 0.3),
         gradient: LinearGradient(
@@ -194,8 +212,254 @@ class CardChip extends StatelessWidget {
             colors: [a, b]),
         border: Border.all(color: alpha(Colors.white, 0.25)),
       ),
-      child: PixelArt(typeOf(type).icon,
-          size: size * 0.62, ink: onColor(a), accent: onColor(a)),
+      child: picture
+          ? CustomPaint(size: Size.square(size), painter: PixPainter(pix!))
+          : PixelArt(rows ?? typeOf(type).icon,
+              size: size * 0.62, ink: onColor(a), accent: onColor(a)),
+    );
+  }
+}
+
+List<String>? customIconOf(CardItem c) {
+  final v = c.data['icon'];
+  if (v is List && v.length == 12 && v.every((e) => e is String && e.length == 12)) {
+    return v.cast<String>();
+  }
+  return null;
+}
+
+List<int>? pictureOf(CardItem c) {
+  final v = c.data['pix'];
+  if (v is List && v.length == 256) return v.map((e) => (e as num).toInt()).toList();
+  return null;
+}
+
+/// Paints a 16x16 grid of colours (a pixelated picture).
+class PixPainter extends CustomPainter {
+  PixPainter(this.pix);
+  final List<int> pix;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / 16;
+    final p = Paint();
+    for (var i = 0; i < 256; i++) {
+      p.color = Color(pix[i]);
+      canvas.drawRect(
+          Rect.fromLTWH((i % 16) * cell, (i ~/ 16) * cell, cell + 0.4, cell + 0.4), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant PixPainter old) => old.pix != pix;
+}
+
+/// Shrinks a picture to 16x16 and snaps every colour to a small palette so
+/// it looks like pixel art. All on the phone.
+Future<List<int>?> pixelate(Uint8List bytes) async {
+  try {
+    final codec = await dui.instantiateImageCodec(bytes, targetWidth: 16, targetHeight: 16);
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData(format: dui.ImageByteFormat.rawRgba);
+    if (data == null) return null;
+    final out = <int>[];
+    for (var i = 0; i < 256; i++) {
+      int q(int v) => ((v / 255 * 5).round() * 51).clamp(0, 255);
+      final r = q(data.getUint8(i * 4));
+      final g = q(data.getUint8(i * 4 + 1));
+      final b = q(data.getUint8(i * 4 + 2));
+      final a = data.getUint8(i * 4 + 3);
+      out.add(a < 40 ? 0x00000000 : (0xFF000000 | (r << 16) | (g << 8) | b));
+    }
+    return out;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Draw your own 12x12 icon: tap or drag to paint, tap a painted cell to erase.
+class PixelEditor extends StatefulWidget {
+  const PixelEditor({super.key, required this.rows, required this.onChanged, this.color = Pal.ink});
+  final List<String> rows;
+  final ValueChanged<List<String>> onChanged;
+  final Color color;
+
+  @override
+  State<PixelEditor> createState() => _PixelEditorState();
+}
+
+class _PixelEditorState extends State<PixelEditor> {
+  late List<List<bool>> _g = _from(widget.rows);
+  bool _paint = true;
+
+  static List<List<bool>> _from(List<String> rows) => List.generate(
+      12, (y) => List.generate(12, (x) => y < rows.length && x < rows[y].length && rows[y][x] != '.'));
+
+  void _emit() => widget.onChanged([
+        for (final r in _g) r.map((b) => b ? '#' : '.').join(),
+      ]);
+
+  void _at(Offset p, double w, {bool start = false}) {
+    final cell = w / 12;
+    final x = (p.dx / cell).floor(), y = (p.dy / cell).floor();
+    if (x < 0 || y < 0 || x > 11 || y > 11) return;
+    if (start) _paint = !_g[y][x];
+    if (_g[y][x] == _paint) return;
+    setState(() => _g[y][x] = _paint);
+    _emit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final w = math.min(box.maxWidth, 300.0);
+      return Center(
+        child: GestureDetector(
+          onTapDown: (d) => _at(d.localPosition, w, start: true),
+          onVerticalDragStart: (d) => _at(d.localPosition, w, start: true),
+          onVerticalDragUpdate: (d) => _at(d.localPosition, w),
+          onHorizontalDragStart: (d) => _at(d.localPosition, w, start: true),
+          onHorizontalDragUpdate: (d) => _at(d.localPosition, w),
+          child: CustomPaint(
+            size: Size.square(w),
+            painter: _EditorPainter(_g, widget.color),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _EditorPainter extends CustomPainter {
+  _EditorPainter(this.g, this.color);
+  final List<List<bool>> g;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / 12;
+    final on = Paint()..color = color;
+    final off = Paint()..color = Pal.surface2;
+    for (var y = 0; y < 12; y++) {
+      for (var x = 0; x < 12; x++) {
+        canvas.drawRect(
+            Rect.fromLTWH(x * cell + 1, y * cell + 1, cell - 2, cell - 2), g[y][x] ? on : off);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EditorPainter old) => true;
+}
+
+/// A pixel progress track: icon nodes joined by segmented blocks. Nodes up to
+/// [reached] are lit; [partial] fills the blocks towards the next node, and
+/// the next node pulses.
+class TrackNode {
+  const TrackNode(this.icon, this.label);
+  final List<String> icon;
+  final String label;
+}
+
+class PixelTrack extends StatelessWidget {
+  const PixelTrack(
+      {super.key,
+      required this.nodes,
+      required this.reached,
+      this.partial = 0,
+      required this.color,
+      this.motion = true});
+  final List<TrackNode> nodes;
+  final int reached;
+  final double partial;
+  final Color color;
+  final bool motion;
+
+  @override
+  Widget build(BuildContext context) {
+    const blocks = 5;
+    final children = <Widget>[];
+    for (var i = 0; i < nodes.length; i++) {
+      final lit = i <= reached;
+      final next = i == reached + 1;
+      Widget node = Container(
+        width: 42,
+        height: 42,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: lit ? color : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: lit || next ? color : Pal.line, width: 2),
+          boxShadow: lit ? [BoxShadow(color: alpha(color, 0.45), blurRadius: 12)] : null,
+        ),
+        child: PixelArt(nodes[i].icon,
+            size: 26,
+            ink: lit ? onColor(color) : (next ? color : Pal.faint),
+            accent: lit ? onColor(color) : (next ? color : Pal.faint)),
+      );
+      if (next && motion) node = Pulse(child: node);
+      children.add(Column(mainAxisSize: MainAxisSize.min, children: [
+        node,
+        const SizedBox(height: 6),
+        SizedBox(
+          width: 56,
+          child: Text(nodes[i].label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: pixel(7, color: lit ? Colors.white : Pal.muted)),
+        ),
+      ]));
+      if (i < nodes.length - 1) {
+        final fill = i < reached ? blocks : (i == reached ? (partial.clamp(0.0, 1.0) * blocks).floor() : 0);
+        children.add(Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 26),
+            child: Row(
+              children: List.generate(
+                blocks,
+                (b) => Expanded(
+                  child: AnimatedContainer(
+                    duration: Duration(milliseconds: 250 + b * 60),
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    color: b < fill ? color : Pal.line,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ));
+      }
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: children);
+  }
+}
+
+/// Gentle repeating pulse to say "this one's next".
+class Pulse extends StatefulWidget {
+  const Pulse({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900))
+    ..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: Tween(begin: 0.94, end: 1.06).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
+      child: widget.child,
     );
   }
 }

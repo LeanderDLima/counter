@@ -1,7 +1,7 @@
 name: counter
 description: "COUNTER: every card you show at a counter. Offline, private, open source."
 publish_to: 'none'
-version: 1.0.0+1
+version: 0.2.0+1
 
 environment:
   sdk: ^3.11.0

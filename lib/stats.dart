@@ -187,7 +187,7 @@ class _StatsPageState extends State<StatsPage> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Row(children: [
-                              CardChip(type: c.type, a: c.main, b: c.second, size: 34),
+                              CardChip.of(c, size: 34),
                               const SizedBox(width: 10),
                               SizedBox(
                                 width: 90,

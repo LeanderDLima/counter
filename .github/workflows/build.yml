@@ -34,7 +34,7 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release --target-platform android-arm64 --build-name=0.2.${{ github.run_number }} --build-number=${{ github.run_number }}
 
       - name: Prove there is no internet permission
         run: |
@@ -56,8 +56,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" COUNTER.apk \
-            --title "COUNTER build ${{ github.run_number }}" \
-            --notes "On your Android phone: tap COUNTER.apk to download, open it, and allow installing from your browser when asked." \
-            --latest
+          TAG="v0.2-beta.${{ github.run_number }}"
+          gh release create "$TAG" COUNTER.apk --prerelease \
+            --title "COUNTER 0.2 beta (build ${{ github.run_number }})" \
+            --notes "Beta. On your Android phone: tap COUNTER.apk to download, open it, and allow installing from your browser when asked."

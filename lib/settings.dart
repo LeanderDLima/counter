@@ -295,7 +295,7 @@ class SettingsPage extends StatelessWidget {
                   child: PixelArt(avatars[store.avatar % avatars.length],
                       size: 28, ink: Pal.faint)),
               const SizedBox(height: 8),
-              Text('COUNTER 1.0 · OPEN SOURCE · GPL-3.0',
+              Text('COUNTER 0.2 BETA · OPEN SOURCE · GPL-3.0',
                   textAlign: TextAlign.center, style: pixel(9, color: Pal.faint)),
             ],
           ),
@@ -491,7 +491,7 @@ class UsageLogPage extends StatelessWidget {
                   decoration: const BoxDecoration(
                       border: Border(bottom: BorderSide(color: Pal.line))),
                   child: Row(children: [
-                    CardChip(type: e.key.type, a: e.key.main, b: e.key.second, size: 30),
+                    CardChip.of(e.key, size: 30),
                     const SizedBox(width: 10),
                     Expanded(
                         child: Text(e.key.name,
