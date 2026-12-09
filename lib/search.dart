@@ -3,6 +3,7 @@ import 'dart:ui' as dui;
 import 'package:flutter/material.dart';
 
 import 'pixel.dart';
+import 'sounds.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -121,6 +122,7 @@ class _SearchPageState extends State<SearchPage>
   }
 
   void _run(VoidCallback f) {
+    haptic(widget.store.flag('haptics'));
     Navigator.of(context).pop();
     WidgetsBinding.instance.addPostFrameCallback((_) => f());
   }
@@ -215,7 +217,10 @@ class _SearchPageState extends State<SearchPage>
                       child: TextField(
                         controller: _q,
                         focusNode: _focus,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) {
+                          sfx('key');
+                          setState(() {});
+                        },
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) {
                           if (isCmd && cmds.isNotEmpty) {

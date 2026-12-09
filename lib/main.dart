@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'home.dart';
 import 'onboarding.dart';
+import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -17,6 +18,7 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   final store = await Store.load();
+  await Sfx.i.init();
   runApp(CounterApp(store: store));
 }
 

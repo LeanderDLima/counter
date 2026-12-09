@@ -60,3 +60,11 @@ jobs:
           gh release create "$TAG" COUNTER.apk --prerelease \
             --title "COUNTER 0.2 beta (build ${{ github.run_number }})" \
             --notes "Beta. On your Android phone: tap COUNTER.apk to download, open it, and allow installing from your browser when asked."
+
+      - name: Keep every build marked as pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do
+            gh release edit "$t" --prerelease || true
+          done

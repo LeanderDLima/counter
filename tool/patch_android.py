@@ -31,6 +31,11 @@ def patch_manifest():
         '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
         '    <!-- COUNTER never goes online. This removes INTERNET even if a library asks for it. -->\n'
         '    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />\n'
+        '    <!-- Files you attach are copied into COUNTER itself, so no storage permissions. -->\n'
+        '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />\n'
+        '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />\n'
+        '    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />\n'
+        '    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />\n'
     )
     if "android.permission.CAMERA" not in s:
         s = s.replace("<application", perms + "    <application", 1)
@@ -53,12 +58,31 @@ def patch_gradle():
 
 MAIN_ACTIVITY = """package {pkg}
 
+import android.os.Build
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {{
+    override fun onCreate(savedInstanceState: Bundle?) {{
+        super.onCreate(savedInstanceState)
+        // Ask for the screen's fastest refresh rate (120 Hz on most flagships).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
+            val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+            val current = d?.mode
+            val best = d?.supportedModes
+                ?.filter {{ current == null || (it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight) }}
+                ?.maxByOrNull {{ it.refreshRate }}
+            if (best != null) {{
+                val lp = window.attributes
+                lp.preferredDisplayModeId = best.modeId
+                window.attributes = lp
+            }}
+        }}
+    }}
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "counter/screen")

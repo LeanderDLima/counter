@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +8,7 @@ import 'card_view.dart';
 import 'lock.dart';
 import 'pixel.dart';
 import 'search.dart';
+import 'sounds.dart';
 import 'settings.dart';
 import 'stats.dart';
 import 'store.dart';
@@ -117,6 +117,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           accent: store.accent,
           onTap: (i) {
             haptic(store.flag('haptics'));
+            if (i != _tab) sfx('tap');
             setState(() => _tab = i);
           },
         ),
@@ -318,6 +319,7 @@ class _CardsPageState extends State<CardsPage> {
 
   void _toggle(CardItem c) {
     haptic(store.flag('haptics'));
+    sfx(_open != c.id ? 'open' : 'soft');
     final opening = _open != c.id;
     setState(() => _open = opening ? c.id : null);
     if (opening) store.markUsed(c);
@@ -347,12 +349,34 @@ class _CardsPageState extends State<CardsPage> {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.copy_rounded),
+            title: Text('Duplicate', style: ui(16)),
+            subtitle: Text('For a second family card, say', style: ui(13, color: Pal.muted)),
+            onTap: () {
+              Navigator.pop(sheet);
+              final d = c.copy();
+              final copy = CardItem(
+                id: store.newId(),
+                type: d.type,
+                name: '${d.name} (copy)',
+                code: d.code,
+                format: d.format,
+                color: d.color,
+                color2: d.color2,
+                note: d.note,
+                data: d.data..remove('files'),
+                created: DateTime.now().millisecondsSinceEpoch,
+              );
+              store.upsert(copy);
+              sfx('stamp');
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.delete_outline, color: Pal.warn),
             title: Text('Delete', style: ui(16, color: Pal.warn)),
-            onTap: () async {
+            onTap: () {
               Navigator.pop(sheet);
-              final ok = await confirmDelete(context, c.name);
-              if (ok) store.delete(c.id);
+              deleteWithUndo(context, store, c);
             },
           ),
           const SizedBox(height: 8),
@@ -748,14 +772,10 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 280),
         opacity: widget.dimmed ? 0.4 : 1,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: blur ? 2.0 : 0.0),
+        child: AnimatedScale(
+          scale: blur ? 0.97 : 1,
           duration: const Duration(milliseconds: 280),
-          builder: (context, sigma, child) => ImageFiltered(
-            enabled: sigma > 0.05,
-            imageFilter: dui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: child,
-          ),
+          curve: Curves.easeOutCubic,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             decoration: BoxDecoration(
@@ -872,6 +892,19 @@ class _Empty extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Deletes straight away and offers Undo for a few seconds.
+void deleteWithUndo(BuildContext context, Store store, CardItem c) {
+  store.delete(c.id);
+  sfx('back');
+  final m = ScaffoldMessenger.of(context);
+  m.hideCurrentSnackBar();
+  m.showSnackBar(SnackBar(
+    duration: const Duration(seconds: 6),
+    content: Text('${c.name.toUpperCase()} DELETED'),
+    action: SnackBarAction(label: 'UNDO', onPressed: () => store.undoDelete()),
+  ));
 }
 
 Future<bool> confirmDelete(BuildContext context, String name) async {

@@ -1,12 +1,19 @@
 import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:android_intent_plus/android_intent.dart';
+import 'package:share_plus/share_plus.dart';
+
 import 'add_card.dart';
+import 'files.dart';
+import 'sounds.dart';
+import 'stamps.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'summary.dart';
@@ -51,24 +58,45 @@ class ShowTimes {
 /// Opens a card with a soft zoom, fade and blur.
 Future<void> openCard(BuildContext context, Store store, CardItem c) {
   final motion = store.flag('motion');
+  sfx('open');
   return Navigator.of(context).push(PageRouteBuilder<void>(
     transitionDuration: Duration(milliseconds: motion ? 420 : 0),
     reverseTransitionDuration: Duration(milliseconds: motion ? 300 : 0),
     pageBuilder: (context, a, b) => CardView(store: store, cardId: c.id),
     transitionsBuilder: (context, a, b, child) {
       final v = Curves.easeOutCubic.transform(a.value);
-      return Opacity(
-        opacity: v,
-        child: Transform.scale(
-          scale: 0.92 + 0.08 * v,
-          child: ImageFiltered(
-            enabled: v < 0.98,
-            imageFilter:
-                dui.ImageFilter.blur(sigmaX: 12 * (1 - v), sigmaY: 12 * (1 - v)),
-            child: child,
+      final pulse = math.sin(a.value * math.pi);
+      return Stack(children: [
+        // the screen 'reacts': a wash of the card's colour blooms and fades
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: (pulse * 0.9).clamp(0.0, 1.0),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    radius: 0.35 + 1.3 * a.value,
+                    colors: [c.main, alpha(c.second, 0.6), Colors.transparent],
+                    stops: const [0, 0.5, 1],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-      );
+        Opacity(
+          opacity: v,
+          child: Transform.scale(
+            scale: 0.92 + 0.08 * v,
+            child: ImageFiltered(
+              enabled: v < 0.98,
+              imageFilter:
+                  dui.ImageFilter.blur(sigmaX: 12 * (1 - v), sigmaY: 12 * (1 - v)),
+              child: child,
+            ),
+          ),
+        ),
+      ]);
     },
   ));
 }
@@ -100,6 +128,9 @@ class _CardViewState extends State<CardView> {
         bright: store.flag('brightness') && !_dimmed,
         awake: store.flag('awake'),
         dim: _dimmed);
+    if (_dimmed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askDim());
+    }
     if (c != null && c.type == 'ticket') {
       _tick = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
@@ -114,7 +145,38 @@ class _CardViewState extends State<CardView> {
     super.dispose();
   }
 
-  void _tapFeedback() => haptic(store.flag('haptics'));
+  void _tapFeedback() {
+    haptic(store.flag('haptics'));
+    sfx('tap');
+  }
+
+  Future<void> _askDim() async {
+    if (!mounted) return;
+    final c = store.byId(widget.cardId);
+    if (c == null || c.data['dimAsked'] == c.n('when')) return;
+    store.update(c, (x) => x.data['dimAsked'] = x.n('when'));
+    final keep = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('IN THE MIDDLE OF THE SHOW?', style: pixel(13)),
+        content: Text(
+            'Looks like ${c.name} is on right now, so we dimmed your screen to keep the row behind you happy.',
+            style: ui(15, color: Pal.muted, height: 1.4)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Normal brightness')),
+          FilledButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Keep it dim')),
+        ],
+      ),
+    );
+    if (keep == false && mounted) {
+      setState(() => _dimmed = false);
+      setCounterScreen(bright: store.flag('brightness'), awake: store.flag('awake'));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -168,17 +230,29 @@ class _CardViewState extends State<CardView> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 60, 16, 40),
                 children: [
-                  _face(c, t),
-                  const SizedBox(height: 12),
-                  BarcodeView(
-                    code: c.code,
-                    format: c.format,
-                    height: _big ? 140 : 96,
-                    numberSize: _big ? 22 : 15,
-                    quiet: store.number('quiet').toDouble(),
-                    hideNumber: store.flag('hideNumbers'),
-                    rotate: store.opt('rotate') == 'on',
-                  ),
+                  if (c.type == 'ticket')
+                    TiltCard(
+                        enabled: store.flag('tilt') && store.flag('motion'),
+                        radius: 26,
+                        child: _stub(c))
+                  else ...[
+                    TiltCard(
+                        enabled: store.flag('tilt') && store.flag('motion'),
+                        radius: 26,
+                        child: _face(c, t)),
+                    const SizedBox(height: 12),
+                    BarcodeView(
+                      code: c.code,
+                      format: c.format,
+                      height: _big ? 140 : 96,
+                      numberSize: _big ? 22 : 15,
+                      quiet: store.number('quiet').toDouble(),
+                      hideNumber: store.flag('hideNumbers'),
+                      rotate: store.opt('rotate') == 'on',
+                      ink: codeInkOf(c),
+                      paper: codePaperOf(c),
+                    ),
+                  ],
                   if (alert != null) ...[
                     const SizedBox(height: 10),
                     Container(
@@ -223,6 +297,8 @@ class _CardViewState extends State<CardView> {
                         title: 'NOTE',
                         child: Text(c.note, style: ui(16, height: 1.4))),
                   ],
+                  const SizedBox(height: 12),
+                  FilesPanel(store: store, card: c),
                   if (store.flag('raw')) ...[
                     const SizedBox(height: 12),
                     _raw(c),
@@ -309,7 +385,7 @@ class _CardViewState extends State<CardView> {
       case 'id':
         return [_id(c)];
       case 'ticket':
-        return [_ticket(c)];
+        return [_ticket(c), const SizedBox(height: 12), _actions(c), const SizedBox(height: 12), _details(c)];
       default:
         return const [];
     }
@@ -447,12 +523,15 @@ class _CardViewState extends State<CardView> {
       tag: 'S-01',
       title: 'STAMP CARD · ${reward.toUpperCase()}',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        StampPass(
-          stamps: s,
-          total: total,
-          redeemed: c.n('redeemed').toInt(),
-          color: c.main,
-          motion: store.flag('motion'),
+        StampBookFrame(
+          child: StampPass(
+            stamps: s,
+            total: total,
+            redeemed: c.n('redeemed').toInt(),
+            color: c.main,
+            design: stampOf(c.n('stampDesign').toInt()),
+            motion: store.flag('motion'),
+          ),
         ),
         const SizedBox(height: 16),
         Text(ready ? 'REWARD READY' : 'FREE IN ${total - s}',
@@ -468,6 +547,7 @@ class _CardViewState extends State<CardView> {
             height: 56,
             onPressed: () {
               HapticFeedback.heavyImpact();
+              sfx('chest');
               store.update(c, (x) {
                 x.data['stamps'] = 0;
                 x.data['redeemed'] = x.n('redeemed').toInt() + 1;
@@ -484,6 +564,7 @@ class _CardViewState extends State<CardView> {
                 height: 56,
                 onPressed: () {
                   HapticFeedback.mediumImpact();
+                  sfx('stamp');
                   store.update(c, (x) => x.data['stamps'] = x.n('stamps').toInt() + 1);
                 },
               ),
@@ -740,6 +821,294 @@ class _CardViewState extends State<CardView> {
             ),
           ],
         ]),
+      ]),
+    );
+  }
+
+  // ---------- ticket stub (like the design) ----------
+  Widget _stub(CardItem c) {
+    final fg = onColor(c.main);
+    final w = c.date('when');
+    final logo = c.s('logo');
+    final admit = c.n('admit').toInt();
+    final ink = codeInkOf(c), paper = codePaperOf(c);
+    final square = isSquare(c.format);
+    final hasCode = c.code.trim().isNotEmpty;
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('SHOW AT THE DOOR', style: pixel(8, color: alpha(ink, 0.6))),
+        const SizedBox(height: 4),
+        Text(c.s('seats').isEmpty ? c.name : c.s('seats'),
+            style: ui(24, weight: FontWeight.w800, color: ink, height: 1.05)),
+        const SizedBox(height: 4),
+        Text(
+            [
+              if (c.s('screen').isNotEmpty) c.s('screen'),
+              if (w != null) '${two(w.hour)}:${two(w.minute)}',
+            ].join(' · '),
+            style: ui(14, color: alpha(ink, 0.65))),
+      ],
+    );
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [BoxShadow(color: alpha(c.main, 0.3), blurRadius: 50, offset: const Offset(0, 20))],
+      ),
+      child: Column(children: [
+        SizedBox(
+          height: 170,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            child: LiveGradient(
+              a: c.main,
+              b: c.second,
+              pattern: c.s('pattern', 'dots'),
+              dither: store.flag('dither'),
+              animate: store.flag('motion'),
+              borderRadius: 0,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Tag('${store.tagOf(c)} · TICKET${admit > 0 ? ' · ADMIT $admit' : ''}',
+                            color: alpha(Colors.black, 0.35), fg: Colors.white),
+                        const Spacer(),
+                        Text(c.name.toUpperCase(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: mono(38, color: fg, height: 0.95)),
+                        const SizedBox(height: 6),
+                        Text('AUTO-ARCHIVES AFTER THE SHOW', style: pixel(7, color: fg)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 86,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: alpha(Colors.black, 0.25),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: alpha(Colors.white, 0.3)),
+                    ),
+                    child: logo.isNotEmpty
+                        ? Image.file(File(logo),
+                            fit: BoxFit.cover,
+                            cacheWidth: 48,
+                            filterQuality: FilterQuality.none,
+                            errorBuilder: (a, b, d) => const SizedBox.shrink())
+                        : Center(
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              PixelArt(cardTypes[5].art, size: 48, ink: fg, accent: fg),
+                              const SizedBox(height: 4),
+                              Text('LOGO', style: pixel(7, color: fg)),
+                            ]),
+                          ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        // perforation
+        SizedBox(
+          height: 18,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned.fill(child: ColoredBox(color: paper)),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: LayoutBuilder(
+                  builder: (context, box) => Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate((box.maxWidth / 10).floor(),
+                        (_) => Container(width: 5, height: 2, color: alpha(ink, 0.25))),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+                left: -9,
+                top: 0,
+                child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(color: Colors.black, shape: BoxShape.circle))),
+            Positioned(
+                right: -9,
+                top: 0,
+                child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: const BoxDecoration(color: Colors.black, shape: BoxShape.circle))),
+          ]),
+        ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 6, 16, 16),
+          decoration: BoxDecoration(
+            color: paper,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+          ),
+          child: !hasCode
+              ? info
+              : square
+                  ? Row(children: [
+                      SizedBox(
+                        width: 132,
+                        child: BarcodeView(
+                          code: c.code,
+                          format: c.format,
+                          height: 60,
+                          numberSize: 8,
+                          quiet: 4,
+                          ink: ink,
+                          paper: paper,
+                          hideNumber: true,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: info),
+                    ])
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      info,
+                      const SizedBox(height: 10),
+                      BarcodeView(
+                        code: c.code,
+                        format: c.format,
+                        height: _big ? 120 : 80,
+                        quiet: 6,
+                        ink: ink,
+                        paper: paper,
+                        hideNumber: store.flag('hideNumbers'),
+                      ),
+                    ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _actions(CardItem c) {
+    final w = c.date('when');
+    final venue = c.s('venue');
+    Widget tile(IconData icon, String label, Color tint, VoidCallback onTap) => Expanded(
+          child: Pressable(
+            onTap: () {
+              _tapFeedback();
+              onTap();
+            },
+            child: Container(
+              height: 76,
+              decoration: BoxDecoration(
+                color: alpha(tint, 0.12),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: alpha(tint, 0.35)),
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(icon, color: tint, size: 22),
+                const SizedBox(height: 6),
+                Text(label, style: ui(13, weight: FontWeight.w700, color: Colors.white)),
+              ]),
+            ),
+          ),
+        );
+    void nope(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    return Row(children: [
+      tile(Icons.place_outlined, 'Directions', const Color(0xFF5BC8FF), () async {
+        if (venue.isEmpty) {
+          nope('ADD A VENUE FIRST (EDIT TICKET)');
+          return;
+        }
+        try {
+          await AndroidIntent(
+                  action: 'action_view', data: Uri.encodeFull('geo:0,0?q=$venue'))
+              .launch();
+        } catch (_) {
+          nope('NO MAPS APP FOUND');
+        }
+      }),
+      const SizedBox(width: 8),
+      tile(Icons.calendar_month_outlined, 'Calendar', const Color(0xFFF2A33A), () async {
+        if (w == null) {
+          nope('SET A DATE FIRST (EDIT TICKET)');
+          return;
+        }
+        final end = ShowTimes(c).end ?? w.add(const Duration(hours: 2));
+        try {
+          await AndroidIntent(
+            action: 'android.intent.action.INSERT',
+            data: 'content://com.android.calendar/events',
+            arguments: <String, dynamic>{
+              'title': c.name,
+              'beginTime': w.millisecondsSinceEpoch,
+              'endTime': end.millisecondsSinceEpoch,
+              'eventLocation': venue,
+              'description': [
+                if (c.s('seats').isNotEmpty) 'Seats: ${c.s('seats')}',
+                'Added from COUNTER',
+              ].join('\n'),
+            },
+          ).launch();
+        } catch (_) {
+          nope('NO CALENDAR APP FOUND');
+        }
+      }),
+      const SizedBox(width: 8),
+      tile(Icons.ios_share_rounded, 'Share', const Color(0xFFC08BFF), () async {
+        final text = [
+          c.name,
+          if (w != null) dateTimeLabel(w),
+          if (venue.isNotEmpty) venue,
+          if (c.s('seats').isNotEmpty) 'Seats ${c.s('seats')}',
+        ].join('\n');
+        try {
+          await SharePlus.instance.share(ShareParams(text: text));
+        } catch (_) {}
+      }),
+    ]);
+  }
+
+  Widget _details(CardItem c) {
+    final w = c.date('when');
+    final rows = <List<String>>[
+      if (c.n('admit') > 0) ['Admit', '${c.n('admit').toInt()}'],
+      ['Event', c.name],
+      if (c.s('format2').isNotEmpty) ['Format', c.s('format2')],
+      if (w != null) ['Date', dateLabel(w)],
+      if (w != null) ['Time', '${two(w.hour)}:${two(w.minute)}'],
+      if (c.n('runtime') > 0) ['Runtime', '${c.n('runtime').toInt()} min'],
+      if (c.s('venue').isNotEmpty) ['Venue', c.s('venue')],
+      if (c.s('screen').isNotEmpty) ['Screen', c.s('screen')],
+      if (c.s('seats').isNotEmpty) ['Seats', c.s('seats')],
+      if (c.s('rating').isNotEmpty) ['Rating · language', c.s('rating')],
+      if (c.s('bookedBy').isNotEmpty) ['Booked by', c.s('bookedBy')],
+    ];
+    return Panel(
+      tag: 'D-01',
+      title: 'DETAILS',
+      trailing: GestureDetector(
+        onTap: () => openAddCard(context, store, editing: c),
+        child: Text('TAP TO EDIT', style: pixel(9, color: c.main)),
+      ),
+      child: Column(children: [
+        for (final r in rows)
+          Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pal.line))),
+            child: Row(children: [
+              Expanded(child: Text(r[0], style: ui(14, color: Pal.muted))),
+              Flexible(
+                child: Text(r[1],
+                    textAlign: TextAlign.right,
+                    style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+              ),
+            ]),
+          ),
       ]),
     );
   }
@@ -1142,12 +1511,14 @@ class StampPass extends StatelessWidget {
     required this.total,
     required this.redeemed,
     required this.color,
+    required this.design,
     this.motion = true,
   });
   final int stamps;
   final int total;
   final int redeemed;
   final Color color;
+  final StampDesign design;
   final bool motion;
 
   @override
@@ -1174,10 +1545,11 @@ class StampPass extends StatelessWidget {
                   filled: r * perRow + k < stamps,
                   next: r * perRow + k == stamps,
                   color: color,
+                  design: design,
                   motion: motion,
                 )
               else
-                const SizedBox(width: 46),
+                const SizedBox(width: 44),
             ],
           ],
         ),
@@ -1211,12 +1583,14 @@ class _StampNode extends StatefulWidget {
     required this.filled,
     required this.next,
     required this.color,
+    required this.design,
     required this.motion,
   });
   final int index;
   final bool filled;
   final bool next;
   final Color color;
+  final StampDesign design;
   final bool motion;
 
   @override
@@ -1245,31 +1619,35 @@ class _StampNodeState extends State<_StampNode> with SingleTickerProviderStateMi
     Widget box = AnimatedBuilder(
       animation: _pop,
       builder: (context, _) {
-        final v = _pop.value;
-        final scale = v < 1 ? 1 + 0.45 * math.sin(v * math.pi) : 1.0;
-        final flash = v < 1 ? (1 - v) : 0.0;
-        return Transform.scale(
-          scale: scale,
-          child: Container(
-            width: 46,
-            height: 46,
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: widget.filled
-                  ? Color.lerp(c, Colors.white, flash * 0.8)
-                  : Colors.black,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                  color: widget.filled || widget.next ? c : Pal.line, width: 2),
-              boxShadow: widget.filled
-                  ? [BoxShadow(color: alpha(c, 0.4 + flash * 0.5), blurRadius: 10 + 20 * flash)]
-                  : null,
+        final v = Curves.easeOutBack.transform(_pop.value.clamp(0.0, 1.0));
+        // a stamp lands: drops in big and tilted, thunks down flat
+        final scale = _pop.value < 1 ? 1.7 - 0.7 * v : 1.0;
+        final tilt = (widget.index.isEven ? 1 : -1) * (0.06 + (1 - v) * 0.4);
+        final flash = _pop.value < 1 ? (1 - _pop.value) : 0.0;
+        return Transform.rotate(
+          angle: widget.filled ? tilt : 0,
+          child: Transform.scale(
+            scale: scale,
+            child: Container(
+              decoration: BoxDecoration(
+                boxShadow: widget.filled
+                    ? [BoxShadow(color: alpha(c, 0.25 + flash * 0.6), blurRadius: 6 + 18 * flash)]
+                    : null,
+              ),
+              child: widget.filled
+                  ? PostageStamp(design: widget.design, size: 44, label: '${widget.index + 1}')
+                  : SizedBox(
+                      width: 44,
+                      height: 52,
+                      child: Stack(children: [
+                        Positioned.fill(
+                            child: PostageStamp(design: widget.design, size: 44, empty: true)),
+                        Center(
+                            child: Text('${widget.index + 1}',
+                                style: mono(22, color: widget.next ? c : Pal.faint))),
+                      ]),
+                    ),
             ),
-            child: widget.filled
-                ? PixelArt(iconCup, size: 28, ink: onColor(c), accent: onColor(c))
-                : Center(
-                    child: Text('${widget.index + 1}',
-                        style: mono(22, color: widget.next ? c : Pal.faint))),
           ),
         );
       },

@@ -4,6 +4,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'files.dart';
+import 'sounds.dart';
+
 /// One card. `data` holds the fields of its type:
 ///  points: points, rate (points per AED), expiry (ms), goal
 ///  stamps: stamps, total, reward, redeemed
@@ -149,6 +152,8 @@ const defaultSettings = <String, Object>{
   'dither': true,
   'motion': true,
   'blur': true,
+  'sounds': true,
+  'tilt': true,
 };
 
 /// Everything the app knows lives here, on the phone. There is no network
@@ -169,6 +174,10 @@ class Store extends ChangeNotifier {
   String city = '';
   int avatar = 0;
   String pattern = 'dots';
+
+  /// Signature ink (0 = default) and style: pixel | dots | neon
+  int sigColor = 0;
+  String sigStyle = 'pixel';
   Map<String, Object> settings = Map.of(defaultSettings);
 
   /// Milliseconds from app open to a barcode on screen, newest last.
@@ -195,6 +204,8 @@ class Store extends ChangeNotifier {
     s.city = p.getString('city') ?? '';
     s.avatar = p.getInt('avatar') ?? 0;
     s.pattern = p.getString('pattern') ?? 'dots';
+    s.sigColor = p.getInt('sigColor') ?? 0;
+    s.sigStyle = p.getString('sigStyle') ?? 'pixel';
     s.signature = (p.getStringList('signature') ?? const [])
         .map(int.tryParse)
         .whereType<int>()
@@ -215,6 +226,7 @@ class Store extends ChangeNotifier {
         });
       } catch (_) {}
     }
+    Sfx.i.enabled = s.flag('sounds');
     final raw = p.getString('cards');
     if (raw != null && raw.isNotEmpty) {
       try {
@@ -240,6 +252,7 @@ class Store extends ChangeNotifier {
 
   Future<void> put(String k, Object v) async {
     settings[k] = v;
+    if (k == 'sounds') Sfx.i.enabled = v == true;
     await _p.setString('settings', jsonEncode(settings));
     notifyListeners();
   }
@@ -316,8 +329,18 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> delete(String id) async {
+  /// The last deleted card, so it can be undone.
+  CardItem? lastDeleted;
+
+  Future<void> delete(String id, {bool keepFiles = false}) async {
+    lastDeleted = byId(id);
     cards.removeWhere((x) => x.id == id);
+    if (!keepFiles) {
+      // files are removed a little later so an undo can still restore them
+      Future<void>.delayed(const Duration(seconds: 8), () {
+        if (byId(id) == null) deleteCardFiles(id);
+      });
+    }
     await _saveCards();
     notifyListeners();
   }
@@ -413,7 +436,13 @@ class Store extends ChangeNotifier {
       required int dob,
       required String city,
       required int avatar,
-      required String pattern}) async {
+      required String pattern,
+      int? sigColor,
+      String? sigStyle}) async {
+    if (sigColor != null) this.sigColor = sigColor;
+    if (sigStyle != null) this.sigStyle = sigStyle;
+    await _p.setInt('sigColor', this.sigColor);
+    await _p.setString('sigStyle', this.sigStyle);
     this.accent = accent;
     memberName = name.trim();
     this.signature = signature;
@@ -446,8 +475,18 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> undoDelete() async {
+    final c = lastDeleted;
+    if (c == null) return;
+    lastDeleted = null;
+    await upsert(c);
+  }
+
   Future<void> eraseEverything() async {
     await _p.clear();
+    await deleteAllFiles();
+    sigColor = 0;
+    sigStyle = 'pixel';
     cards = [];
     onboarded = false;
     memberName = '';

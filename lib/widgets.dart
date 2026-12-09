@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as dui;
@@ -5,6 +6,7 @@ import 'dart:ui' as dui;
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 import 'pixel.dart';
 import 'store.dart';
@@ -75,6 +77,8 @@ class BarcodeView extends StatefulWidget {
     this.quiet = 16,
     this.hideNumber = false,
     this.rotate = false,
+    this.ink = Colors.black,
+    this.paper = Colors.white,
   });
 
   final String code;
@@ -84,6 +88,8 @@ class BarcodeView extends StatefulWidget {
   final double quiet;
   final bool hideNumber;
   final bool rotate;
+  final Color ink;
+  final Color paper;
 
   @override
   State<BarcodeView> createState() => _BarcodeViewState();
@@ -112,8 +118,8 @@ class _BarcodeViewState extends State<BarcodeView> {
       barcode: barcodeFor(widget.format),
       data: widget.code,
       drawText: false,
-      color: Colors.black,
-      backgroundColor: Colors.white,
+      color: widget.ink,
+      backgroundColor: widget.paper,
       errorBuilder: (context, error) => Center(
         child: Text(
           'This number does not fit ${formatNames[widget.format] ?? widget.format}. Edit the card and pick another format.',
@@ -140,7 +146,7 @@ class _BarcodeViewState extends State<BarcodeView> {
       padding: EdgeInsets.fromLTRB(
           widget.quiet + 4, widget.quiet, widget.quiet + 4, 12),
       decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(18)),
+          color: widget.paper, borderRadius: BorderRadius.circular(18)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -156,7 +162,7 @@ class _BarcodeViewState extends State<BarcodeView> {
               child: Text(widget.code,
                   textAlign: TextAlign.center,
                   style: pixel(widget.numberSize,
-                      color: Colors.black, spacing: 2)),
+                      color: widget.ink, spacing: 2)),
             ),
           ),
         ],
@@ -643,7 +649,8 @@ class _LiveGradientState extends State<LiveGradient>
             ),
             if (widget.pattern != 'none')
               Positioned.fill(child: PatternLayer(widget.pattern, shift: t)),
-            if (widget.dither) const Positioned.fill(child: Dither()),
+            if (widget.dither)
+              const Positioned.fill(child: RepaintBoundary(child: Dither())),
             if (child != null) child,
           ]);
         },
@@ -964,17 +971,34 @@ const sigCols = 32;
 const sigRows = 12;
 
 class SignaturePainter extends CustomPainter {
-  SignaturePainter(this.cells, {this.color = const Color(0xFF141218)});
+  SignaturePainter(this.cells,
+      {this.color = const Color(0xFF141218), this.style = 'pixel'});
   final Set<int> cells;
   final Color color;
+
+  /// pixel | dots | neon
+  final String style;
 
   @override
   void paint(Canvas canvas, Size size) {
     final cw = size.width / sigCols, ch = size.height / sigRows;
     final p = Paint()..color = color;
+    if (style == 'neon') {
+      final glow = Paint()
+        ..color = alpha(color, 0.55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      for (final i in cells) {
+        final x = i % sigCols, y = i ~/ sigCols;
+        canvas.drawRect(Rect.fromLTWH(x * cw - 1, y * ch - 1, cw + 2, ch + 2), glow);
+      }
+    }
     for (final i in cells) {
       final x = i % sigCols, y = i ~/ sigCols;
-      canvas.drawRect(Rect.fromLTWH(x * cw, y * ch, cw + 0.5, ch + 0.5), p);
+      if (style == 'dots') {
+        canvas.drawCircle(Offset(x * cw + cw / 2, y * ch + ch / 2), math.min(cw, ch) * 0.38, p);
+      } else {
+        canvas.drawRect(Rect.fromLTWH(x * cw, y * ch, cw + 0.5, ch + 0.5), p);
+      }
     }
   }
 
@@ -989,12 +1013,22 @@ class SignaturePad extends StatefulWidget {
       required this.onChanged,
       this.ink = const Color(0xFF141218),
       this.paper = Pal.ink,
-      this.hint = 'SIGN HERE'});
+      this.hint = 'SIGN HERE',
+      this.brush = 1,
+      this.style = 'pixel',
+      this.onStrokeStart});
   final Set<int> cells;
   final ValueChanged<Set<int>> onChanged;
   final Color ink;
   final Color paper;
   final String hint;
+
+  /// 1, 2 or 3 cells wide
+  final int brush;
+  final String style;
+
+  /// Called before each new stroke, for undo.
+  final VoidCallback? onStrokeStart;
 
   @override
   State<SignaturePad> createState() => _SignaturePadState();
@@ -1011,9 +1045,16 @@ class _SignaturePadState extends State<SignaturePad> {
     final steps = math.max(1, (cur - from).distance.ceil() * 2);
     for (var i = 0; i <= steps; i++) {
       final q = Offset.lerp(from, cur, i / steps)!;
-      final x = q.dx.floor(), y = q.dy.floor();
-      if (x >= 0 && x < sigCols && y >= 0 && y < sigRows) {
-        cells.add(y * sigCols + x);
+      final x0 = q.dx.floor(), y0 = q.dy.floor();
+      final r = widget.brush - 1;
+      for (var dy = 0; dy <= r; dy++) {
+        for (var dx = 0; dx <= r; dx++) {
+          if (widget.brush == 3 && dx != 1 && dy != 1) continue; // plus shape
+          final x = x0 + dx - (r ~/ 2), y = y0 + dy - (r ~/ 2);
+          if (x >= 0 && x < sigCols && y >= 0 && y < sigRows) {
+            cells.add(y * sigCols + x);
+          }
+        }
       }
     }
     _last = cur;
@@ -1027,6 +1068,7 @@ class _SignaturePadState extends State<SignaturePad> {
       final size = Size(w, w * sigRows / sigCols);
       return GestureDetector(
         onTapDown: (d) {
+          widget.onStrokeStart?.call();
           _last = null;
           _paintAt(d.localPosition, size);
           _last = null;
@@ -1054,7 +1096,8 @@ class _SignaturePadState extends State<SignaturePad> {
               Center(child: Text(widget.hint, style: mono(24, color: Pal.muted))),
             CustomPaint(
                 size: size,
-                painter: SignaturePainter(widget.cells, color: widget.ink)),
+                painter: SignaturePainter(widget.cells,
+                    color: widget.ink, style: widget.style)),
           ]),
         ),
       );
@@ -1076,7 +1119,11 @@ class MemberProfile {
     this.city = '',
     this.avatar = 0,
     this.pattern = 'dots',
+    this.sigColor = 0,
+    this.sigStyle = 'pixel',
   });
+  final int sigColor;
+  final String sigStyle;
   final Color color;
   final String name;
   final Set<int> signature;
@@ -1207,7 +1254,7 @@ class _MemberCardState extends State<MemberCard> {
               height: h * 0.16,
               width: double.infinity,
               decoration: BoxDecoration(border: Border.all(color: alpha(c, 0.6))),
-              child: CustomPaint(painter: SignaturePainter(p.signature, color: c)),
+              child: CustomPaint(painter: SignaturePainter(p.signature, color: p.sigColor != 0 ? Color(p.sigColor) : c, style: p.sigStyle)),
             ),
           ],
         ),
@@ -1305,7 +1352,9 @@ class _MemberCardState extends State<MemberCard> {
                         color: Pal.ink, borderRadius: BorderRadius.circular(4)),
                     child: CustomPaint(
                         size: Size(w * 0.36, w * 0.36 * sigRows / sigCols),
-                        painter: SignaturePainter(p.signature)),
+                        painter: SignaturePainter(p.signature,
+                            color: p.sigColor != 0 ? Color(p.sigColor) : const Color(0xFF141218),
+                            style: p.sigStyle)),
                   ),
                   const Spacer(),
                   Text('NO. 000 001\n0 BYTES UPLOADED',
@@ -1317,6 +1366,137 @@ class _MemberCardState extends State<MemberCard> {
           ),
         ]),
       ),
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Barcode colours that scanners can still read
+// ---------------------------------------------------------------------------
+
+double contrastRatio(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  final hi = math.max(la, lb), lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// Darkens [ink] until it reaches at least 7:1 against [paper].
+Color safeInk(Color ink, Color paper) {
+  var h = HSLColor.fromColor(ink);
+  var guard = 0;
+  while (contrastRatio(h.toColor(), paper) < 7 && guard < 40) {
+    h = h.withLightness((h.lightness - 0.03).clamp(0.0, 1.0));
+    guard++;
+  }
+  return h.toColor();
+}
+
+const codePapers = <int>[0xFFFFFFFF, 0xFFFBF3E4];
+
+Color codeInkOf(CardItem c) {
+  final paper = codePaperOf(c);
+  final v = c.data['codeInk'];
+  if (v is int) return safeInk(Color(v), paper);
+  return Colors.black;
+}
+
+Color codePaperOf(CardItem c) {
+  final v = c.data['codePaper'];
+  return v is int ? Color(v) : Colors.white;
+}
+
+// ---------------------------------------------------------------------------
+// Tilt with the phone (accelerometer), with a moving shine
+// ---------------------------------------------------------------------------
+
+class TiltCard extends StatefulWidget {
+  const TiltCard({super.key, required this.child, this.enabled = true, this.radius = 24});
+  final Widget child;
+  final bool enabled;
+  final double radius;
+
+  @override
+  State<TiltCard> createState() => _TiltCardState();
+}
+
+class _TiltCardState extends State<TiltCard> {
+  StreamSubscription<AccelerometerEvent>? _sub;
+  double _x = 0, _y = 0; // smoothed
+  double? _bx, _by; // baseline, how you were holding it when it opened
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(covariant TiltCard old) {
+    super.didUpdateWidget(old);
+    if (old.enabled != widget.enabled) {
+      _sub?.cancel();
+      _sub = null;
+      _listen();
+    }
+  }
+
+  void _listen() {
+    if (!widget.enabled) return;
+    try {
+      _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
+          .listen((e) {
+        _bx ??= e.x;
+        _by ??= e.y;
+        final tx = ((e.x - _bx!) / 9.8).clamp(-1.0, 1.0);
+        final ty = ((e.y - _by!) / 9.8).clamp(-1.0, 1.0);
+        // low-pass so it glides instead of jittering
+        final nx = _x + (tx - _x) * 0.18;
+        final ny = _y + (ty - _y) * 0.18;
+        if ((nx - _x).abs() > 0.002 || (ny - _y).abs() > 0.002) {
+          if (mounted) setState(() {
+            _x = nx;
+            _y = ny;
+          });
+        }
+      }, onError: (_) {});
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, 0.0012)
+        ..rotateX(_y * 0.35)
+        ..rotateY(_x * 0.45),
+      child: Stack(children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(widget.radius),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment((-_x * 2).clamp(-1.2, 1.2), (_y * 2 - 0.4).clamp(-1.2, 1.2)),
+                    radius: 0.9,
+                    colors: [alpha(Colors.white, 0.28), alpha(Colors.white, 0)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

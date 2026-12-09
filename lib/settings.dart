@@ -176,6 +176,8 @@ class SettingsPage extends StatelessWidget {
                   city: store.city,
                   avatar: store.avatar,
                   pattern: store.pattern,
+                  sigColor: store.sigColor,
+                  sigStyle: store.sigStyle,
                 ),
                 animate: store.flag('motion'),
               ),
@@ -244,6 +246,10 @@ class SettingsPage extends StatelessWidget {
                     'Behind search, and on cards that are not open'),
                 _toggle('dither', Icons.grain_rounded, violet, 'Pixel dither',
                     'A fine pixel grid over every gradient'),
+                _toggle('tilt', Icons.screen_rotation_rounded, violet, 'Tilt with the phone',
+                    'Cards lean and shine as you move your phone'),
+                _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
+                    'Tiny beeps for taps, stamps and chests. Uses system volume'),
               ]),
 
               _section('POWER USER'),
@@ -321,6 +327,9 @@ class _ProfilePageState extends State<ProfilePage> {
   late int _avatar = widget.store.avatar;
   late String _pattern = widget.store.pattern;
   late Set<int> _sig = Set.of(widget.store.signature);
+  late int _sigColor = widget.store.sigColor;
+  late String _sigStyle = widget.store.sigStyle;
+  int _brush = 1;
 
   @override
   void dispose() {
@@ -339,6 +348,8 @@ class _ProfilePageState extends State<ProfilePage> {
       city: _city.text,
       avatar: _avatar,
       pattern: _pattern,
+      sigColor: _sigColor,
+      sigStyle: _sigStyle,
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -368,6 +379,8 @@ class _ProfilePageState extends State<ProfilePage> {
               city: _city.text,
               avatar: _avatar,
               pattern: _pattern,
+              sigColor: _sigColor,
+              sigStyle: _sigStyle,
             ),
           ),
           const SizedBox(height: 20),
@@ -460,7 +473,22 @@ class _ProfilePageState extends State<ProfilePage> {
             Expanded(child: Text('SIGNATURE', style: pixel(10, color: Pal.muted))),
             TextButton(onPressed: () => setState(() => _sig = {}), child: const Text('Clear')),
           ]),
-          SignaturePad(cells: _sig, onChanged: (v) => setState(() => _sig = v)),
+          SignaturePad(
+            cells: _sig,
+            brush: _brush,
+            style: _sigStyle,
+            ink: _sigColor != 0 ? Color(_sigColor) : const Color(0xFF141218),
+            onChanged: (v) => setState(() => _sig = v),
+          ),
+          const SizedBox(height: 10),
+          SignatureControls(
+            brush: _brush,
+            style: _sigStyle,
+            color: _sigColor,
+            onBrush: (b) => setState(() => _brush = b),
+            onStyle: (v) => setState(() => _sigStyle = v),
+            onColor: (c) => setState(() => _sigColor = c),
+          ),
           const SizedBox(height: 24),
           BigButton(label: 'Save', color: s.accent, onPressed: _save),
         ],
@@ -506,5 +534,79 @@ class UsageLogPage extends StatelessWidget {
               },
             ),
     );
+  }
+}
+
+
+/// Brush size, style and ink colour for the signature.
+class SignatureControls extends StatelessWidget {
+  const SignatureControls({
+    super.key,
+    required this.brush,
+    required this.style,
+    required this.color,
+    required this.onBrush,
+    required this.onStyle,
+    required this.onColor,
+    this.retro = false,
+    this.accent = Pal.ink,
+  });
+  final int brush;
+  final String style;
+  final int color;
+  final ValueChanged<int> onBrush;
+  final ValueChanged<String> onStyle;
+  final ValueChanged<int> onColor;
+  final bool retro;
+  final Color accent;
+
+  static const inks = <int>[0, 0xFFE5484D, 0xFF2FD27A, 0xFF5B8DEF, 0xFFF2A33A, 0xFFB57BFF, 0xFFECE8DF];
+
+  @override
+  Widget build(BuildContext context) {
+    TextStyle t(bool on) => retro
+        ? mono(22, color: on ? Colors.black : accent)
+        : pixel(9, color: on ? Colors.black : Pal.ink);
+    Widget chip(String label, bool on, VoidCallback tap) => GestureDetector(
+          onTap: tap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: retro ? 4 : 8),
+            decoration: BoxDecoration(
+              color: on ? (retro ? accent : Pal.ink) : Colors.transparent,
+              borderRadius: BorderRadius.circular(retro ? 0 : 12),
+              border: Border.all(color: retro ? accent : (on ? Pal.ink : Pal.line)),
+            ),
+            child: Text(label, style: t(on)),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final b in const [1, 2, 3]) chip('$b PX', brush == b, () => onBrush(b)),
+        const SizedBox(width: 6),
+        for (final st in const ['pixel', 'dots', 'neon']) chip(st.toUpperCase(), style == st, () => onStyle(st)),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final c in inks)
+          GestureDetector(
+            onTap: () => onColor(c),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: c == 0 ? (retro ? accent : const Color(0xFF141218)) : Color(c),
+                borderRadius: BorderRadius.circular(retro ? 0 : 10),
+                border: Border.all(
+                    color: color == c ? Colors.white : Pal.line, width: color == c ? 3 : 1),
+              ),
+              child: c == 0
+                  ? Center(child: Text('A', style: retro ? mono(18, color: Colors.black) : pixel(9, color: Colors.white)))
+                  : null,
+            ),
+          ),
+      ]),
+    ]);
   }
 }

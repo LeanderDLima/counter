@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'pixel.dart';
+import 'settings.dart' show SignatureControls;
+import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -32,6 +36,11 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   String _pattern = 'dots';
   Set<int> _sig = {};
   bool _morph = false;
+  int _brush = 1;
+  String _sigStyle = 'pixel';
+  int _sigColor = 0;
+  final List<Set<int>> _undo = [];
+  final _initials = TextEditingController();
   Timer? _clock;
   DateTime _now = DateTime.now();
 
@@ -47,6 +56,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
+    Future<void>.delayed(const Duration(milliseconds: 250), () => sfx('boot'));
   }
 
   @override
@@ -56,21 +66,29 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     _bloom.dispose();
     _name.dispose();
     _city.dispose();
+    _initials.dispose();
     super.dispose();
   }
 
   void _go(int s) {
     FocusScope.of(context).unfocus();
     HapticFeedback.selectionClick();
+    sfx(s >= _step ? 'next' : 'back');
     setState(() => _step = s < 0 ? 0 : (s > _last ? _last : s));
     if (_step == _last) {
       _print.forward(from: 0);
+      for (var i = 0; i < 6; i++) {
+        Future<void>.delayed(Duration(milliseconds: 150 + i * 220), () {
+          if (mounted && !_morph) sfx('print');
+        });
+      }
     }
   }
 
   Future<void> _finish(bool addFirst) async {
     if (_morph) return;
     HapticFeedback.heavyImpact();
+    sfx('chest');
     await widget.store.saveProfile(
       accent: _c,
       name: _name.text,
@@ -79,6 +97,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       city: _city.text,
       avatar: _avatar,
       pattern: _pattern,
+      sigColor: _sigColor,
+      sigStyle: _sigStyle,
     );
     setState(() => _morph = true);
     await Future<void>.delayed(const Duration(milliseconds: 1300));
@@ -96,6 +116,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         city: _city.text,
         avatar: _avatar,
         pattern: _pattern,
+        sigColor: _sigColor,
+        sigStyle: _sigStyle,
       );
 
   @override
@@ -139,6 +161,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               duration: const Duration(milliseconds: 600),
               child: IgnorePointer(
                 child: Stack(children: [
+                  Positioned.fill(child: _RetroBackdrop(color: _c, step: _step)),
                   const Positioned.fill(child: Scanlines(opacity: 0.28)),
                   Positioned.fill(
                     child: SafeArea(
@@ -310,7 +333,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   // ---------- 0: boot ----------
   Widget _boot() {
     const lines = [
-      'COUNTER OS V1.0',
+      'COUNTER OS V0.2 BETA',
+      '(C) 2026 · OPEN SOURCE · GPL-3',
+      '> MEMORY CHECK ........... OK',
       '> CHECKING NETWORK ....... NONE',
       '> TRACKERS ............... 0',
       '> ACCOUNTS ............... 0',
@@ -322,13 +347,13 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       children: [
         const SizedBox(height: 16),
         for (var i = 0; i < lines.length; i++)
-          TypeText(lines[i], style: t(24), delay: 200 + i * 420),
+          TypeText(lines[i], style: t(i < 2 ? 20 : 24, color: i < 2 ? alpha(_c, 0.6) : null), delay: 200 + i * 360),
         const Spacer(),
-        TypeText('COUNTER', style: t(88, color: _c), delay: 2900, speed: 90),
+        TypeText('COUNTER', style: t(88, color: _c), delay: 3300, speed: 90),
         TypeText('EVERY CARD YOU CARRY.\nNOTHING ELSE.',
-            style: t(34, color: Pal.ink), delay: 3700),
+            style: t(34, color: Pal.ink), delay: 4100),
         const SizedBox(height: 26),
-        _Blink(delay: 4600, child: _button('PRESS START', () => _go(1))),
+        _Blink(delay: 5000, child: _button('PRESS START', () => _go(1))),
         const SizedBox(height: 10),
         Center(child: Text('FREE · OPEN SOURCE · NO INTERNET', style: t(20, color: alpha(_c, 0.7)))),
         const SizedBox(height: 10),
@@ -574,23 +599,89 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             decoration: BoxDecoration(border: Border.all(color: _c, width: 2)),
             child: SignaturePad(
               cells: _sig,
-              ink: _c,
+              ink: _sigColor != 0 ? Color(_sigColor) : _c,
               paper: const Color(0xFF07060A),
               hint: 'SIGN HERE',
+              brush: _brush,
+              style: _sigStyle,
+              onStrokeStart: () {
+                _undo.add(Set.of(_sig));
+                if (_undo.length > 30) _undo.removeAt(0);
+              },
               onChanged: (s) => setState(() => _sig = s),
             ),
           ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: GestureDetector(
-              onTap: () => setState(() => _sig = {}),
+          Row(children: [
+            GestureDetector(
+              onTap: _undo.isEmpty
+                  ? null
+                  : () {
+                      sfx('back');
+                      setState(() => _sig = _undo.removeLast());
+                    },
               child: Padding(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(6),
+                child: Text('[ UNDO ]', style: t(24, color: _undo.isEmpty ? alpha(_c, 0.3) : _c)),
+              ),
+            ),
+            const Spacer(),
+            GestureDetector(
+              onTap: () {
+                _undo.add(Set.of(_sig));
+                setState(() => _sig = {});
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(6),
                 child: Text('[ CLEAR ]', style: t(24)),
               ),
             ),
+          ]),
+          const SizedBox(height: 8),
+          SignatureControls(
+            retro: true,
+            accent: _c,
+            brush: _brush,
+            style: _sigStyle,
+            color: _sigColor,
+            onBrush: (b) => setState(() => _brush = b),
+            onStyle: (v) => setState(() => _sigStyle = v),
+            onColor: (c) => setState(() => _sigColor = c),
           ),
+          const SizedBox(height: 16),
+          Text('OR STAMP YOUR INITIALS', style: t(22, color: alpha(_c, 0.75))),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _initials,
+                maxLength: 5,
+                textCapitalization: TextCapitalization.characters,
+                style: t(30, color: Colors.white),
+                cursorColor: _c,
+                decoration: _input('INITIALS'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: () async {
+                final txt = _initials.text.trim().toUpperCase();
+                if (txt.isEmpty) return;
+                final cells = await textToCells(txt);
+                if (!mounted) return;
+                sfx('stamp');
+                _undo.add(Set.of(_sig));
+                setState(() => _sig = cells);
+              },
+              child: Container(
+                height: 60,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: _c),
+                child: Text('STAMP', style: t(28, color: onColor(_c))),
+              ),
+            ),
+          ]),
         ]),
       ),
       _button(_sig.isEmpty ? 'SKIP SIGNATURE' : 'PRINT MY CARD', () => _go(_last)),
@@ -694,6 +785,7 @@ class _TypeTextState extends State<TypeText> {
           return;
         }
         setState(() => _n++);
+        if (_n % 3 == 0) Sfx.i.play('key', volume: 0.12);
         if (_n >= widget.text.length) t.cancel();
       });
     });
@@ -758,4 +850,153 @@ class _BlinkState extends State<_Blink> {
       child: IgnorePointer(ignoring: _o == 0, child: widget.child),
     );
   }
+}
+
+
+/// Renders text in the pixel font into the 32x12 signature grid.
+Future<Set<int>> textToCells(String text) async {
+  final rec = dui.PictureRecorder();
+  final canvas = Canvas(rec);
+  final tp = TextPainter(
+    text: TextSpan(
+        text: text,
+        style: const TextStyle(fontFamily: 'Silkscreen', fontSize: 8, color: Colors.white, height: 1)),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  tp.paint(canvas, Offset(((sigCols - tp.width) / 2).floorToDouble(), ((sigRows - tp.height) / 2).floorToDouble()));
+  final img = await rec.endRecording().toImage(sigCols, sigRows);
+  final bd = await img.toByteData(format: dui.ImageByteFormat.rawRgba);
+  final out = <int>{};
+  if (bd == null) return out;
+  for (var i = 0; i < sigCols * sigRows; i++) {
+    if (bd.getUint8(i * 4 + 3) > 110) out.add(i);
+  }
+  return out;
+}
+
+/// Grid, side rails with ticks, blinking corner readouts and a faint CRT
+/// flicker behind the retro onboarding.
+class _RetroBackdrop extends StatefulWidget {
+  const _RetroBackdrop({required this.color, required this.step});
+  final Color color;
+  final int step;
+
+  @override
+  State<_RetroBackdrop> createState() => _RetroBackdropState();
+}
+
+class _RetroBackdropState extends State<_RetroBackdrop> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(seconds: 2))
+    ..repeat();
+  final _r = math.Random();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final col = widget.color;
+    final small = mono(15, color: alpha(col, 0.55));
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final blink = _c.value < 0.5;
+        final flicker = _r.nextDouble() < 0.06 ? _r.nextDouble() * 0.05 : 0.0;
+        final frame = (_c.value * 999).floor();
+        return Stack(children: [
+          Positioned.fill(
+            child: RepaintBoundary(child: CustomPaint(painter: _GridPainter(col))),
+          ),
+          // side rails
+          Positioned(
+            left: 12,
+            top: 90,
+            bottom: 90,
+            child: CustomPaint(size: const Size(14, double.infinity), painter: _RailPainter(col, false)),
+          ),
+          Positioned(
+            right: 12,
+            top: 90,
+            bottom: 90,
+            child: CustomPaint(size: const Size(14, double.infinity), painter: _RailPainter(col, true)),
+          ),
+          // corner readouts
+          Positioned(
+            left: 30,
+            bottom: 14,
+            child: SafeArea(
+              child: Text('SIG ${blink ? '▮▯▯' : '▯▯▯'} NONE   MEM 0B', style: small),
+            ),
+          ),
+          Positioned(
+            right: 30,
+            bottom: 14,
+            child: SafeArea(
+              child: Text('FRM ${frame.toString().padLeft(3, '0')}  ${blink ? '●' : '○'} REC',
+                  style: small),
+            ),
+          ),
+          Positioned(
+            right: 32,
+            top: 70,
+            child: SafeArea(
+              child: Text('STEP ${widget.step.toString().padLeft(2, '0')} · UPLINK OFF', style: small),
+            ),
+          ),
+          if (flicker > 0)
+            Positioned.fill(child: ColoredBox(color: alpha(Colors.black, flicker))),
+        ]);
+      },
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter(this.c);
+  final Color c;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = alpha(c, 0.05);
+    for (double x = 0; x < size.width; x += 24) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), p);
+    }
+    for (double y = 0; y < size.height; y += 24) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), p);
+    }
+    final d = Paint()..color = alpha(c, 0.14);
+    for (double x = 0; x < size.width; x += 96) {
+      for (double y = 0; y < size.height; y += 96) {
+        canvas.drawRect(Rect.fromLTWH(x - 1, y - 1, 3, 3), d);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GridPainter old) => old.c != c;
+}
+
+class _RailPainter extends CustomPainter {
+  _RailPainter(this.c, this.right);
+  final Color c;
+  final bool right;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = alpha(c, 0.45);
+    final x = right ? size.width - 1 : 0.0;
+    canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), p);
+    for (double y = 0; y < size.height; y += 8) {
+      final long = (y % 64) == 0;
+      final w = long ? 10.0 : 4.0;
+      canvas.drawRect(Rect.fromLTWH(right ? size.width - w : 0, y, w, 1), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RailPainter old) => old.c != c;
 }
