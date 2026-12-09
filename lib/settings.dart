@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'lock.dart';
 import 'pixel.dart';
 import 'search.dart';
+import 'editions.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'types.dart';
@@ -178,6 +179,9 @@ class SettingsPage extends StatelessWidget {
                   pattern: store.pattern,
                   sigColor: store.sigColor,
                   sigStyle: store.sigStyle,
+                  edition: store.opt('memberEdition'),
+                  cards: store.all.length,
+                  shows: store.all.fold<int>(0, (a, c) => a + c.uses),
                 ),
                 animate: store.flag('motion'),
               ),
@@ -195,6 +199,9 @@ class SettingsPage extends StatelessWidget {
                     const ['data', 'minimal', 'grid', 'stack'], (v) => v.toString().toUpperCase()),
                 _toggle('ultra', Icons.contrast_rounded, Pal.ink, 'Ultra minimal',
                     'Black and white, retro, only what you need'),
+                _cycle('memberEdition', Icons.auto_awesome_motion_outlined, Pal.ink, 'Member card shine',
+                    'Balatro-style editions for your own card', cardEditions,
+                    (v) => v.toString().toUpperCase()),
                 _toggle('suggest', Icons.auto_awesome_outlined, Pal.ink, 'Suggestions',
                     'Suggests the card you usually need around now, at the top'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
@@ -385,6 +392,9 @@ class _ProfilePageState extends State<ProfilePage> {
               pattern: _pattern,
               sigColor: _sigColor,
               sigStyle: _sigStyle,
+              edition: s.opt('memberEdition'),
+              cards: s.all.length,
+              shows: s.all.fold<int>(0, (a, c) => a + c.uses),
             ),
           ),
           const SizedBox(height: 20),

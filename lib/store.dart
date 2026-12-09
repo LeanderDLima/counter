@@ -158,6 +158,7 @@ const defaultSettings = <String, Object>{
   'blur': true,
   'sounds': true,
   'tilt': true,
+  'memberEdition': 'foil',
   'ultra': false, // ultra minimal: black and white, retro, just the essentials
   // power user
   'startTab': 'cards', // cards | tickets | search
@@ -412,6 +413,14 @@ class Store extends ChangeNotifier {
         if (byId(id) == null) deleteCardFiles(id);
       });
     }
+    await _saveCards();
+    notifyListeners();
+  }
+
+  /// Takes back the last use (opened by mistake).
+  Future<void> unmarkUsed(CardItem c) async {
+    if (c.uses > 0) c.uses -= 1;
+    if (c.log.isNotEmpty) c.log.removeLast();
     await _saveCards();
     notifyListeners();
   }

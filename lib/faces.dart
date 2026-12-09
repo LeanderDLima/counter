@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'editions.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -67,6 +68,7 @@ class CardSurface extends StatelessWidget {
     required this.radius,
     this.child,
     this.animate,
+    this.decor = true,
   });
   final CardItem card;
   final Store store;
@@ -74,8 +76,14 @@ class CardSurface extends StatelessWidget {
   final Widget? child;
   final bool? animate;
 
+  /// Seal and stickers on top (off for tiny previews).
+  final bool decor;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      EditionLayer(card: card, radius: radius, decor: decor, child: _surface(context));
+
+  Widget _surface(BuildContext context) {
     final c = card;
     final r = radius;
     final anim = animate ?? store.flag('motion');

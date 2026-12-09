@@ -6,9 +6,9 @@ String summaryOf(CardItem c) {
   switch (c.type) {
     case 'points':
       final pts = c.n('points');
-      final rate = c.n('rate', 100);
+      final rate = c.n('rate', 0);
       final v = rate > 0 ? pts / rate : 0;
-      return '${groupDigits(pts)} PTS${rate > 0 ? ' · ≈ ${aed(v)}' : ''}';
+      return '${fmtNum(pts)} PTS${rate > 0 ? ' · ≈ ${aed(v)}' : ''}';
     case 'stamps':
       final s = c.n('stamps').toInt();
       final t = c.n('total', 10).toInt();

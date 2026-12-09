@@ -185,6 +185,23 @@ String clockLabel(DateTime d) {
 String dateTimeLabel(DateTime d) =>
     '${daysShort[d.weekday - 1]} ${d.day} ${monthsShort[d.month - 1]} · ${clockLabel(d)}';
 
+/// Points can have decimals (Nesto gives 45.85). Whole numbers stay whole.
+String fmtNum(num n) {
+  final r = (n * 100).round() / 100;
+  if (r == r.roundToDouble()) return groupDigits(r);
+  final whole = groupDigits(r.truncate());
+  final frac = (r.abs() - r.abs().truncate()).toStringAsFixed(2).substring(1);
+  return '${r < 0 && r.truncate() == 0 ? '-' : ''}$whole$frac';
+}
+
+/// A rate like 0.1867 or 20, short and readable.
+String fmtRate(num n) {
+  if (n == n.roundToDouble()) return groupDigits(n);
+  if (n >= 10) return n.toStringAsFixed(1);
+  if (n >= 1) return n.toStringAsFixed(2);
+  return n.toStringAsFixed(n >= 0.1 ? 2 : 3);
+}
+
 String groupDigits(num n) {
   final neg = n < 0;
   final s = n.abs().round().toString();

@@ -118,6 +118,7 @@ class CardView extends StatefulWidget {
 
 class _CardViewState extends State<CardView> {
   bool _big = false;
+  bool _flipped = false;
   bool _dimmed = false;
   Timer? _tick;
 
@@ -240,12 +241,37 @@ class _CardViewState extends State<CardView> {
                     TiltCard(
                         enabled: store.flag('tilt') && store.flag('motion'),
                         radius: 26,
+                        edge: c.main,
+                        depth: 6,
                         child: _stub(c))
                   else ...[
-                    TiltCard(
-                        enabled: store.flag('tilt') && store.flag('motion'),
-                        radius: cornerOf(c, 26),
-                        child: _face(c, t)),
+                    GestureDetector(
+                      onDoubleTap: () {
+                        HapticFeedback.mediumImpact();
+                        setState(() => _flipped = !_flipped);
+                      },
+                      child: TiltCard(
+                          enabled: store.flag('tilt') && store.flag('motion'),
+                          radius: cornerOf(c, 26),
+                          edge: c.main,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: _flipped ? math.pi : 0),
+                            duration: const Duration(milliseconds: 520),
+                            curve: Curves.easeInOutBack,
+                            builder: (context, v, _) => Transform(
+                              alignment: Alignment.center,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.0014)
+                                ..rotateY(v),
+                              child: v > math.pi / 2
+                                  ? Transform(
+                                      alignment: Alignment.center,
+                                      transform: Matrix4.identity()..rotateY(math.pi),
+                                      child: _back(c))
+                                  : _face(c, t),
+                            ),
+                          )),
+                    ),
                     const SizedBox(height: 12),
                     BarcodeView(
                       code: c.code,
@@ -276,8 +302,18 @@ class _CardViewState extends State<CardView> {
                   Row(children: [
                     Expanded(
                         child: SoftButton(
-                            label: 'Full screen',
+                            label: 'Full',
                             onPressed: () => openFullCode(context, store, c))),
+                    if (c.type != 'ticket') ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: SoftButton(
+                              label: 'Flip',
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                setState(() => _flipped = !_flipped);
+                              })),
+                    ],
                     const SizedBox(width: 8),
                     Expanded(
                         child: SoftButton(
@@ -315,6 +351,52 @@ class _CardViewState extends State<CardView> {
           ]),
         );
       },
+    );
+  }
+
+  /// The back of the card: magnetic stripe, your notes, stats, signature.
+  Widget _back(CardItem c) {
+    final made = DateTime.fromMillisecondsSinceEpoch(c.created);
+    final last = c.lastUsed == null ? null : DateTime.fromMillisecondsSinceEpoch(c.lastUsed!);
+    final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note;
+    return SizedBox(
+      height: 150,
+      child: CardSurface(
+        card: c,
+        store: store,
+        radius: cornerOf(c, 25),
+        decor: false,
+        child: Stack(children: [
+          Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.55))),
+          Positioned(left: 0, right: 0, top: 16, height: 26, child: const ColoredBox(color: Color(0xFF0B0A0D))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 50, 16, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(text.isEmpty ? 'DOUBLE-TAP TO FLIP BACK · ADD BACK TEXT IN EDIT' : text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui(14, weight: FontWeight.w600, color: Colors.white, height: 1.25)),
+              const Spacer(),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(
+                  child: Text(
+                      'SHOWN ${c.uses}× · SINCE ${monthsShort[made.month - 1]} ${made.year}'
+                      '${last == null ? '' : ' · LAST ${dateLabel(last).toUpperCase()}'}',
+                      maxLines: 2,
+                      style: pixel(7, color: alpha(Colors.white, 0.75), height: 1.5)),
+                ),
+                if (store.signature.isNotEmpty)
+                  CustomPaint(
+                    size: const Size(84, 84 * sigRows / sigCols),
+                    painter: SignaturePainter(store.signature,
+                        color: store.sigColor != 0 ? Color(store.sigColor) : Colors.white,
+                        style: store.sigStyle),
+                  ),
+              ]),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -374,15 +456,28 @@ class _CardViewState extends State<CardView> {
   List<Widget> _typePanels(CardItem c) {
     switch (c.type) {
       case 'points':
-        return [_points(c), const SizedBox(height: 12), PointsCalc(card: c)];
+        return [
+          _points(c),
+          RewardLadder(card: c),
+          const SizedBox(height: 12),
+          PointsCalc(card: c, store: store),
+          PointsHistory(card: c),
+          ActivityGrid(card: c),
+        ];
       case 'stamps':
-        return [_stamps(c), StampPace(card: c)];
+        return [UsualOrder(card: c), const SizedBox(height: 12), _stamps(c), StampPace(card: c), WeekdayHeat(card: c)];
       case 'member':
-        return [_member(c), const SizedBox(height: 12), MemberValue(store: store, card: c)];
+        return [
+          _member(c),
+          GymWeek(store: store, card: c),
+          const SizedBox(height: 12),
+          MemberValue(store: store, card: c),
+          ActivityGrid(card: c),
+        ];
       case 'gift':
         return [..._gift(c), const SizedBox(height: 12), SplitBill(card: c)];
       case 'id':
-        return [_id(c), IdExpiry(card: c)];
+        return [_id(c), IdExpiry(card: c), ActivityGrid(card: c)];
       case 'ticket':
         return [
           _ticket(c),
@@ -449,16 +544,16 @@ class _CardViewState extends State<CardView> {
   // ---------- points ----------
   Widget _points(CardItem c) {
     final pts = c.n('points');
-    final rate = c.n('rate', 100);
+    final rate = c.n('rate', 0);
     final goal = c.n('goal');
     final exp = c.date('expiry');
     return Panel(
       tag: 'V-01',
       title: "WHAT IT'S WORTH",
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _big2(groupDigits(pts), 'PTS'),
+        _big2(fmtNum(pts), 'PTS'),
         if (rate > 0)
-          Text('≈ ${aed(pts / rate)}  ·  ${groupDigits(rate)} PTS = $currencyLabel 1',
+          Text('≈ ${aed(pts / rate)}  ·  ${fmtRate(rate)} PTS = $currencyLabel 1',
               style: ui(15, color: Pal.muted)),
         if (goal > 0) ...[
           const SizedBox(height: 18),
@@ -472,7 +567,7 @@ class _CardViewState extends State<CardView> {
           Text(
               pts >= goal
                   ? 'REWARD UNLOCKED · ${c.s('goalLabel', 'NEXT REWARD').toUpperCase()}'
-                  : '${groupDigits(goal - pts)} TO ${c.s('goalLabel', 'NEXT REWARD').toUpperCase()}',
+                  : '${fmtNum(goal - pts)} TO ${c.s('goalLabel', 'NEXT REWARD').toUpperCase()}',
               style: pixel(10, color: c.main)),
         ],
         if (exp != null) ...[
@@ -492,7 +587,11 @@ class _CardViewState extends State<CardView> {
                 final v = await numberDialog(context, 'ADD POINTS', 'e.g. 120');
                 if (v != null) {
                   _tapFeedback();
-                  store.update(c, (x) => x.data['points'] = x.n('points') + v.round());
+                  final add = (v * 100).round() / 100;
+                  store.update(c, (x) {
+                    x.data['points'] = ((x.n('points') + add) * 100).round() / 100;
+                    logPoints(x, add);
+                  });
                 }
               },
             ),
@@ -507,8 +606,9 @@ class _CardViewState extends State<CardView> {
                 if (v != null) {
                   _tapFeedback();
                   store.update(c, (x) {
-                    final n = x.n('points') - v.round();
+                    final n = ((x.n('points') - v) * 100).round() / 100;
                     x.data['points'] = n < 0 ? 0 : n;
+                    logPoints(x, -((v * 100).round() / 100));
                   });
                 }
               },

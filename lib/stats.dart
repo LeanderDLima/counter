@@ -49,7 +49,7 @@ class _StatsPageState extends State<StatsPage> {
         final topUses = ranked.isEmpty ? 1 : ranked.first.uses;
         final pointsCards = store.cards.where((c) => c.type == 'points');
         final pointsValue = pointsCards.fold<double>(0, (a, c) {
-          final r = c.n('rate', 100);
+          final r = c.n('rate', 0);
           return a + (r > 0 ? c.n('points') / r : 0);
         });
         final giftLeft = store.cards

@@ -1,0 +1,288 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'pixel.dart';
+import 'stamps.dart';
+import 'store.dart';
+import 'theme.dart';
+
+// ---------------------------------------------------------------------------
+// Editions: the same card, a different shine. Think Balatro.
+// ---------------------------------------------------------------------------
+
+const cardEditions = <String>['base', 'foil', 'holo', 'poly', 'negative', 'gold', 'glitch'];
+
+const editionBlurb = <String, String>{
+  'base': 'No shine',
+  'foil': 'Cold blue sheen that slides as you tilt',
+  'holo': 'Rainbow bands, like a rare trading card',
+  'poly': 'Colours slowly shift through the spectrum',
+  'negative': 'Everything inverted',
+  'gold': 'Warm gold sheen and a gold rim',
+  'glitch': 'Scanlines and a colour split',
+};
+
+/// Seals sit in a corner of the card, like a wax stamp.
+const cardSeals = <String>['none', 'gold', 'red', 'blue', 'purple'];
+
+Color sealColor(String s) {
+  switch (s) {
+    case 'gold':
+      return const Color(0xFFF2C14E);
+    case 'red':
+      return const Color(0xFFE5484D);
+    case 'blue':
+      return const Color(0xFF4C8DF6);
+    case 'purple':
+      return const Color(0xFFA56BFF);
+    default:
+      return Colors.transparent;
+  }
+}
+
+/// How the phone is tilted, shared down to the shine layers.
+class TiltScope extends InheritedWidget {
+  const TiltScope({super.key, required this.x, required this.y, required super.child});
+  final double x;
+  final double y;
+
+  static Offset of(BuildContext context) {
+    final t = context.dependOnInheritedWidgetOfExactType<TiltScope>();
+    return t == null ? Offset.zero : Offset(t.x, t.y);
+  }
+
+  @override
+  bool updateShouldNotify(TiltScope old) => old.x != x || old.y != y;
+}
+
+List<int> stickersOf(CardItem c) {
+  final l = c.data['stickers'];
+  if (l is! List) return const [];
+  return l.whereType<num>().map((e) => e.toInt()).take(3).toList();
+}
+
+/// Wraps a card surface with its edition, seal and stickers.
+class EditionLayer extends StatefulWidget {
+  const EditionLayer({super.key, required this.card, required this.radius, required this.child, this.decor = true});
+  final CardItem card;
+  final double radius;
+  final Widget child;
+
+  /// Show seal and stickers (off for tiny previews).
+  final bool decor;
+
+  @override
+  State<EditionLayer> createState() => _EditionLayerState();
+}
+
+class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderStateMixin {
+  late final AnimationController _t =
+      AnimationController(vsync: this, duration: const Duration(seconds: 8));
+
+  String get _ed => widget.card.s('edition', 'base');
+
+  @override
+  void initState() {
+    super.initState();
+    if (_ed != 'base' && _ed != 'negative') _t.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant EditionLayer old) {
+    super.didUpdateWidget(old);
+    final animated = _ed != 'base' && _ed != 'negative';
+    if (animated && !_t.isAnimating) _t.repeat();
+    if (!animated && _t.isAnimating) _t.stop();
+  }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  static List<double> _hue(double deg) {
+    final r = deg * math.pi / 180, c = math.cos(r), s = math.sin(r);
+    return [
+      0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0, 0,
+      0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0, 0,
+      0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0, 0,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.card;
+    final ed = _ed;
+    final seal = c.s('seal', 'none');
+    final stickers = widget.decor ? stickersOf(c) : const <int>[];
+    if (ed == 'base' && (seal == 'none' || !widget.decor) && stickers.isEmpty) return widget.child;
+    final tilt = TiltScope.of(context);
+    return AnimatedBuilder(
+      animation: _t,
+      builder: (context, _) {
+        final v = _t.value;
+        Widget body = widget.child;
+        if (ed == 'negative') {
+          body = ColorFiltered(
+            colorFilter: const ColorFilter.matrix([
+              -1, 0, 0, 0, 255, //
+              0, -1, 0, 0, 255, //
+              0, 0, -1, 0, 255, //
+              0, 0, 0, 1, 0,
+            ]),
+            child: body,
+          );
+        } else if (ed == 'poly') {
+          body = ColorFiltered(colorFilter: ColorFilter.matrix(_hue(v * 360)), child: body);
+        }
+        final shift = (v * 2 - 1) + tilt.dx * 1.4;
+        Widget? sheen;
+        switch (ed) {
+          case 'foil':
+            sheen = DecoratedBox(
+              decoration: BoxDecoration(
+                backgroundBlendMode: BlendMode.screen,
+                gradient: LinearGradient(
+                  begin: Alignment(-1.0 + shift, -1),
+                  end: Alignment(1.0 + shift, 1),
+                  colors: const [
+                    Color(0x00000000),
+                    Color(0x553D7BFF),
+                    Color(0x88BFE6FF),
+                    Color(0x553D7BFF),
+                    Color(0x00000000),
+                  ],
+                  stops: const [0.25, 0.42, 0.5, 0.58, 0.75],
+                ),
+              ),
+            );
+            break;
+          case 'holo':
+            sheen = DecoratedBox(
+              decoration: BoxDecoration(
+                backgroundBlendMode: BlendMode.overlay,
+                gradient: LinearGradient(
+                  begin: Alignment(-1.0 + shift, -1 + tilt.dy),
+                  end: Alignment(1.0 + shift, 1 + tilt.dy),
+                  tileMode: TileMode.mirror,
+                  colors: const [
+                    Color(0xAAFF5C8A),
+                    Color(0xAAFFD84D),
+                    Color(0xAA5CFF9D),
+                    Color(0xAA4DC3FF),
+                    Color(0xAAB36BFF),
+                  ],
+                ),
+              ),
+            );
+            break;
+          case 'gold':
+            sheen = DecoratedBox(
+              decoration: BoxDecoration(
+                backgroundBlendMode: BlendMode.softLight,
+                borderRadius: BorderRadius.circular(widget.radius),
+                border: Border.all(color: const Color(0xFFF2C14E), width: 3),
+                gradient: LinearGradient(
+                  begin: Alignment(-1.0 + shift, -1),
+                  end: Alignment(1.0 + shift, 1),
+                  colors: const [
+                    Color(0x88B8860B),
+                    Color(0xCCFFE7A3),
+                    Color(0x88B8860B),
+                  ],
+                ),
+              ),
+            );
+            break;
+          case 'glitch':
+            sheen = CustomPaint(painter: _Glitch(v));
+            break;
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(widget.radius),
+          child: Stack(fit: StackFit.passthrough, children: [
+            body,
+            if (sheen != null) Positioned.fill(child: IgnorePointer(child: sheen)),
+            for (var i = 0; i < stickers.length; i++)
+              Positioned(
+                right: 12.0 + i * 30,
+                bottom: 10.0 + (i.isOdd ? 8 : 0),
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: (i - 1) * 0.16,
+                    child: PostageStamp(design: stampOf(stickers[i]), size: 34),
+                  ),
+                ),
+              ),
+            if (widget.decor && seal != 'none')
+              Positioned(
+                left: 10,
+                bottom: 10,
+                child: IgnorePointer(child: SealBadge(color: sealColor(seal), size: 26)),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _Glitch extends CustomPainter {
+  _Glitch(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()..color = const Color(0x22000000);
+    for (var y = 0.0; y < size.height; y += 3) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
+    }
+    final r = math.Random((t * 20).floor());
+    for (var i = 0; i < 3; i++) {
+      final y = r.nextDouble() * size.height;
+      final h = 2 + r.nextDouble() * 6;
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, h),
+          Paint()..color = (i.isEven ? const Color(0x33FF2D55) : const Color(0x332DD4FF)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Glitch old) => (old.t * 20).floor() != (t * 20).floor();
+}
+
+/// A small pixel wax seal.
+class SealBadge extends StatelessWidget {
+  const SealBadge({super.key, required this.color, this.size = 26});
+  final Color color;
+  final double size;
+
+  static const _art = [
+    '...######...',
+    '..########..',
+    '.###aaaa###.',
+    '###a####a###',
+    '##a##aa##a##',
+    '##a#aaaa#a##',
+    '##a#aaaa#a##',
+    '##a##aa##a##',
+    '###a####a###',
+    '.###aaaa###.',
+    '..########..',
+    '...######...',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Color.lerp(color, Colors.black, 0.45)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: alpha(Colors.black, 0.35), blurRadius: 6, offset: const Offset(0, 2))],
+      ),
+      child: PixelArt(_art, size: size, ink: color, accent: dark),
+    );
+  }
+}

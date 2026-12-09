@@ -431,7 +431,19 @@ class _CardsPageState extends State<CardsPage> {
     sfx(_open != c.id ? 'open' : 'soft');
     final opening = _open != c.id;
     setState(() => _open = opening ? c.id : null);
-    if (opening) store.markUsed(c);
+    if (opening) _used(c);
+  }
+
+  /// Counts a use, with a quick undo in case it was a mis-tap.
+  void _used(CardItem c) {
+    store.markUsed(c);
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 3),
+      content: Text('COUNTED · ${c.name.toUpperCase()}'),
+      action: SnackBarAction(label: 'UNDO', onPressed: () => store.unmarkUsed(c)),
+    ));
   }
 
   void _actions(CardItem c) => showCardMenu(context, store, c);
@@ -443,6 +455,13 @@ class _CardsPageState extends State<CardsPage> {
       builder: (context, _) {
         final cards = _visible();
         final layout = store.opt('layout');
+        if (layout == 'minimal') {
+          const order = ['points', 'stamps', 'member', 'gift', 'id', 'ticket'];
+          cards.sort((a, b) {
+            final t = order.indexOf(a.type).compareTo(order.indexOf(b.type));
+            return t;
+          });
+        }
         final data = layout == 'data';
         final wide = MediaQuery.of(context).size.width >= 700;
         final folders = store.folders;
@@ -559,7 +578,7 @@ class _CardsPageState extends State<CardsPage> {
                         store: store,
                         c: cards[i],
                         onTap: () {
-                          store.markUsed(cards[i]);
+                          _used(cards[i]);
                           openCard(context, store, cards[i]);
                         },
                         onLongPress: () => _actions(cards[i]),
@@ -576,7 +595,7 @@ class _CardsPageState extends State<CardsPage> {
                       store: store,
                       cards: cards,
                       onOpen: (c) {
-                        store.markUsed(c);
+                        _used(c);
                         openCard(context, store, c);
                       },
                       onLongPress: _actions,
@@ -590,7 +609,9 @@ class _CardsPageState extends State<CardsPage> {
                     delegate: SliverChildBuilderDelegate(
                       (context, i) {
                         final c = cards[i];
-                        final row = _CardRow(
+                        final header = layout == 'minimal' &&
+                            (i == 0 || cards[i - 1].type != c.type);
+                        final row0 = _CardRow(
                             key: ValueKey(c.id),
                             store: store,
                             card: c,
@@ -601,6 +622,23 @@ class _CardsPageState extends State<CardsPage> {
                             onTap: () => _toggle(c),
                             onLongPress: () => _actions(c),
                           );
+                        final Widget row = !header
+                            ? row0
+                            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(4, i == 0 ? 4 : 18, 4, 8),
+                                  child: Row(children: [
+                                    Text(typeOf(c.type).label,
+                                        style: pixel(9, color: Pal.muted)),
+                                    const SizedBox(width: 10),
+                                    Expanded(child: Container(height: 1, color: Pal.line)),
+                                    const SizedBox(width: 10),
+                                    Text('${cards.where((x) => x.type == c.type).length}',
+                                        style: mono(18, color: Pal.faint)),
+                                  ]),
+                                ),
+                                row0,
+                              ]);
                         return Padding(
                           padding: EdgeInsets.only(bottom: data ? 10 : 6),
                           child: !store.flag('swipe')
@@ -610,7 +648,7 @@ class _CardsPageState extends State<CardsPage> {
                                   confirmDismiss: (dir) async {
                                     haptic(store.flag('haptics'));
                                     if (dir == DismissDirection.startToEnd) {
-                                      store.markUsed(c);
+                                      _used(c);
                                       openCard(context, store, c);
                                     } else {
                                       _actions(c);
@@ -921,6 +959,12 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
               height: 8,
               margin: const EdgeInsets.only(right: 10),
               color: Pal.warn,
+            ),
+          if (!widget.data && !open)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Text(summaryOf(c).split(' · ').first,
+                  style: mono(20, color: Pal.muted)),
             ),
           AnimatedRotation(
             duration: const Duration(milliseconds: 260),

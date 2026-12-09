@@ -10,6 +10,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 
 import 'pixel.dart';
 import 'store.dart';
+import 'editions.dart';
 import 'theme.dart';
 import 'types.dart';
 
@@ -1121,7 +1122,15 @@ class MemberProfile {
     this.pattern = 'dots',
     this.sigColor = 0,
     this.sigStyle = 'pixel',
+    this.edition = 'foil',
+    this.cards = 0,
+    this.shows = 0,
+    this.glow = true,
   });
+  final String edition;
+  final int cards;
+  final int shows;
+  final bool glow;
   final int sigColor;
   final String sigStyle;
   final Color color;
@@ -1276,7 +1285,20 @@ class _MemberCardState extends State<MemberCard> {
               offset: const Offset(0, 24))
         ],
       ),
-      child: LiveGradient(
+      child: EditionLayer(
+        radius: 21,
+        card: CardItem(
+          id: 'me',
+          type: 'member',
+          name: p.name,
+          code: '',
+          format: 'qr',
+          color: p.color.toARGB32(),
+          note: '',
+          data: {'edition': p.edition},
+          created: 0,
+        ),
+        child: LiveGradient(
         a: p.color,
         b: b,
         pattern: p.pattern,
@@ -1345,29 +1367,51 @@ class _MemberCardState extends State<MemberCard> {
                   ),
                 ]),
                 const SizedBox(height: 10),
-                Row(children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                        color: Pal.ink, borderRadius: BorderRadius.circular(4)),
-                    child: CustomPaint(
-                        size: Size(w * 0.36, w * 0.36 * sigRows / sigCols),
-                        painter: SignaturePainter(p.signature,
-                            color: p.sigColor != 0 ? Color(p.sigColor) : const Color(0xFF141218),
-                            style: p.sigStyle)),
-                  ),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Builder(builder: (context) {
+                    final ink = p.sigColor != 0 ? Color(p.sigColor) : fg;
+                    final size = Size(w * 0.4, w * 0.4 * sigRows / sigCols);
+                    return Stack(children: [
+                      if (p.glow)
+                        ImageFiltered(
+                          imageFilter: dui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                          child: CustomPaint(
+                              size: size,
+                              painter: SignaturePainter(p.signature,
+                                  color: alpha(ink, 0.9), style: p.sigStyle)),
+                        ),
+                      CustomPaint(
+                          size: size,
+                          painter: SignaturePainter(p.signature, color: ink, style: p.sigStyle)),
+                    ]);
+                  }),
                   const Spacer(),
-                  Text('NO. 000 001\n0 BYTES UPLOADED',
-                      textAlign: TextAlign.right,
-                      style: pixel(8, color: fg, height: 1.5)),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      _stat('${p.cards}', 'CARDS', fg),
+                      const SizedBox(width: 10),
+                      _stat('${p.shows}', 'SHOWN', fg),
+                      const SizedBox(width: 10),
+                      _stat('${1 + p.shows ~/ 10}', 'LVL', fg),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text('NO. 000 001 · 0 BYTES UPLOADED',
+                        style: pixel(6, color: alpha(fg, 0.8))),
+                  ]),
                 ]),
               ],
             ),
           ),
         ]),
       ),
+      ),
     );
   }
+
+  Widget _stat(String v, String l, Color fg) => Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(v, style: mono(26, color: fg, height: 0.9)),
+        Text(l, style: pixel(6, color: alpha(fg, 0.8))),
+      ]);
 }
 
 
@@ -1480,10 +1524,15 @@ Color codePaperOf(CardItem c) {
 // ---------------------------------------------------------------------------
 
 class TiltCard extends StatefulWidget {
-  const TiltCard({super.key, required this.child, this.enabled = true, this.radius = 24});
+  const TiltCard(
+      {super.key, required this.child, this.enabled = true, this.radius = 24, this.edge, this.depth = 8});
   final Widget child;
   final bool enabled;
   final double radius;
+
+  /// Colour of the card's side, so it reads as a thick card when tilted.
+  final Color? edge;
+  final double depth;
 
   @override
   State<TiltCard> createState() => _TiltCardState();
@@ -1540,15 +1589,36 @@ class _TiltCardState extends State<TiltCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    final edge = widget.edge;
+    final d = widget.depth;
+    Widget slab(int i) => Positioned.fill(
+          child: Transform.translate(
+            offset: Offset(-_x * d * i / 3, d * i / 3 * (1 - _y * 0.6)),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color.lerp(edge, Colors.black, 0.25 + i * 0.12),
+                borderRadius: BorderRadius.circular(widget.radius),
+              ),
+            ),
+          ),
+        );
+    if (!widget.enabled) {
+      if (edge == null) return widget.child;
+      return Stack(clipBehavior: Clip.none, children: [
+        for (var i = 3; i >= 1; i--) slab(i),
+        widget.child,
+      ]);
+    }
     return Transform(
       alignment: Alignment.center,
       transform: Matrix4.identity()
         ..setEntry(3, 2, 0.0012)
         ..rotateX(_y * 0.35)
         ..rotateY(_x * 0.45),
-      child: Stack(children: [
-        widget.child,
+      child: Stack(clipBehavior: Clip.none, children: [
+        if (edge != null)
+          for (var i = 3; i >= 1; i--) slab(i),
+        TiltScope(x: _x, y: _y, child: widget.child),
         Positioned.fill(
           child: IgnorePointer(
             child: ClipRRect(

@@ -289,8 +289,9 @@ Widget _miniBtn(String label, VoidCallback onTap, {Color color = Pal.surface2}) 
 // ---------------------------------------------------------------------------
 
 class PointsCalc extends StatefulWidget {
-  const PointsCalc({super.key, required this.card});
+  const PointsCalc({super.key, required this.card, this.store});
   final CardItem card;
+  final Store? store;
 
   @override
   State<PointsCalc> createState() => _PointsCalcState();
@@ -309,9 +310,9 @@ class _PointsCalcState extends State<PointsCalc> {
   Widget build(BuildContext context) {
     final c = widget.card;
     final earn = c.n('earn', 1);
-    final rate = c.n('rate', 100);
+    final rate = c.n('rate', 0);
     final spend = double.tryParse(_spend.text.replaceAll(',', '')) ?? 0;
-    final pts = spend * earn;
+    final pts = (spend * earn * 100).round() / 100;
     final goal = c.n('goal');
     final after = c.n('points') + pts;
     return Panel(
@@ -327,18 +328,42 @@ class _PointsCalcState extends State<PointsCalc> {
           decoration: InputDecoration(labelText: 'IF I SPEND ($currencyLabel)', hintText: '250'),
         ),
         const SizedBox(height: 12),
-        Text(spend <= 0 ? '—' : '+${groupDigits(pts)} PTS',
+        Text(spend <= 0 ? '—' : '+${fmtNum(pts)} PTS',
             style: mono(56, color: spend <= 0 ? Pal.faint : c.main)),
         if (spend > 0)
           Text(
               [
                 if (rate > 0) 'WORTH ≈ ${aed(pts / rate)}',
-                'YOU\'D HAVE ${groupDigits(after)}',
+                'YOU\'D HAVE ${fmtNum(after)}',
                 if (goal > 0 && after >= goal) 'REWARD UNLOCKED',
               ].join(' · '),
               style: pixel(9, color: Pal.muted)),
+        if (spend > 0 && widget.store != null) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 48,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: c.main,
+                  foregroundColor: onColor(c.main),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                widget.store!.update(c, (x) {
+                  x.data['points'] = ((x.n('points') + pts) * 100).round() / 100;
+                  logPoints(x, pts);
+                });
+                _spend.clear();
+                FocusScope.of(context).unfocus();
+                setState(() {});
+              },
+              child: Text('I SHOPPED · ADD ${fmtNum(pts)} PTS',
+                  style: ui(15, weight: FontWeight.w800, color: onColor(c.main))),
+            ),
+          ),
+        ],
         const SizedBox(height: 6),
-        Text('${groupDigits(earn)} PTS PER $currencyLabel 1 SPENT · CHANGE IT IN EDIT',
+        Text('${fmtRate(earn)} PTS PER $currencyLabel 1 SPENT · CHANGE IT IN EDIT',
             style: pixel(7, color: Pal.faint)),
       ]),
     );
@@ -826,4 +851,352 @@ class _Ticker1sState extends State<Ticker1s> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context);
+}
+
+// ---------------------------------------------------------------------------
+// Points: history and a ladder of rewards
+// ---------------------------------------------------------------------------
+
+void logPoints(CardItem x, num delta) {
+  final l = (x.data['ptsLog'] is List) ? List<dynamic>.from(x.data['ptsLog'] as List) : <dynamic>[];
+  l.add([DateTime.now().millisecondsSinceEpoch, delta]);
+  if (l.length > 80) l.removeRange(0, l.length - 80);
+  x.data['ptsLog'] = l;
+}
+
+class PointsHistory extends StatelessWidget {
+  const PointsHistory({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    final raw = c.data['ptsLog'];
+    if (raw is! List || raw.isEmpty) return const SizedBox.shrink();
+    final entries = raw
+        .whereType<List>()
+        .where((e) => e.length == 2)
+        .map((e) => MapEntry(DateTime.fromMillisecondsSinceEpoch((e[0] as num).toInt()), (e[1] as num)))
+        .toList();
+    final now = DateTime.now();
+    final month = entries
+        .where((e) => e.key.year == now.year && e.key.month == now.month && e.value > 0)
+        .fold<num>(0, (a, e) => a + e.value);
+    final last = entries.length > 12 ? entries.sublist(entries.length - 12) : entries;
+    final top = last.map((e) => e.value.abs()).fold<num>(0.01, math.max);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        tag: 'V-03',
+        title: 'EARNED',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('+${fmtNum(month)}', style: mono(52, color: Colors.white)),
+            const SizedBox(width: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('THIS MONTH', style: pixel(9, color: Pal.muted)),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 56,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (final e in last)
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    height: 6 + 50 * e.value.abs() / top,
+                    color: e.value >= 0 ? c.main : Pal.warn,
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Text('LAST ${last.length} CHANGES · GREEN EARNED, RED SPENT', style: pixel(7, color: Pal.faint)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// '500 = AED 5 off' per line → a ladder you climb.
+class RewardLadder extends StatelessWidget {
+  const RewardLadder({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    final steps = <MapEntry<num, String>>[];
+    for (final line in c.s('rewards').split('\n')) {
+      final m = RegExp(r'^\s*([\d,\.]+)\s*[=:\-]\s*(.+)$').firstMatch(line);
+      if (m == null) continue;
+      final n = num.tryParse(m.group(1)!.replaceAll(',', ''));
+      if (n != null) steps.add(MapEntry(n, m.group(2)!.trim()));
+    }
+    if (steps.isEmpty) return const SizedBox.shrink();
+    steps.sort((a, b) => a.key.compareTo(b.key));
+    final pts = c.n('points');
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        tag: 'V-04',
+        title: 'REWARD LADDER',
+        child: Column(children: [
+          for (var i = steps.length - 1; i >= 0; i--)
+            Container(
+              constraints: const BoxConstraints(minHeight: 50),
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pal.line))),
+              child: Row(children: [
+                Container(
+                  width: 14,
+                  height: 14,
+                  color: pts >= steps[i].key ? c.main : Pal.line,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(steps[i].value,
+                        style: ui(16,
+                            weight: FontWeight.w700,
+                            color: pts >= steps[i].key ? Colors.white : Pal.muted)),
+                    Text(
+                        pts >= steps[i].key
+                            ? 'UNLOCKED'
+                            : '${fmtNum(steps[i].key - pts)} TO GO',
+                        style: pixel(7, color: pts >= steps[i].key ? c.main : Pal.faint)),
+                  ]),
+                ),
+                Text(groupDigits(steps[i].key), style: mono(26, color: Colors.white)),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Coffee: your usual, and which days you go
+// ---------------------------------------------------------------------------
+
+class UsualOrder extends StatelessWidget {
+  const UsualOrder({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    if (c.s('usual').isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFBF3E4),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('YOUR USUAL · SHOW THE BARISTA', style: pixel(8, color: const Color(0xFF6F6B66))),
+          const SizedBox(height: 6),
+          Text(c.s('usual'),
+              style: ui(26, weight: FontWeight.w800, color: Colors.black, height: 1.1, spacing: -0.6)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Which days of the week you use a card, from its history.
+class WeekdayHeat extends StatelessWidget {
+  const WeekdayHeat({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    if (c.log.length < 3) return const SizedBox.shrink();
+    final counts = List<int>.filled(7, 0);
+    for (final t in c.log) {
+      counts[DateTime.fromMillisecondsSinceEpoch(t).weekday - 1]++;
+    }
+    final top = counts.reduce(math.max);
+    final best = counts.indexOf(top);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        tag: 'A-02',
+        title: 'YOUR DAYS',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 70,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Container(
+                      height: 4 + 46.0 * counts[i] / (top == 0 ? 1 : top),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      color: i == best ? c.main : alpha(c.main, 0.35),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(daysShort[i].substring(0, 1), style: pixel(8, color: Pal.muted)),
+                  ]),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          Text('MOSTLY ON ${daysShort[best].toUpperCase()}S', style: pixel(8, color: c.main)),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Gym: weekly goal, streak and locker
+// ---------------------------------------------------------------------------
+
+class GymWeek extends StatelessWidget {
+  const GymWeek({super.key, required this.store, required this.card});
+  final Store store;
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    final goal = c.n('weekGoal').toInt();
+    final now = DateTime.now();
+    final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    int daysIn(DateTime from) {
+      final to = from.add(const Duration(days: 7));
+      return c.log
+          .map(DateTime.fromMillisecondsSinceEpoch)
+          .where((d) => !d.isBefore(from) && d.isBefore(to))
+          .map((d) => '${d.year}-${d.month}-${d.day}')
+          .toSet()
+          .length;
+    }
+
+    final thisWeek = daysIn(monday);
+    var streak = 0;
+    if (goal > 0) {
+      var w = thisWeek >= goal ? monday : monday.subtract(const Duration(days: 7));
+      while (daysIn(w) >= goal && streak < 104) {
+        streak++;
+        w = w.subtract(const Duration(days: 7));
+      }
+    }
+    final went = <int>{
+      for (final t in c.log)
+        if (!DateTime.fromMillisecondsSinceEpoch(t).isBefore(monday))
+          DateTime.fromMillisecondsSinceEpoch(t).weekday - 1,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        tag: 'M-04',
+        title: goal > 0 ? 'THIS WEEK · $thisWeek/$goal' : 'THIS WEEK',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            for (var i = 0; i < 7; i++)
+              Expanded(
+                child: Column(children: [
+                  AspectRatio(
+                    aspectRatio: 1,
+                    child: Container(
+                      margin: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: went.contains(i) ? c.main : Colors.transparent,
+                        border: Border.all(
+                            color: i == now.weekday - 1 ? Colors.white : (went.contains(i) ? c.main : Pal.line),
+                            width: 2),
+                      ),
+                      child: went.contains(i)
+                          ? Icon(Icons.check_rounded, size: 16, color: onColor(c.main))
+                          : null,
+                    ),
+                  ),
+                  Text(daysShort[i].substring(0, 1), style: pixel(8, color: Pal.muted)),
+                ]),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          if (goal > 0)
+            Text(
+                thisWeek >= goal
+                    ? 'GOAL HIT · $streak WEEK${streak == 1 ? '' : 'S'} IN A ROW'
+                    : '${goal - thisWeek} MORE TO HIT YOUR GOAL${streak > 0 ? ' · STREAK $streak' : ''}',
+                style: pixel(9, color: c.main))
+          else
+            Text('SET A WEEKLY GOAL IN EDIT TO TRACK A STREAK', style: pixel(8, color: Pal.faint)),
+          if (c.s('locker').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _row('LOCKER / CODE', c.s('locker')),
+          ],
+          if (c.s('classes').isNotEmpty) _row('CLASSES', c.s('classes')),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Every card: 12 weeks of use, in pixels
+// ---------------------------------------------------------------------------
+
+class ActivityGrid extends StatelessWidget {
+  const ActivityGrid({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    if (c.log.isEmpty) return const SizedBox.shrink();
+    final today = DateTime.now();
+    final start = DateTime(today.year, today.month, today.day)
+        .subtract(Duration(days: today.weekday - 1 + 7 * 11));
+    final counts = <String, int>{};
+    for (final t in c.log) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t);
+      final k = '${d.year}-${d.month}-${d.day}';
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        tag: 'A-01',
+        title: 'LAST 12 WEEKS',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            for (var w = 0; w < 12; w++)
+              Expanded(
+                child: Column(children: [
+                  for (var d = 0; d < 7; d++)
+                    Builder(builder: (context) {
+                      final day = start.add(Duration(days: w * 7 + d));
+                      final n = counts['${day.year}-${day.month}-${day.day}'] ?? 0;
+                      final future = day.isAfter(today);
+                      return AspectRatio(
+                        aspectRatio: 1,
+                        child: Container(
+                          margin: const EdgeInsets.all(1.5),
+                          color: future
+                              ? Colors.transparent
+                              : n == 0
+                                  ? Pal.surface2
+                                  : alpha(c.main, (0.35 + 0.25 * n).clamp(0.0, 1.0)),
+                        ),
+                      );
+                    }),
+                ]),
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Text('${c.log.length} TIMES SHOWN · EACH SQUARE IS A DAY', style: pixel(7, color: Pal.faint)),
+        ]),
+      ),
+    );
+  }
 }

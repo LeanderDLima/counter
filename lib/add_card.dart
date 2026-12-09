@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'editions.dart';
 import 'faces.dart';
 import 'files.dart';
 import 'pixel.dart';
@@ -75,6 +76,8 @@ class _AddCardPageState extends State<AddCardPage> {
       'points', 'rate', 'goal', 'goalLabel', 'stamps', 'total', 'reward',
       'plan', 'balance', 'pin', 'dueLabel', 'earn', 'tier', 'fee', 'guests',
       'hours', 'where', 'issuer', 'memberPlan',
+      'valPts', 'valAed', 'earnSpent', 'earnPts', 'rewards', 'usual', 'weekGoal',
+      'locker', 'classes', 'backText',
       ...ticketFieldKeys,
     })
       k: TextEditingController()
@@ -89,6 +92,9 @@ class _AddCardPageState extends State<AddCardPage> {
   String _font = 'modern';
   String _corners = 'round';
   int? _nameColor;
+  String _edition = 'base';
+  String _seal = 'none';
+  List<int> _stickers = [];
   bool _nameWheel = false;
   String _iconMode = 'type'; // type | draw | picture
   List<String> _iconRows = List.filled(12, '............');
@@ -122,6 +128,9 @@ class _AddCardPageState extends State<AddCardPage> {
       _finish = e.s('finish', 'gradient');
       _font = e.s('font', 'modern');
       _corners = e.s('corners', 'round');
+      _edition = e.s('edition', 'base');
+      _seal = e.s('seal', 'none');
+      _stickers = stickersOf(e).toList();
       final nc = e.data['nameColor'];
       if (nc is int) _nameColor = nc;
       _stampDesign = e.n('stampDesign', 1).toInt();
@@ -151,6 +160,17 @@ class _AddCardPageState extends State<AddCardPage> {
         _kind = e.s('kind', 'movie');
         _seatList = seatListOf(e);
       }
+      if (e.type == 'points') {
+        final r = e.n('rate'), er = e.n('earn');
+        if (r > 0) {
+          _f['valPts']!.text = fmtRate(r);
+          _f['valAed']!.text = '1';
+        }
+        if (er > 0) {
+          _f['earnSpent']!.text = '100';
+          _f['earnPts']!.text = ((er * 10000).round() / 100).toString();
+        }
+      }
       // membership 'plan' shares a key with the ticket to-see list
       if (e.type == 'member') _f['memberPlan']!.text = e.s('plan');
       _step = 1;
@@ -168,7 +188,6 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   void _applyDefaults() {
-    if (_f['rate']!.text.isEmpty) _f['rate']!.text = '100';
     if (_f['total']!.text.isEmpty) _f['total']!.text = '10';
     if (_f['reward']!.text.isEmpty) _f['reward']!.text = 'Free coffee';
   }
@@ -322,8 +341,25 @@ class _AddCardPageState extends State<AddCardPage> {
     switch (t) {
       case 'points':
         putNum('points');
-        putNum('rate');
-        putNum('earn');
+        double? ratio(String a, String b) {
+          final x = double.tryParse(_f[a]!.text.replaceAll(',', '').trim());
+          final y = double.tryParse(_f[b]!.text.replaceAll(',', '').trim());
+          if (x == null || y == null || x <= 0 || y <= 0) return null;
+          return x / y;
+        }
+        final rate = ratio('valPts', 'valAed');
+        if (rate != null) {
+          data['rate'] = rate;
+        } else if (_f['valPts']!.text.trim().isEmpty) {
+          data.remove('rate');
+        }
+        final earn = ratio('earnPts', 'earnSpent');
+        if (earn != null) {
+          data['earn'] = earn;
+        } else if (_f['earnPts']!.text.trim().isEmpty) {
+          data.remove('earn');
+        }
+        putStr('rewards');
         putStr('tier');
         putNum('goal');
         putStr('goalLabel');
@@ -333,6 +369,7 @@ class _AddCardPageState extends State<AddCardPage> {
         putNum('stamps');
         putNum('total');
         putStr('reward');
+        putStr('usual');
         data['stampDesign'] = _stampDesign;
         break;
       case 'member':
@@ -346,6 +383,9 @@ class _AddCardPageState extends State<AddCardPage> {
         putNum('fee');
         putNum('guests');
         putStr('hours');
+        putNum('weekGoal');
+        putStr('locker');
+        putStr('classes');
         break;
       case 'gift':
         putNum('balance');
@@ -393,6 +433,10 @@ class _AddCardPageState extends State<AddCardPage> {
     data['codeGuard'] = _codeGuard;
     data['pattern'] = _pattern;
     data['finish'] = _finish;
+    data['edition'] = _edition;
+    data['seal'] = _seal;
+    data['stickers'] = _stickers;
+    putStr('backText');
     data['font'] = _font;
     data['corners'] = _corners;
     if (_nameColor == null) {
@@ -433,6 +477,8 @@ class _AddCardPageState extends State<AddCardPage> {
       final v = _num(k);
       if (v != null) data[k] = v;
     }
+    final vp = _num('valPts'), va = _num('valAed');
+    if (vp != null && va != null && vp > 0 && va > 0) data['rate'] = vp / va;
     for (final k in ['reward', 'dueLabel', 'venue']) {
       if (_f[k]!.text.trim().isNotEmpty) data[k] = _f[k]!.text.trim();
     }
@@ -441,6 +487,9 @@ class _AddCardPageState extends State<AddCardPage> {
     if (_type == 'ticket') data['kind'] = _kind;
     data['pattern'] = _pattern;
     data['finish'] = _finish;
+    data['edition'] = _edition;
+    data['seal'] = _seal;
+    data['stickers'] = _stickers;
     data['font'] = _font;
     data['corners'] = _corners;
     if (_nameColor == null) {
@@ -783,6 +832,42 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   // ---------- step 2: details ----------
+  /// Two numbers side by side, with the rate worked out live underneath.
+  Widget _pair(String title, String k1, String l1, String h1, String k2, String l2, String h2, String line) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: pixel(9, color: Pal.muted)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: _field(k1, l1, hint: h1, number: true)),
+          const SizedBox(width: 10),
+          Expanded(child: _field(k2, l2, hint: h2, number: true)),
+        ]),
+        if (line.isNotEmpty) Text(line, style: pixel(9, color: _main)),
+      ]),
+    );
+  }
+
+  String _rateLine(String top, String bottom, String Function(double) fmt) {
+    final x = double.tryParse(top.replaceAll(',', '').trim());
+    final y = double.tryParse(bottom.replaceAll(',', '').trim());
+    if (x == null || y == null || x <= 0 || y <= 0) return '';
+    return '= ${fmt(x / y)}';
+  }
+
+  Widget _multi(String k, String label, String hint) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: _f[k],
+          maxLines: 4,
+          minLines: 2,
+          onChanged: (_) => setState(() {}),
+          style: ui(16, color: Colors.white),
+          decoration: InputDecoration(labelText: label, hintText: hint),
+        ),
+      );
+
   Widget _field(String k, String label,
       {String? hint, bool number = false, bool required = false}) {
     return Padding(
@@ -862,10 +947,23 @@ class _AddCardPageState extends State<AddCardPage> {
       case 'points':
         fields.addAll([
           _field('points', 'POINTS NOW', hint: '2480', number: true),
-          _field('rate', 'POINTS PER $currencyLabel 1', hint: '100', number: true),
+          _pair(
+            'WHAT ARE THEY WORTH? COPY IT FROM THE APP',
+            'valPts', 'POINTS', '556',
+            'valAed', 'ARE WORTH ($currencyLabel)', '27.80',
+            _rateLine(_f['valPts']!.text, _f['valAed']!.text,
+                (r) => '${fmtRate(r)} PTS = $currencyLabel 1'),
+          ),
+          _pair(
+            'HOW FAST DO YOU EARN? COPY ONE RECEIPT',
+            'earnSpent', 'I SPENT ($currencyLabel)', '241.21',
+            'earnPts', 'I EARNED (POINTS)', '45.85',
+            _rateLine(_f['earnPts']!.text, _f['earnSpent']!.text,
+                (r) => '${fmtRate(r)} PTS PER $currencyLabel 1 SPENT'),
+          ),
           _field('goal', 'NEXT REWARD AT (POINTS)', hint: 'optional', number: true),
           _field('goalLabel', 'REWARD NAME', hint: 'e.g. AED 30 voucher'),
-          _field('earn', 'POINTS YOU EARN PER $currencyLabel 1 SPENT', hint: '1', number: true),
+          _multi('rewards', 'REWARD LADDER (ONE PER LINE)', '500 = AED 25 voucher\n1000 = AED 55 voucher'),
           _field('tier', 'TIER (OPTIONAL)', hint: 'e.g. Silver, Gold'),
           _dateField('expiry', 'POINTS EXPIRE'),
         ]);
@@ -875,6 +973,7 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('stamps', 'STAMPS SO FAR', hint: '0', number: true),
           _field('total', 'STAMPS FOR A REWARD', hint: '10', number: true),
           _field('reward', 'THE REWARD', hint: 'Free coffee'),
+          _field('usual', 'YOUR USUAL ORDER', hint: 'e.g. Iced Spanish latte, oat, no sugar'),
           Text('YOUR STAMP', style: pixel(11, color: Pal.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 10, children: [
@@ -912,6 +1011,9 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('fee', 'MONTHLY FEE ($currencyLabel)', hint: 'for cost per visit', number: true),
           _field('guests', 'GUEST PASSES LEFT', hint: 'optional', number: true),
           _field('hours', 'OPENING HOURS', hint: 'e.g. 6:00 to 23:00'),
+          _field('weekGoal', 'VISITS PER WEEK GOAL', hint: 'e.g. 4', number: true),
+          _field('locker', 'LOCKER / DOOR CODE', hint: 'e.g. 112 · 4471'),
+          _field('classes', 'CLASSES', hint: 'e.g. Spin Tue 7pm'),
         ]);
         break;
       case 'gift':
@@ -1113,6 +1215,44 @@ class _AddCardPageState extends State<AddCardPage> {
         _choice('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v)),
         _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
         _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
+        _choice('EDITION · THE SHINE', cardEditions, _edition, (v) => setState(() => _edition = v)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(editionBlurb[_edition] ?? '', style: ui(13, color: Pal.muted)),
+        ),
+        _choice('SEAL', cardSeals, _seal, (v) => setState(() => _seal = v)),
+        Text('STICKERS · UP TO 3', style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (var i = 0; i < stampDesigns.length; i++)
+            GestureDetector(
+              onTap: () {
+                haptic(store.flag('haptics'));
+                setState(() {
+                  if (_stickers.contains(i)) {
+                    _stickers.remove(i);
+                  } else if (_stickers.length < 3) {
+                    _stickers.add(i);
+                  }
+                });
+              },
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: _stickers.isEmpty || _stickers.contains(i) ? 1 : 0.45,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                        color: _stickers.contains(i) ? _main : Colors.transparent, width: 2),
+                  ),
+                  child: PostageStamp(design: stampDesigns[i], size: 44),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        _multi('backText', 'BACK OF THE CARD', 'Anything: a note, a member number, a joke'),
         Text('NAME COLOUR', style: pixel(11, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
