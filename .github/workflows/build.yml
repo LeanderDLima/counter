@@ -1,9 +1,9 @@
 name: Build APK
-run-name: COUNTER 0.2 beta · build ${{ github.run_number }}
+run-name: COUNTER 1.0 · build ${{ github.run_number }}
 
 on:
   push:
-    branches: [main]
+    branches: [main, check]
   workflow_dispatch:
 
 permissions:
@@ -28,51 +28,57 @@ jobs:
       - name: Generate the Android project
         run: flutter create --platforms=android --org com.leander --project-name counter .
 
+      - name: Signing key (if the KEYSTORE_B64 secret is set)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/counter.jks
+            printf "storeFile=counter.jks\nstorePassword=%s\nkeyAlias=counter\nkeyPassword=%s\n" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "Signing with the permanent COUNTER key"
+          else
+            echo "No KEYSTORE_B64 secret yet: signing with the runner's debug key"
+          fi
+
       - name: Patch Android (camera, no internet, brightness, icon)
         run: python3 tool/patch_android.py
 
       - name: Get packages
         run: flutter pub get
 
-      - name: Build release APK
-        run: flutter build apk --release --target-platform android-arm64 --build-name=0.2.${{ github.run_number }} --build-number=${{ github.run_number }}
+      - name: Build COUNTER
+        run: flutter build apk --release --target-platform android-arm64 --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
 
       - name: Prove there is no internet permission
         run: |
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
           $AAPT dump permissions build/app/outputs/flutter-apk/app-release.apk | tee permissions.txt
           if grep -q "android.permission.INTERNET" permissions.txt; then echo "INTERNET permission found"; exit 1; fi
-
-      - name: Name the file
-        run: |
           cp build/app/outputs/flutter-apk/app-release.apk COUNTER.apk
-          ls -la COUNTER.apk
+
+      - name: Build COUNTER DEV (separate app, sample data)
+        run: |
+          python3 tool/make_dev.py
+          flutter build apk --release --target-platform android-arm64 --dart-define=DEV=true --build-name=1.0.${{ github.run_number }}-dev --build-number=${{ github.run_number }}
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
+          if $AAPT dump permissions build/app/outputs/flutter-apk/app-release.apk | grep -q "android.permission.INTERNET"; then echo "INTERNET permission found"; exit 1; fi
+          cp build/app/outputs/flutter-apk/app-release.apk COUNTER-DEV.apk
+          ls -la COUNTER.apk COUNTER-DEV.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: COUNTER-apk
-          path: COUNTER.apk
+          name: COUNTER-apks
+          path: |
+            COUNTER.apk
+            COUNTER-DEV.apk
 
       - name: Publish to Releases
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v0.2-beta.${{ github.run_number }}"
-          gh release create "$TAG" COUNTER.apk --prerelease \
-            --title "COUNTER 0.2 beta (build ${{ github.run_number }})" \
-            --notes "Beta. On your Android phone: tap COUNTER.apk to download, open it, and allow installing from your browser when asked."
-
-      - name: Keep every release named the same way, and pre-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for t in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do
-            n="${t##*[!0-9]}"
-            new="v0.2-beta.$n"
-            if [ "$t" != "$new" ]; then
-              gh release edit "$t" --tag "$new" --title "COUNTER 0.2 beta (build $n)" --prerelease || true
-              git push origin --delete "$t" || true
-            else
-              gh release edit "$t" --title "COUNTER 0.2 beta (build $n)" --prerelease || true
-            fi
-          done
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" COUNTER.apk COUNTER-DEV.apk --latest \
+            --title "COUNTER 1.0 (build ${{ github.run_number }})" \
+            --notes "COUNTER.apk is the app. COUNTER-DEV.apk is a separate test app with sample cards already filled in; it installs next to COUNTER and never touches your real cards. On your phone: tap the file to download, open it, and allow installing from your browser when asked."

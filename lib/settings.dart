@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'backup.dart';
 import 'lock.dart';
+import 'printout.dart';
+import 'reminders.dart';
 import 'pixel.dart';
 import 'search.dart';
 import 'editions.dart';
@@ -199,6 +202,11 @@ class SettingsPage extends StatelessWidget {
                     const ['data', 'minimal', 'grid', 'stack'], (v) => v.toString().toUpperCase()),
                 _toggle('ultra', Icons.contrast_rounded, Pal.ink, 'Ultra minimal',
                     'Black and white, retro, only what you need'),
+                _cycle('saver', Icons.battery_saver_outlined, Pal.ink, 'Battery saver',
+                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
+                    (v) => v.toString().toUpperCase()),
+                _toggle('hz120', Icons.speed_rounded, Pal.ink, 'Force 120 Hz',
+                    'Smoothest, but warmer. Off lets your phone choose'),
                 _cycle('memberEdition', Icons.auto_awesome_motion_outlined, Pal.ink, 'Member card shine',
                     'Balatro-style editions for your own card', cardEditions,
                     (v) => v.toString().toUpperCase()),
@@ -226,6 +234,34 @@ class SettingsPage extends StatelessWidget {
 
               _section('PRIVACY'),
               _group([
+                _cycle('panic', Icons.visibility_off_rounded, Pal.warn, 'Panic hide',
+                    'Instantly shut the vault and lock COUNTER',
+                    const ['off', 'triple_any', 'triple_top', 'facedown'],
+                    (v) => const {
+                          'off': 'OFF',
+                          'triple_any': '3 TAPS',
+                          'triple_top': '3 TAPS TOP',
+                          'facedown': 'FACE DOWN',
+                        }[v.toString()] ??
+                        v.toString()),
+                _cycle('shake', Icons.vibration_rounded, blue, 'Shake to open',
+                    'Shake the phone to jump straight to something',
+                    const ['off', 'park', 'search', 'ticket', 'top', 'panic'],
+                    (v) => const {
+                          'off': 'OFF',
+                          'park': 'MY CAR',
+                          'search': 'SEARCH',
+                          'ticket': 'NEXT TICKET',
+                          'top': 'TOP CARD',
+                          'panic': 'PANIC',
+                        }[v.toString()] ??
+                        v.toString()),
+                _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
+                    'Tickets, expiring points, renewals. Scheduled on this phone',
+                    guard: (v) async {
+                  if (v) await Reminders.i.askPermission();
+                  return true;
+                }),
                 _toggle('lock', Icons.lock_outline_rounded, blue, 'App lock',
                     'Fingerprint, face or phone PIN to open', guard: (v) async {
                   final ok = await authenticate(
@@ -282,6 +318,16 @@ class SettingsPage extends StatelessWidget {
 
               _section('DATA'),
               _group([
+                _row(Icons.save_alt_rounded, green, 'Export .counter file',
+                    'Everything, with an optional password. Move phones, keep a copy',
+                    onTap: () => runBackup(context, store)),
+                _row(Icons.file_open_outlined, green, 'Import .counter file',
+                    'A full export or a single shared card', onTap: () => runRestore(context, store)),
+                _row(Icons.move_down_rounded, green, 'Import from Catima or a wallet pass',
+                    'Catima export (no password) or a .pkpass', onTap: () => runImport(context, store)),
+                _row(Icons.print_outlined, green, 'Printable backup',
+                    'A PDF of every barcode and PIN, to print and keep',
+                    onTap: () => printBackup(context, store)),
                 _row(Icons.copy_all_rounded, green, 'Copy everything as CSV',
                     'Paste it into Notes or a spreadsheet as a backup',
                     onTap: act.copyCsv),

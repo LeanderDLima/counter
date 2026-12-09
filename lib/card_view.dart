@@ -18,6 +18,7 @@ import 'pixel.dart';
 import 'seats.dart';
 import 'extras.dart';
 import 'faces.dart';
+import 'perf.dart';
 import 'fullscreen.dart';
 import 'store.dart';
 import 'summary.dart';
@@ -139,8 +140,9 @@ class _CardViewState extends State<CardView> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _askDim());
     }
     if (c != null && c.type == 'ticket') {
-      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+      _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+        final cc = store.byId(widget.cardId);
+        if (mounted && Perf.shouldTick(t.tick, [cc?.date('when'), ShowTimes(cc ?? c).end])) setState(() {});
       });
     }
   }

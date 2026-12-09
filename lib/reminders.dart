@@ -62,11 +62,37 @@ class Reminders {
     _t = Timer(const Duration(seconds: 3), reschedule);
   }
 
+  /// One reminder for the parking meter; null cancels it.
+  Future<void> parkingReminder(DateTime? at, String spot) async {
+    if (!_ready) return;
+    try {
+      await _n.cancel(id: 900);
+      if (at == null || at.isBefore(DateTime.now())) return;
+      await _n.zonedSchedule(
+        id: 900,
+        scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails('counter_parking', 'Parking',
+              channelDescription: 'Free parking time running out',
+              importance: Importance.high,
+              priority: Priority.high),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: 'Free parking ends in 15 min',
+        body: 'Your car: $spot',
+        payload: '',
+      );
+    } catch (_) {}
+  }
+
   Future<void> reschedule() async {
     final s = _store;
     if (s == null || !_ready) return;
     try {
-      await _n.cancelAll();
+      final pending = await _n.pendingNotificationRequests();
+      for (final p in pending) {
+        if (p.id != 900) await _n.cancel(id: p.id);
+      }
       if (!s.flag('reminders')) return;
       final now = DateTime.now();
       var id = 1;

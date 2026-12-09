@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'files.dart';
+import 'perf.dart';
 import 'theme.dart';
 import 'sounds.dart';
 
@@ -159,6 +160,10 @@ const defaultSettings = <String, Object>{
   'sounds': true,
   'tilt': true,
   'memberEdition': 'foil',
+  'panic': 'off', // off | triple_any | triple_top | facedown
+  'shake': 'off', // off | park | search | ticket | top | panic
+  'saver': 'auto', // battery saver: auto (follows the phone) | on | off
+  'hz120': false, // force the fastest refresh rate (warmer phone)
   'ultra': false, // ultra minimal: black and white, retro, just the essentials
   // power user
   'startTab': 'cards', // cards | tickets | search
@@ -200,6 +205,22 @@ class Store extends ChangeNotifier {
   bool get hasVault => all.any((c) => c.data['vault'] == true);
   void setVault(bool open) {
     vaultOpen = open;
+    notifyListeners();
+  }
+
+  /// Where you parked, or null. Kept on the phone only.
+  Map<String, dynamic>? parking;
+
+  /// Past spots, newest first (up to 20).
+  List<Map<String, dynamic>> parkHistory = [];
+
+  Future<void> setParking(Map<String, dynamic>? p) async {
+    if (parking != null && p == null) {
+      parkHistory.insert(0, {...parking!, 'left': DateTime.now().millisecondsSinceEpoch});
+      if (parkHistory.length > 20) parkHistory = parkHistory.sublist(0, 20);
+    }
+    parking = p;
+    await _p.setString('parking', jsonEncode({'now': parking, 'history': parkHistory}));
     notifyListeners();
   }
 
@@ -276,6 +297,16 @@ class Store extends ChangeNotifier {
         });
       } catch (_) {}
     }
+    try {
+      final pk = jsonDecode(p.getString('parking') ?? '{}') as Map<String, dynamic>;
+      if (pk['now'] is Map) s.parking = Map<String, dynamic>.from(pk['now'] as Map);
+      if (pk['history'] is List) {
+        s.parkHistory = (pk['history'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {}
     Sfx.i.enabled = s.flag('sounds');
     Sfx.i.configure(s.opt('soundSet'), s.number('volume'));
     s._applyGlobals();
@@ -296,7 +327,7 @@ class Store extends ChangeNotifier {
   // ---------- settings ----------
 
   bool flag(String k) {
-    if (settings['contrast'] == true &&
+    if ((settings['contrast'] == true || Perf.saver.value) &&
         (k == 'blur' || k == 'dither' || k == 'tilt')) {
       return false;
     }
@@ -312,6 +343,8 @@ class Store extends ChangeNotifier {
     settings[k] = v;
     if (k == 'sounds') Sfx.i.enabled = v == true;
     _applyGlobals();
+    if (k == 'saver') Perf.refreshSaver(opt('saver')).then((_) => notifyListeners());
+    if (k == 'hz120') Perf.highRefresh(flag('hz120'));
     if (k == 'soundSet' || k == 'volume') {
       Sfx.i.configure(opt('soundSet'), number('volume'));
     }

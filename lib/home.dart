@@ -6,8 +6,12 @@ import 'package:flutter/services.dart';
 import 'add_card.dart';
 import 'backup.dart';
 import 'card_menu.dart';
+import 'demo.dart';
 import 'extras.dart';
 import 'faces.dart';
+import 'gestures.dart';
+import 'park.dart';
+import 'perf.dart';
 import 'platform.dart';
 import 'card_view.dart';
 import 'lock.dart';
@@ -51,6 +55,44 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   );
 
   StreamSubscription<String>? _links;
+  late final MotionGestures _motion;
+  final _taps = TapCounter();
+
+  /// Panic hide: vault shut, everything closed, lock screen up.
+  void _panic() {
+    if (!mounted) return;
+    store.setVault(false);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() {
+      _tab = 0;
+      _locked = true;
+    });
+  }
+
+  /// Shake shortcut: opens whatever you picked in settings.
+  void _shake(String action) {
+    if (!mounted || _locked) return;
+    switch (action) {
+      case 'park':
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        setState(() => _tab = 2);
+        break;
+      case 'search':
+        search();
+        break;
+      case 'ticket':
+        if (store.upcomingTickets.isNotEmpty) openCard(context, store, store.upcomingTickets.first);
+        break;
+      case 'top':
+        final top = store.sortedByUse(store.activeCards);
+        if (top.isNotEmpty) openCard(context, store, top.first);
+        break;
+      case 'panic':
+        _panic();
+        break;
+    }
+  }
   String? _pendingLink;
   DateTime? _pausedAt;
 
@@ -96,6 +138,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (u == null) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     switch (u.host) {
+      case 'file':
+        final bytes = await Launch.i.takeFile();
+        if (bytes != null && mounted) await importCounterBytes(context, store, bytes);
+        break;
       case 'search':
         search();
         break;
@@ -126,6 +172,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (store.opt('startTab') == 'tickets') _tab = 1;
     store.markOpened();
     _links = Launch.i.links.listen(_link);
+    _motion = MotionGestures(store: store, onPanic: _panic, onShake: _shake)..sync();
+    store.addListener(_motion.sync);
     Launch.i.initial().then((l) {
       if (l != null) _link(l);
     });
@@ -149,6 +197,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _links?.cancel();
+    store.removeListener(_motion.sync);
+    _motion.dispose();
     super.dispose();
   }
 
@@ -162,6 +212,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
     }
     if (state == AppLifecycleState.resumed) {
+      Perf.refreshSaver(store.opt('saver')).then((_) {
+        if (mounted) setState(() {});
+      });
+      Perf.touch();
       final away = _pausedAt == null ? 0 : DateTime.now().difference(_pausedAt!).inMinutes;
       _pausedAt = null;
       if (store.flag('lock') && !_locked && away >= store.number('autoLockMin')) {
@@ -178,12 +232,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final pages = [
       CardsPage(store: store, act: _act, onSearch: search, onVault: openVault),
       TicketsPage(store: store),
+      ParkPage(store: store, active: _tab == 2),
       StatsPage(store: store),
       SettingsPage(store: store, act: _act),
     ];
     final motion = store.flag('motion');
     return Stack(children: [
-      Scaffold(
+      Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (e) {
+          final mode = store.opt('panic');
+          if (mode == 'triple_any' || (mode == 'triple_top' && e.position.dy < 120)) {
+            if (_taps.tap()) {
+              HapticFeedback.heavyImpact();
+              _panic();
+            }
+          }
+        },
+        child: Scaffold(
         body: Stack(children: [
           for (var i = 0; i < pages.length; i++)
             Positioned.fill(
@@ -213,6 +279,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             setState(() => _tab = i);
           },
         ),
+      ),
       ),
       if (_locked)
         Positioned.fill(
@@ -246,6 +313,7 @@ class _TabBar extends StatelessWidget {
     const items = [
       ['CARDS', iconCards],
       ['TICKETS', null],
+      ['PARK', iconPark],
       ['STATS', iconStats],
       ['SETTINGS', iconSettings],
     ];
@@ -343,7 +411,7 @@ class _StatusStripState extends State<StatusStrip> {
     final s = widget.store;
     final n = s.activeCards.length;
     return Row(children: [
-      Tag('COUNTER', color: s.accent),
+      Tag(kDev ? 'COUNTER DEV' : 'COUNTER', color: s.accent),
       const SizedBox(width: 8),
       Text('${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}',
           style: mono(20, color: Pal.ink)),
@@ -397,8 +465,9 @@ class _CardsPageState extends State<CardsPage> {
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && store.upcomingTickets.isNotEmpty) setState(() {});
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || store.upcomingTickets.isEmpty) return;
+      if (Perf.shouldTick(t.tick, store.upcomingTickets.map((c) => c.date('when')))) setState(() {});
     });
   }
 

@@ -7,6 +7,8 @@ import 'package:archive/archive.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'files.dart';
 import 'store.dart';
@@ -19,7 +21,42 @@ import 'widgets.dart';
 // save the file somewhere yourself.
 // ---------------------------------------------------------------------------
 
-const _magic = 'CNTR1';
+const _magic = 'CNTR1'; // encrypted
+const _plain = 'CNTR0'; // not encrypted (gzip JSON)
+
+bool isCounterFile(Uint8List b) {
+  if (b.length < 6) return false;
+  final h = ascii.decode(b.sublist(0, 5), allowInvalid: true);
+  return h == _magic || h == _plain;
+}
+
+bool isEncryptedCounter(Uint8List b) =>
+    b.length > 5 && ascii.decode(b.sublist(0, 5), allowInvalid: true) == _magic;
+
+Uint8List plainCounter(String json) =>
+    Uint8List.fromList([...ascii.encode(_plain), ...GZipEncoder().encodeBytes(utf8.encode(json))]);
+
+String readPlainCounter(Uint8List b) => utf8.decode(GZipDecoder().decodeBytes(b.sublist(5)));
+
+/// The backup map plus attached files, for one card or all of them.
+Future<Map<String, dynamic>> _pack(Store store, List<CardItem> cards, {bool everything = true}) async {
+  final b = everything
+      ? store.toBackup()
+      : <String, dynamic>{'app': 'COUNTER', 'v': 1, 'cards': cards.map((c) => c.toJson()).toList()};
+  final blobs = <String, String>{};
+  for (final c in cards) {
+    final paths = <String>[
+      for (final f in filesOf(c)) f['path'] as String,
+      if (c.s('logo').isNotEmpty) c.s('logo'),
+    ];
+    for (final p in paths) {
+      final f = File(p);
+      if (await f.exists()) blobs[p] = base64Encode(await f.readAsBytes());
+    }
+  }
+  b['blobs'] = blobs;
+  return b;
+}
 const _iterations = 60000;
 
 Uint8List _random(int n) {
@@ -131,48 +168,86 @@ Future<Uint8List?> _pickBytes() async {
   return l.first.xFile.readAsBytes();
 }
 
+/// Asks for an optional password. Returns null if cancelled, '' for none.
+Future<String?> _exportPassword(BuildContext context) async {
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text('EXPORT .COUNTER', style: pixel(13)),
+      content: Text(
+          'Lock it with a password? Locked files can only be opened with it. '
+          'Unlocked files are fine for moving to a new phone you control.',
+          style: ui(14, color: Pal.muted, height: 1.4)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, 'none'), child: const Text('No password')),
+        FilledButton(onPressed: () => Navigator.pop(d, 'lock'), child: const Text('Lock it')),
+      ],
+    ),
+  );
+  if (choice == null || !context.mounted) return null;
+  if (choice == 'none') return '';
+  return _password(context, confirm: true);
+}
+
 Future<void> runBackup(BuildContext context, Store store) async {
-  final pw = await _password(context, confirm: true);
+  final pw = await _exportPassword(context);
   if (pw == null || !context.mounted) return;
   try {
-    final bytes = await _busy(context, 'ENCRYPTING ON YOUR PHONE…', () async {
-      final b = store.toBackup();
-      // attached files and ticket logos travel inside the backup too
-      final blobs = <String, String>{};
-      for (final c in store.all) {
-        final paths = <String>[
-          for (final f in filesOf(c)) f['path'] as String,
-          if (c.s('logo').isNotEmpty) c.s('logo'),
-        ];
-        for (final p in paths) {
-          final f = File(p);
-          if (await f.exists()) blobs[p] = base64Encode(await f.readAsBytes());
-        }
-      }
-      b['blobs'] = blobs;
-      return encryptBackup(jsonEncode(b), pw);
+    final bytes = await _busy(context, pw.isEmpty ? 'PACKING…' : 'ENCRYPTING ON YOUR PHONE…', () async {
+      final json = jsonEncode(await _pack(store, store.all));
+      return pw.isEmpty ? plainCounter(json) : encryptBackup(json, pw);
     });
     final now = DateTime.now();
     final uri = await FilePicker.saveFile(
-      fileName: 'COUNTER-backup-${now.year}-${two(now.month)}-${two(now.day)}.counter',
+      fileName: 'COUNTER-${now.year}-${two(now.month)}-${two(now.day)}.counter',
       bytes: bytes,
     );
     if (uri != null && context.mounted) {
-      _say(context, 'BACKUP SAVED · ${(bytes.length / 1024).toStringAsFixed(0)} KB · KEEP THE PASSWORD SAFE');
+      _say(context,
+          'SAVED · ${(bytes.length / 1024).toStringAsFixed(0)} KB${pw.isEmpty ? '' : ' · KEEP THE PASSWORD SAFE'}');
     }
   } catch (e) {
-    if (context.mounted) _say(context, 'COULD NOT MAKE THE BACKUP');
+    if (context.mounted) _say(context, 'COULD NOT EXPORT');
+  }
+}
+
+/// One card as a .counter file, sent with any app (WhatsApp, email…).
+Future<void> shareCardFile(BuildContext context, Store store, CardItem c) async {
+  try {
+    final json = jsonEncode(await _pack(store, [c], everything: false));
+    final dir = await getTemporaryDirectory();
+    final safe = c.name.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').trim();
+    final f = File('${dir.path}/${safe.isEmpty ? 'card' : safe}.counter');
+    await f.writeAsBytes(plainCounter(json));
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(f.path, mimeType: 'application/octet-stream')],
+      text: 'A ${c.name} card for COUNTER. Open it with COUNTER to add it.',
+    ));
+  } catch (_) {
+    if (context.mounted) _say(context, 'COULD NOT SHARE THAT CARD');
   }
 }
 
 Future<void> runRestore(BuildContext context, Store store) async {
   final bytes = await _pickBytes();
   if (bytes == null || !context.mounted) return;
-  final pw = await _password(context, confirm: false);
-  if (pw == null || !context.mounted) return;
+  await importCounterBytes(context, store, bytes);
+}
+
+/// Opens a .counter file: everything, or a single shared card.
+Future<void> importCounterBytes(BuildContext context, Store store, Uint8List bytes) async {
+  if (!isCounterFile(bytes)) {
+    _say(context, 'THAT FILE IS NOT A .COUNTER FILE');
+    return;
+  }
+  String? pw;
+  if (isEncryptedCounter(bytes)) {
+    pw = await _password(context, confirm: false);
+    if (pw == null || !context.mounted) return;
+  }
   try {
-    final n = await _busy(context, 'DECRYPTING…', () async {
-      final json = await decryptBackup(bytes, pw);
+    final n = await _busy(context, pw == null ? 'OPENING…' : 'DECRYPTING…', () async {
+      final json = pw == null ? readPlainCounter(bytes) : await decryptBackup(bytes, pw);
       final b = jsonDecode(json) as Map<String, dynamic>;
       final blobs = b['blobs'] is Map ? Map<String, dynamic>.from(b['blobs'] as Map) : {};
       final list = b['cards'];
@@ -204,11 +279,11 @@ Future<void> runRestore(BuildContext context, Store store) async {
       }
       return store.restore(b);
     });
-    if (context.mounted) _say(context, 'RESTORED $n CARDS');
+    if (context.mounted) _say(context, n == 1 ? 'CARD ADDED' : 'IMPORTED $n CARDS');
   } on SecretBoxAuthenticationError {
     if (context.mounted) _say(context, 'WRONG PASSWORD');
   } catch (_) {
-    if (context.mounted) _say(context, 'THAT FILE IS NOT A COUNTER BACKUP');
+    if (context.mounted) _say(context, 'COULD NOT OPEN THAT FILE');
   }
 }
 

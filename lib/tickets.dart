@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'add_card.dart';
 import 'card_view.dart';
 import 'pixel.dart';
+import 'calendar.dart';
 import 'faces.dart';
+import 'perf.dart';
 import 'seats.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -26,8 +28,11 @@ class _TicketsPageState extends State<TicketsPage> {
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && widget.store.upcomingTickets.isNotEmpty) setState(() {});
+    _t = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || widget.store.upcomingTickets.isEmpty) return;
+      if (Perf.shouldTick(t.tick, widget.store.upcomingTickets.map((c) => c.date('when')))) {
+        setState(() {});
+      }
     });
   }
 
@@ -67,6 +72,7 @@ class _TicketsPageState extends State<TicketsPage> {
               Text('Cinema, concerts, events. They file themselves away after.',
                   style: ui(15, color: Pal.muted)),
               const SizedBox(height: 18),
+              CalendarStrip(store: store),
               if (up.isEmpty && past.isEmpty)
                 _empty(context, store)
               else ...[

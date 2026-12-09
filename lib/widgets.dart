@@ -11,6 +11,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'editions.dart';
+import 'perf.dart';
 import 'theme.dart';
 import 'types.dart';
 
@@ -616,18 +617,26 @@ class _LiveGradientState extends State<LiveGradient>
   @override
   void initState() {
     super.initState();
-    if (widget.animate) _c.repeat(reverse: true);
+    Perf.calmChanges.addListener(_sync);
+    _sync();
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    final run = widget.animate && !Perf.calm;
+    if (run && !_c.isAnimating) _c.repeat(reverse: true);
+    if (!run && _c.isAnimating) _c.stop();
   }
 
   @override
   void didUpdateWidget(covariant LiveGradient old) {
     super.didUpdateWidget(old);
-    if (widget.animate && !_c.isAnimating) _c.repeat(reverse: true);
-    if (!widget.animate && _c.isAnimating) _c.stop();
+    _sync();
   }
 
   @override
   void dispose() {
+    Perf.calmChanges.removeListener(_sync);
     _c.dispose();
     super.dispose();
   }
@@ -1562,7 +1571,7 @@ class _TiltCardState extends State<TiltCard> {
   void _listen() {
     if (!widget.enabled) return;
     try {
-      _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
+      _sub = accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval)
           .listen((e) {
         _bx ??= e.x;
         _by ??= e.y;
@@ -1571,7 +1580,9 @@ class _TiltCardState extends State<TiltCard> {
         // low-pass so it glides instead of jittering
         final nx = _x + (tx - _x) * 0.18;
         final ny = _y + (ty - _y) * 0.18;
-        if ((nx - _x).abs() > 0.002 || (ny - _y).abs() > 0.002) {
+        if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
+        if (Perf.saver.value) return;
+        if ((nx - _x).abs() > 0.004 || (ny - _y).abs() > 0.004) {
           if (mounted) setState(() {
             _x = nx;
             _y = ny;

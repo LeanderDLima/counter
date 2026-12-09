@@ -61,6 +61,8 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                 sub: vault ? null : 'Only shows after fingerprint, face or PIN'),
             item(Icons.qr_code_2_rounded, 'Share to another phone', () => go(() => showShareQr(context, c)),
                 sub: 'One QR code, no internet'),
+            item(Icons.ios_share_rounded, 'Send as a .counter file', () => go(() => shareCardFile(context, store, c)),
+                sub: 'WhatsApp, email, anything. They open it in COUNTER'),
             item(Icons.add_to_home_screen_rounded, 'Add to home screen', () => go(() async {
                   final ok = await Launch.i.pinShortcut(c);
                   if (!ok && context.mounted) {

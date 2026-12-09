@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,15 @@ class Launch {
   Future<String?> initial() async {
     try {
       return await _ch.invokeMethod<String>('initial');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The bytes of a file opened with COUNTER (a .counter file), once.
+  Future<Uint8List?> takeFile() async {
+    try {
+      return await _ch.invokeMethod<Uint8List>('takeFile');
     } catch (_) {
       return null;
     }

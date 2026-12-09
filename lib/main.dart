@@ -3,7 +3,9 @@ import 'dart:ui' as dui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'demo.dart';
 import 'home.dart';
+import 'perf.dart';
 import 'platform.dart';
 import 'reminders.dart';
 import 'ultra.dart';
@@ -22,7 +24,11 @@ Future<void> main() async {
   ));
   final store = await Store.load();
   await Sfx.i.init();
+  if (kDev && !store.onboarded) await seedDemo(store);
   PlatformSync(store);
+  await Perf.refreshSaver(store.opt('saver'));
+  if (store.flag('hz120')) Perf.highRefresh(true);
+  Perf.touch();
   Reminders.i.init(store);
   runApp(CounterApp(store: store));
 }
@@ -46,7 +52,12 @@ class CounterApp extends StatelessWidget {
                 textScaler: store.flag('bigText') ? const TextScaler.linear(1.18) : mq.textScaler),
             child: Directionality(
               textDirection: store.opt('lang') == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-              child: child ?? const SizedBox.shrink(),
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (_) => Perf.touch(),
+                onPointerMove: (_) => Perf.touch(),
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           );
         },

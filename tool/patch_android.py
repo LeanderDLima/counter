@@ -40,6 +40,8 @@ def patch_manifest():
     perms += (
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+        '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
+        '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
     )
     if "android.permission.CAMERA" not in s:
         s = s.replace("<application", perms + "    <application", 1)
@@ -57,6 +59,24 @@ def patch_manifest():
             '                <action android:name="android.nfc.action.NDEF_DISCOVERED" />\n'
             '                <category android:name="android.intent.category.DEFAULT" />\n'
             '                <data android:scheme="counter" />\n'
+            '            </intent-filter>\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.intent.action.VIEW" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <category android:name="android.intent.category.BROWSABLE" />\n'
+            '                <data android:scheme="content" android:mimeType="application/octet-stream" />\n'
+            '                <data android:scheme="file" android:mimeType="application/octet-stream" />\n'
+            '            </intent-filter>\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.intent.action.VIEW" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\\\.counter" />\n'
+            '                <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\\\.counter" />\n'
+            '            </intent-filter>\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.intent.action.SEND" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <data android:mimeType="application/octet-stream" />\n'
             '            </intent-filter>\n'
         )
         s = s.replace("        </activity>", links + "        </activity>", 1)
@@ -94,6 +114,38 @@ def patch_gradle():
         s = open(path, encoding="utf-8").read()
         s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
         s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+        # permanent signing key, when the workflow wrote android/key.properties
+        if os.path.exists(os.path.join(ANDROID, "key.properties")) and "counterRelease" not in s:
+            if name.endswith(".kts"):
+                s = s.replace("buildTypes {", """signingConfigs {
+        create("counterRelease") {
+            val p = java.util.Properties()
+            p.load(rootProject.file("key.properties").inputStream())
+            storeFile = file(p.getProperty("storeFile"))
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias")
+            keyPassword = p.getProperty("keyPassword")
+        }
+    }
+
+    buildTypes {""", 1)
+                s = s.replace('signingConfig = signingConfigs.getByName("debug")',
+                              'signingConfig = signingConfigs.getByName("counterRelease")')
+            else:
+                s = s.replace("buildTypes {", """signingConfigs {
+        counterRelease {
+            def p = new Properties()
+            p.load(rootProject.file("key.properties").newInputStream())
+            storeFile file(p['storeFile'])
+            storePassword p['storePassword']
+            keyAlias p['keyAlias']
+            keyPassword p['keyPassword']
+        }
+    }
+
+    buildTypes {""", 1)
+                s = s.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.counterRelease")
+            print("release signing: permanent key")
         # newer androidx and notification libraries compile against API 37
         s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 37")
         s = s.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 37")
@@ -131,19 +183,6 @@ class MainActivity : FlutterFragmentActivity() {{
     override fun onCreate(savedInstanceState: Bundle?) {{
         initialLink = linkOf(intent)
         super.onCreate(savedInstanceState)
-        // Ask for the screen's fastest refresh rate (120 Hz on most flagships).
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
-            val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
-            val current = d?.mode
-            val best = d?.supportedModes
-                ?.filter {{ current == null || (it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight) }}
-                ?.maxByOrNull {{ it.refreshRate }}
-            if (best != null) {{
-                val lp = window.attributes
-                lp.preferredDisplayModeId = best.modeId
-                window.attributes = lp
-            }}
-        }}
     }}
 
     override fun onNewIntent(intent: Intent) {{
@@ -153,9 +192,31 @@ class MainActivity : FlutterFragmentActivity() {{
         if (l != null) launchChannel?.invokeMethod("launch", l)
     }}
 
+    private var pendingFile: ByteArray? = null
+
     private fun linkOf(i: Intent?): String? {{
-        val d = i?.data ?: return null
-        return if (d.scheme == "counter") d.toString() else null
+        if (i == null) return null
+        val uri: Uri? = when (i.action) {{
+            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                else i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            else -> i.data
+        }}
+        val d = uri ?: return null
+        if (d.scheme == "counter" || d.scheme == "counterdev") return d.toString()
+        if (d.scheme == "content" || d.scheme == "file") {{
+            return try {{
+                contentResolver.openInputStream(d)?.use {{ s ->
+                    val bytes = s.readBytes()
+                    if (bytes.size > 40 * 1024 * 1024) null else {{
+                        pendingFile = bytes
+                        "counter://file"
+                    }}
+                }}
+            }} catch (e: Exception) {{
+                null
+            }}
+        }}
+        return null
     }}
 
     private fun shortcut(id: String, label: String, link: String): ShortcutInfo =
@@ -206,6 +267,10 @@ class MainActivity : FlutterFragmentActivity() {{
                     result.success(initialLink)
                     initialLink = null
                 }}
+                "takeFile" -> {{
+                    result.success(pendingFile)
+                    pendingFile = null
+                }}
                 "shortcuts" -> {{
                     setShortcuts(call.arguments as? List<*>)
                     result.success(null)
@@ -221,6 +286,24 @@ class MainActivity : FlutterFragmentActivity() {{
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "counter/screen")
             .setMethodCallHandler {{ call, result ->
                 when (call.method) {{
+                    "powerSave" -> {{
+                        val pm = getSystemService(android.os.PowerManager::class.java)
+                        result.success(pm?.isPowerSaveMode ?: false)
+                    }}
+                    "hiRefresh" -> {{
+                        val on = call.argument<Boolean>("on") ?: false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
+                            val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay
+                            val current = d?.mode
+                            val best = if (!on) null else d?.supportedModes
+                                ?.filter {{ current == null || (it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight) }}
+                                ?.maxByOrNull {{ it.refreshRate }}
+                            val lp = window.attributes
+                            lp.preferredDisplayModeId = best?.modeId ?: 0
+                            window.attributes = lp
+                        }}
+                        result.success(null)
+                    }}
                     "counterMode" -> {{
                         val bright = call.argument<Boolean>("bright") ?: false
                         val awake = call.argument<Boolean>("awake") ?: false

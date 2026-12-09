@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'editions.dart';
+import 'perf.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -212,11 +213,20 @@ class _HoloState extends State<_Holo> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    if (widget.animate) _c.repeat();
+    Perf.calmChanges.addListener(_sync);
+    _sync();
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    final run = widget.animate && !Perf.calm;
+    if (run && !_c.isAnimating) _c.repeat();
+    if (!run && _c.isAnimating) _c.stop();
   }
 
   @override
   void dispose() {
+    Perf.calmChanges.removeListener(_sync);
     _c.dispose();
     super.dispose();
   }

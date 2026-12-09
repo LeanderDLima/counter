@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'perf.dart';
 import 'pixel.dart';
 import 'stamps.dart';
 import 'store.dart';
@@ -85,19 +86,26 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    if (_ed != 'base' && _ed != 'negative') _t.repeat();
+    Perf.calmChanges.addListener(_sync);
+    _sync();
   }
 
-  @override
-  void didUpdateWidget(covariant EditionLayer old) {
-    super.didUpdateWidget(old);
-    final animated = _ed != 'base' && _ed != 'negative';
+  void _sync() {
+    if (!mounted) return;
+    final animated = _ed != 'base' && _ed != 'negative' && !Perf.calm;
     if (animated && !_t.isAnimating) _t.repeat();
     if (!animated && _t.isAnimating) _t.stop();
   }
 
   @override
+  void didUpdateWidget(covariant EditionLayer old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
   void dispose() {
+    Perf.calmChanges.removeListener(_sync);
     _t.dispose();
     super.dispose();
   }
