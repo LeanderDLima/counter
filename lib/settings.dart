@@ -323,6 +323,13 @@ class SettingsPage extends StatelessWidget {
 
               _section('DATA'),
               _group([
+                _row(Icons.inventory_2_outlined, green, 'Archived cards',
+                    store.archived.isEmpty
+                        ? 'Cards you archive wait here, out of sight'
+                        : '${store.archived.length} put away. Tap to bring one back',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => ArchivedPage(store: store)))),
                 _row(Icons.save_alt_rounded, green, 'Export .counter file',
                     'Everything, with an optional password. Move phones, keep a copy',
                     onTap: () => runBackup(context, store)),
@@ -673,5 +680,55 @@ class SignatureControls extends StatelessWidget {
           ),
       ]),
     ]);
+  }
+}
+
+
+class ArchivedPage extends StatelessWidget {
+  const ArchivedPage({super.key, required this.store});
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        title: Text('Archived', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
+      ),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final l = store.archived;
+          if (l.isEmpty) {
+            return Center(child: Text('NOTHING ARCHIVED', style: pixel(12, color: Pal.muted)));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: l.length,
+            separatorBuilder: (_, i) => const SizedBox(height: 10),
+            itemBuilder: (context, i) {
+              final c = l[i];
+              return Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(16)),
+                child: Row(children: [
+                  Container(
+                      width: 14,
+                      height: 34,
+                      decoration: BoxDecoration(color: c.main, borderRadius: BorderRadius.circular(5))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(c.name, style: ui(16, color: Colors.white))),
+                  TextButton(
+                    onPressed: () => store.setArchived(c, false),
+                    child: Text('BRING BACK', style: pixel(10, color: store.accent)),
+                  ),
+                ]),
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 }

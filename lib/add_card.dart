@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 import 'editions.dart';
 import 'faces.dart';
 import 'fields.dart';
 import 'files.dart';
 import 'pixel.dart';
+import 'quickadd.dart';
 import 'sounds.dart';
 import 'stamps.dart';
 import 'scan.dart';
@@ -96,6 +100,9 @@ class _AddCardPageState extends State<AddCardPage> {
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
+  final Set<String> _keep = {}; // parts the dice leaves alone
+  StreamSubscription<AccelerometerEvent>? _shakeSub;
+  DateTime? _jolt;
   List<Map<String, dynamic>> _custom = [];
   bool _nameWheel = false;
   String _iconMode = 'type'; // type | draw | picture
@@ -208,6 +215,7 @@ class _AddCardPageState extends State<AddCardPage> {
 
   @override
   void dispose() {
+    _shakeSub?.cancel();
     _name.dispose();
     _code.dispose();
     _note.dispose();
@@ -310,6 +318,27 @@ class _AddCardPageState extends State<AddCardPage> {
         _go(2);
       }
       return;
+    }
+    // same barcode already on another card? Ask before making a twin.
+    final code = _code.text.trim();
+    if (code.isNotEmpty) {
+      final twin = store.all.where((c) => c.code.trim() == code && c.id != widget.editing?.id).firstOrNull;
+      if (twin != null) {
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: Pal.surface,
+            title: Text('Already in your wallet', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
+            content: Text('${twin.name} has this exact barcode. Save a second copy anyway?',
+                style: ui(15, color: Pal.muted)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
+              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('SAVE ANYWAY', style: pixel(11, color: store.accent))),
+            ],
+          ),
+        );
+        if (go != true || !mounted) return;
+      }
     }
     final t = _type!;
     final e = widget.editing;
@@ -704,10 +733,13 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _body() {
     switch (_step) {
       case 0:
+        _shakeToRoll(false);
         return _typeStep();
       case 1:
+        _shakeToRoll(false);
         return _codeStep();
       case 2:
+        _shakeToRoll(false);
         return _detailStep();
       default:
         return _lookStep();
@@ -715,6 +747,53 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   // ---------- step 0: type ----------
+  Guess? _guess;
+
+  /// Type the store's name and COUNTER picks the type and a colour.
+  Widget _quickAdd() {
+    final g = _guess;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.bolt_rounded, color: Pal.muted, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              style: ui(17, color: Colors.white),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                hintText: 'Quick add: type the store name',
+                hintStyle: ui(16, color: Pal.faint),
+              ),
+              onChanged: (v) => setState(() => _guess = guessType(v)),
+              onSubmitted: (_) => _useGuess(),
+            ),
+          ),
+          if (g != null)
+            TextButton(
+              onPressed: _useGuess,
+              child: Text('${typeOf(g.type).label} →', style: pixel(11, color: store.accent)),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  void _useGuess() {
+    final g = _guess ?? guessType(_name.text);
+    if (g == null) return;
+    _pickType(g.type);
+    if (g.color != null) setState(() => _main = Color(g.color!));
+  }
+
   Widget _typeStep() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -727,6 +806,8 @@ class _AddCardPageState extends State<AddCardPage> {
                 ? 'Pick a type, then the scanner opens.'
                 : 'Each type gets its own screen and its own fields.',
             style: ui(15, color: Pal.muted)),
+        const SizedBox(height: 14),
+        if (!_editing) _quickAdd(),
         const SizedBox(height: 18),
         GridView.count(
           shrinkWrap: true,
@@ -1147,11 +1228,114 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   // ---------- step 3: look ----------
+  // ---------- randomize ----------
+  static const _rollParts = ['COLOUR', 'PATTERN', 'FINISH', 'FONT', 'SHINE', 'SEAL', 'STICKERS'];
+
+  void _roll() {
+    final r = math.Random();
+    T pick<T>(List<T> l) => l[r.nextInt(l.length)];
+    HapticFeedback.mediumImpact();
+    sfx('stamp');
+    setState(() {
+      if (!_keep.contains('COLOUR')) {
+        _main = HSVColor.fromAHSV(1, r.nextDouble() * 360, 0.55 + r.nextDouble() * 0.35, 0.65 + r.nextDouble() * 0.3)
+            .toColor();
+        _second = null;
+      }
+      if (!_keep.contains('PATTERN')) _pattern = pick(cardPatterns);
+      if (!_keep.contains('FINISH')) _finish = pick(cardFinishes);
+      if (!_keep.contains('FONT')) _font = pick(cardFonts);
+      if (!_keep.contains('SHINE')) _edition = r.nextDouble() < 0.35 ? 'base' : pick(cardEditions);
+      if (!_keep.contains('SEAL')) _seal = r.nextDouble() < 0.4 ? 'none' : pick(cardSeals);
+      if (!_keep.contains('STICKERS')) {
+        final n = r.nextInt(3);
+        final all = List<int>.generate(stampDesigns.length, (i) => i)..shuffle(r);
+        _stickers = all.take(n).toList();
+      }
+    });
+  }
+
+  /// Shake the phone on the LOOK step to roll again.
+  void _shakeToRoll(bool on) {
+    if (!on) {
+      _shakeSub?.cancel();
+      _shakeSub = null;
+      return;
+    }
+    _shakeSub ??= accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((e) {
+      final g = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+      if (g < 24) return;
+      final now = DateTime.now();
+      if (_jolt != null && now.difference(_jolt!).inMilliseconds < 700) {
+        _jolt = null;
+        if (mounted && _step == 3) _roll();
+      } else {
+        _jolt = now;
+      }
+    }, onError: (_) {});
+  }
+
+  Widget _rollBar() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(20)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Feeling lucky?', style: ui(17, weight: FontWeight.w700, color: Colors.white)),
+              const SizedBox(height: 2),
+              Text('Roll a random look, or shake your phone. Tap a part to keep it.',
+                  style: ui(13, color: Pal.muted)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Pressable(
+            onTap: _roll,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: store.accent, borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                const Icon(Icons.casino_rounded, color: Colors.black, size: 20),
+                const SizedBox(width: 6),
+                Text('ROLL', style: pixel(12, color: Colors.black)),
+              ]),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final p in _rollParts)
+            GestureDetector(
+              onTap: () => setState(() => _keep.contains(p) ? _keep.remove(p) : _keep.add(p)),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _keep.contains(p) ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: _keep.contains(p) ? Colors.white : Pal.surface2),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(_keep.contains(p) ? Icons.lock_rounded : Icons.lock_open_rounded,
+                      size: 12, color: _keep.contains(p) ? Colors.black : Pal.muted),
+                  const SizedBox(width: 4),
+                  Text(p, style: pixel(9, color: _keep.contains(p) ? Colors.black : Pal.muted)),
+                ]),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   Widget _lookStep() {
     final second = _second ?? partnerOf(_main);
+    _shakeToRoll(true);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        _rollBar(),
         Row(children: [
           Text('COLOUR', style: pixel(11, color: Pal.muted)),
           const Spacer(),

@@ -87,6 +87,20 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                   ));
                   sfx('stamp');
                 }), sub: 'For a second family card, say'),
+            item(Icons.inventory_2_outlined, c.data['archived'] == true ? 'Unarchive' : 'Archive',
+                () => go(() async {
+                  final on = c.data['archived'] != true;
+                  await store.setArchived(c, on);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(on ? 'ARCHIVED · FIND IT IN SETTINGS' : 'BACK IN YOUR WALLET'),
+                      action: on
+                          ? SnackBarAction(
+                              label: 'UNDO', textColor: c.main, onPressed: () => store.setArchived(c, false))
+                          : null,
+                    ));
+                  }
+                }), sub: 'Out of sight, not deleted'),
             item(Icons.delete_outline, 'Delete', () => go(() async {
                   if (store.flag('confirmDelete') && !await confirmDelete(context, c.name)) return;
                   if (context.mounted) deleteWithUndo(context, store, c);

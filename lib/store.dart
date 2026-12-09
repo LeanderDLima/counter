@@ -198,8 +198,20 @@ class Store extends ChangeNotifier {
   List<CardItem> all = [];
 
   /// Cards you can see right now. Vault cards only show while it's open.
-  List<CardItem> get cards =>
-      vaultOpen ? all : all.where((c) => c.data['vault'] != true).toList();
+  List<CardItem> get cards => all
+      .where((c) => c.data['archived'] != true && (vaultOpen || c.data['vault'] != true))
+      .toList();
+
+  /// Cards you've put away: kept, just out of sight.
+  List<CardItem> get archived => all.where((c) => c.data['archived'] == true).toList();
+
+  Future<void> setArchived(CardItem c, bool on) => update(c, (x) {
+        if (on) {
+          x.data['archived'] = true;
+        } else {
+          x.data.remove('archived');
+        }
+      });
 
   /// The vault opens with fingerprint/face/PIN and closes when you leave.
   bool vaultOpen = false;

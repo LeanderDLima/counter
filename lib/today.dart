@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'card_view.dart';
 import 'extras.dart';
+import 'fullscreen.dart';
 import 'perf.dart';
 import 'seats.dart';
 import 'store.dart';
@@ -292,7 +293,11 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         line(_Line(sug.card.name, sug.why.contains('USUALLY') ? 'AROUND NOW' : sug.why, card: sug.card)),
         const SizedBox(height: 8),
         GestureDetector(
-          onTap: () => openCard(context, store, sug.card),
+          // straight to the code, full screen and bright, and count the visit
+          onTap: () {
+            store.markUsed(sug.card);
+            openFullCode(context, store, sug.card);
+          },
           child: BarcodeView(
             code: sug.card.code,
             format: sug.card.format,
@@ -308,6 +313,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     }
     body.addAll([
       Center(child: Text('*** NO SIGNAL NEEDED ***', style: m(20))),
+      if (sug != null && sug.card.code.isNotEmpty) Center(child: Text('TAP THE BARCODE TO SHOW IT', style: m(15, color: _faded))),
       Center(child: Text('THANK YOU FOR NOT UPLOADING', style: m(17, color: _faded))),
     ]);
 
