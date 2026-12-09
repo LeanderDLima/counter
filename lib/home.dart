@@ -97,18 +97,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             Positioned.fill(
               child: IgnorePointer(
                 ignoring: i != _tab,
-                child: TickerMode(
-                  enabled: i == _tab,
-                  child: AnimatedOpacity(
-                    opacity: i == _tab ? 1 : 0,
-                    duration: Duration(milliseconds: motion ? 260 : 0),
-                    curve: Curves.easeOut,
-                    child: AnimatedSlide(
-                      offset: i == _tab ? Offset.zero : const Offset(0, 0.015),
-                      duration: Duration(milliseconds: motion ? 320 : 0),
-                      curve: Curves.easeOutCubic,
-                      child: pages[i],
-                    ),
+                child: AnimatedOpacity(
+                  opacity: i == _tab ? 1 : 0,
+                  duration: Duration(milliseconds: motion ? 260 : 0),
+                  curve: Curves.easeOut,
+                  child: AnimatedSlide(
+                    offset: i == _tab ? Offset.zero : const Offset(0, 0.015),
+                    duration: Duration(milliseconds: motion ? 320 : 0),
+                    curve: Curves.easeOutCubic,
+                    // pause the hidden tab's own animations, not the fade
+                    child: TickerMode(enabled: i == _tab, child: pages[i]),
                   ),
                 ),
               ),
