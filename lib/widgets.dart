@@ -1552,29 +1552,54 @@ class TiltCard extends StatefulWidget {
   State<TiltCard> createState() => _TiltCardState();
 }
 
-class _TiltCardState extends State<TiltCard> {
+class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
   StreamSubscription<AccelerometerEvent>? _sub;
   double _x = 0, _y = 0; // smoothed
   double? _bx, _by; // baseline, how you were holding it when it opened
 
+  bool _onTop = true; // this card's screen is the one you're looking at
+  AppLifecycleState _life = AppLifecycleState.resumed;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _listen();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // full screen, Edit or a sheet on top of the card: stop the sensor
+    final top = ModalRoute.of(context)?.isCurrent ?? true;
+    if (top != _onTop) {
+      _onTop = top;
+      _restart();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // screen off or another app: stop the sensor
+    _life = state;
+    _restart();
   }
 
   @override
   void didUpdateWidget(covariant TiltCard old) {
     super.didUpdateWidget(old);
-    if (old.enabled != widget.enabled) {
-      _sub?.cancel();
-      _sub = null;
-      _listen();
-    }
+    if (old.enabled != widget.enabled) _restart();
+  }
+
+  void _restart() {
+    _sub?.cancel();
+    _sub = null;
+    _bx = _by = null; // re-centre on however you're holding it now
+    _listen();
   }
 
   void _listen() {
-    if (!widget.enabled) return;
+    if (!widget.enabled || !_onTop || _life != AppLifecycleState.resumed || _sub != null) return;
     try {
       _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
           .listen((e) {
@@ -1599,6 +1624,7 @@ class _TiltCardState extends State<TiltCard> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     super.dispose();
   }
