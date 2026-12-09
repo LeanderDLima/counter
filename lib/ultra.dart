@@ -179,21 +179,21 @@ class UltraCard extends StatefulWidget {
 }
 
 class _UltraCardState extends State<UltraCard> {
-  Timer? _t;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     setCounterScreen(
         bright: widget.store.flag('brightness'), awake: widget.store.flag('awake'));
-    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
   }
 
   @override
   void dispose() {
-    _t?.cancel();
+    _timer?.cancel();
     setCounterScreen(bright: false, awake: false);
     super.dispose();
   }
