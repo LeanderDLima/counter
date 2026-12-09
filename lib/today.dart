@@ -199,12 +199,12 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
                 IconButton(
                   tooltip: 'Search',
                   onPressed: widget.onSearch,
-                  icon: PixelArt(iconSearch, size: 20, ink: Pal.ink),
+                  icon: const Icon(Icons.search, color: Pal.ink),
                 ),
                 IconButton(
                   tooltip: 'Add',
                   onPressed: widget.onAdd,
-                  icon: PixelArt(iconPlus, size: 20, ink: Pal.ink),
+                  icon: const Icon(Icons.add, color: Pal.ink),
                 ),
               ]),
               Text('$greeting${name.isEmpty ? '' : ', $name'}. Here\'s your day.',

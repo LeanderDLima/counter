@@ -234,7 +234,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      TodayPage(store: store, onSearch: search, onAdd: () => openAddCard(context, store)),
+      TodayPage(store: store, onSearch: () => search(), onAdd: () => openAddCard(context, store)),
       CardsPage(store: store, act: _act, onSearch: search, onVault: openVault),
       TicketsPage(store: store),
       StatsPage(store: store),
