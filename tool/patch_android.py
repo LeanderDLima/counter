@@ -85,6 +85,27 @@ class MainActivity : FlutterActivity() {{
 """
 
 
+LINT_OFF = """
+// COUNTER: skip the release lint pass. It crashes inside a plugin's Java docs
+// (image_picker_android) and isn't needed to build the APK.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+}
+"""
+
+
+def patch_root_gradle():
+    for name in ("build.gradle.kts", "build.gradle"):
+        path = os.path.join(ANDROID, name)
+        if not os.path.exists(path):
+            continue
+        s = open(path, encoding="utf-8").read()
+        if "lintVital" not in s:
+            s += LINT_OFF
+        open(path, "w", encoding="utf-8").write(s)
+        print("root gradle patched:", name)
+
+
 def patch_activity():
     files = glob.glob(os.path.join(ANDROID, "app", "src", "main", "kotlin", "**", "MainActivity.kt"), recursive=True)
     if not files:
@@ -151,5 +172,6 @@ def patch_icon():
 if __name__ == "__main__":
     patch_manifest()
     patch_gradle()
+    patch_root_gradle()
     patch_activity()
     patch_icon()

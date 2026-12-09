@@ -34,7 +34,7 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Prove there is no internet permission
         run: |
@@ -43,7 +43,9 @@ jobs:
           if grep -q "android.permission.INTERNET" permissions.txt; then echo "INTERNET permission found"; exit 1; fi
 
       - name: Name the file
-        run: cp build/app/outputs/flutter-apk/app-release.apk COUNTER.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk COUNTER.apk
+          ls -la COUNTER.apk
 
       - uses: actions/upload-artifact@v4
         with:
