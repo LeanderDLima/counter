@@ -4,6 +4,11 @@ run-name: COUNTER 1.0 · build ${{ github.run_number }}
 on:
   push:
     branches: [main, check]
+    paths-ignore:
+      - 'site/**'
+      - '.github/workflows/screens.yml'
+      - '.github/workflows/pages.yml'
+      - 'tool/screens.sh'
   workflow_dispatch:
 
 permissions:

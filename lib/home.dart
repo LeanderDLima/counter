@@ -81,6 +81,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case 'search':
         search();
         break;
+      case 'tab':
+        final t = int.tryParse(u.pathSegments.isEmpty ? '' : u.pathSegments.first);
+        if (t != null && t >= 0 && t <= 4) setState(() => _tab = t);
+        break;
       case 'ticket':
         if (store.upcomingTickets.isNotEmpty) openCard(context, store, store.upcomingTickets.first);
         break;
