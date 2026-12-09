@@ -4,75 +4,155 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// One card the user shows at a counter.
+/// One card. `data` holds the fields of its type:
+///  points: points, rate (points per AED), expiry (ms), goal
+///  stamps: stamps, total, reward, redeemed
+///  member: plan, renews (ms)
+///  gift:   balance, start, pin, expiry (ms), spends [{a, t}]
+///  id:     due (ms), dueLabel
+///  ticket: when (ms), venue, seats
 class CardItem {
   CardItem({
     required this.id,
+    required this.type,
     required this.name,
     required this.code,
     required this.format,
     required this.color,
     this.color2,
     this.note = '',
+    Map<String, dynamic>? data,
+    List<int>? log,
     this.uses = 0,
-    this.lastUsed,
     required this.created,
-  });
+  })  : data = data ?? <String, dynamic>{},
+        log = log ?? <int>[];
 
   final String id;
+  String type;
   String name;
   String code;
-
-  /// code128, ean13, ean8, upca, upce, code39, code93, itf, codabar,
-  /// qr, pdf417, aztec, datamatrix
   String format;
   int color;
   int? color2;
   String note;
+  Map<String, dynamic> data;
+
+  /// Every time the card was shown (ms since epoch), newest last. Capped.
+  List<int> log;
   int uses;
-  int? lastUsed;
   final int created;
 
   Color get main => Color(color);
-  Color get second => color2 != null ? Color(color2!) : _auto(Color(color));
-
-  static Color _auto(Color c) {
-    final h = HSLColor.fromColor(c);
+  Color get second {
+    if (color2 != null) return Color(color2!);
+    final h = HSLColor.fromColor(Color(color));
     return h
         .withHue((h.hue + 38) % 360)
         .withLightness((h.lightness + 0.08).clamp(0.0, 0.8))
         .toColor();
   }
 
+  int? get lastUsed => log.isEmpty ? null : log.last;
+
+  // typed getters
+  num n(String k, [num d = 0]) {
+    final v = data[k];
+    if (v is num) return v;
+    if (v is String) return num.tryParse(v) ?? d;
+    return d;
+  }
+
+  String s(String k, [String d = '']) {
+    final v = data[k];
+    return v == null ? d : v.toString();
+  }
+
+  DateTime? date(String k) {
+    final v = data[k];
+    if (v is int && v > 0) return DateTime.fromMillisecondsSinceEpoch(v);
+    return null;
+  }
+
+  /// Tickets more than 6 hours past their start are filed away.
+  bool get isPast {
+    if (type != 'ticket') return false;
+    final w = date('when');
+    if (w == null) return false;
+    return DateTime.now().isAfter(w.add(const Duration(hours: 6)));
+  }
+
+  int visitsThisMonth() {
+    final now = DateTime.now();
+    return log.where((t) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t);
+      return d.year == now.year && d.month == now.month;
+    }).length;
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
+        'type': type,
         'name': name,
         'code': code,
         'format': format,
         'color': color,
         'color2': color2,
         'note': note,
+        'data': data,
+        'log': log,
         'uses': uses,
-        'lastUsed': lastUsed,
         'created': created,
       };
 
-  static CardItem fromJson(Map<String, dynamic> j) => CardItem(
-        id: j['id'] as String,
-        name: (j['name'] ?? '') as String,
-        code: (j['code'] ?? '') as String,
-        format: (j['format'] ?? 'code128') as String,
-        color: (j['color'] ?? 0xFFE5484D) as int,
-        color2: j['color2'] as int?,
-        note: (j['note'] ?? '') as String,
-        uses: (j['uses'] ?? 0) as int,
-        lastUsed: j['lastUsed'] as int?,
-        created: (j['created'] ?? 0) as int,
-      );
+  static CardItem fromJson(Map<String, dynamic> j) {
+    final rawLog = j['log'];
+    final log = rawLog is List
+        ? rawLog.whereType<num>().map((e) => e.toInt()).toList()
+        : <int>[];
+    if (log.isEmpty && j['lastUsed'] is int) log.add(j['lastUsed'] as int);
+    final rawData = j['data'];
+    return CardItem(
+      id: j['id'] as String,
+      type: (j['type'] ?? 'id') as String,
+      name: (j['name'] ?? '') as String,
+      code: (j['code'] ?? '') as String,
+      format: (j['format'] ?? 'code128') as String,
+      color: (j['color'] ?? 0xFFE5484D) as int,
+      color2: j['color2'] as int?,
+      note: (j['note'] ?? '') as String,
+      data: rawData is Map ? Map<String, dynamic>.from(rawData) : null,
+      log: log,
+      uses: (j['uses'] ?? log.length) as int,
+      created: (j['created'] ?? 0) as int,
+    );
+  }
+
+  CardItem copy() => CardItem.fromJson(
+      jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>);
 }
 
-/// Everything the app knows lives here, on the phone, in one place.
-/// No network code exists anywhere in this app.
+/// Settings with their defaults.
+const defaultSettings = <String, Object>{
+  'layout': 'data', // data | minimal
+  'openSearch': false, // open the app straight into search
+  'brightness': true,
+  'awake': true,
+  'haptics': true,
+  'rotate': 'off', // off | on
+  'quiet': 16, // px of white around the barcode
+  'hideNumbers': false,
+  'lock': false,
+  'commands': true,
+  'raw': false,
+  'measure': true,
+  'dither': true,
+  'motion': true,
+  'blur': true,
+};
+
+/// Everything the app knows lives here, on the phone. There is no network
+/// code anywhere in this app, and Android doesn't give it the permission.
 class Store extends ChangeNotifier {
   Store._(this._p);
 
@@ -84,6 +164,23 @@ class Store extends ChangeNotifier {
   Set<int> signature = {};
   int memberSince = 0;
 
+  /// Member card profile. Optional, stored only on this phone.
+  int dob = 0;
+  String city = '';
+  int avatar = 0;
+  String pattern = 'dots';
+  Map<String, Object> settings = Map.of(defaultSettings);
+
+  /// Milliseconds from app open to a barcode on screen, newest last.
+  List<int> ttb = [];
+
+  /// Which card each time-to-barcode belongs to (same order as ttb).
+  List<String> ttbCard = [];
+
+  /// When the app was last opened or brought back, for time-to-barcode.
+  DateTime openedAt = DateTime.now();
+  bool _measuredThisOpen = false;
+
   /// Set by onboarding when the user taps 'Add your first card'.
   bool pendingAdd = false;
 
@@ -94,10 +191,30 @@ class Store extends ChangeNotifier {
     s.accent = Color(p.getInt('accent') ?? 0xFFE5484D);
     s.memberName = p.getString('memberName') ?? '';
     s.memberSince = p.getInt('memberSince') ?? 0;
+    s.dob = p.getInt('dob') ?? 0;
+    s.city = p.getString('city') ?? '';
+    s.avatar = p.getInt('avatar') ?? 0;
+    s.pattern = p.getString('pattern') ?? 'dots';
     s.signature = (p.getStringList('signature') ?? const [])
         .map(int.tryParse)
         .whereType<int>()
         .toSet();
+    for (final e in p.getStringList('ttb') ?? const <String>[]) {
+      final parts = e.split('|');
+      final ms = int.tryParse(parts[0]);
+      if (ms == null) continue;
+      s.ttb.add(ms);
+      s.ttbCard.add(parts.length > 1 ? parts[1] : '');
+    }
+    final rawSettings = p.getString('settings');
+    if (rawSettings != null) {
+      try {
+        final m = jsonDecode(rawSettings) as Map<String, dynamic>;
+        m.forEach((k, v) {
+          if (v is Object && defaultSettings.containsKey(k)) s.settings[k] = v;
+        });
+      } catch (_) {}
+    }
     final raw = p.getString('cards');
     if (raw != null && raw.isNotEmpty) {
       try {
@@ -112,12 +229,44 @@ class Store extends ChangeNotifier {
     return s;
   }
 
+  // ---------- settings ----------
+
+  bool flag(String k) => settings[k] == true;
+  String opt(String k) => (settings[k] ?? defaultSettings[k]).toString();
+  int number(String k) {
+    final v = settings[k];
+    return v is int ? v : (defaultSettings[k] as int? ?? 0);
+  }
+
+  Future<void> put(String k, Object v) async {
+    settings[k] = v;
+    await _p.setString('settings', jsonEncode(settings));
+    notifyListeners();
+  }
+
+  // ---------- cards ----------
+
   Future<void> _saveCards() =>
       _p.setString('cards', jsonEncode(cards.map((c) => c.toJson()).toList()));
 
-  /// Most used first, then newest. The card you need is usually at the top.
-  List<CardItem> get sorted {
-    final l = List<CardItem>.of(cards);
+  List<CardItem> get activeCards =>
+      cards.where((c) => c.type != 'ticket').toList();
+
+  List<CardItem> get upcomingTickets {
+    final l = cards.where((c) => c.type == 'ticket' && !c.isPast).toList();
+    l.sort((a, b) => (a.n('when')).compareTo(b.n('when')));
+    return l;
+  }
+
+  List<CardItem> get pastTickets {
+    final l = cards.where((c) => c.type == 'ticket' && c.isPast).toList();
+    l.sort((a, b) => (b.n('when')).compareTo(a.n('when')));
+    return l;
+  }
+
+  /// Most used first, then newest.
+  List<CardItem> sortedByUse(Iterable<CardItem> src) {
+    final l = List<CardItem>.of(src);
     l.sort((a, b) {
       final u = b.uses.compareTo(a.uses);
       if (u != 0) return u;
@@ -126,35 +275,29 @@ class Store extends ChangeNotifier {
     return l;
   }
 
+  CardItem? byId(String id) {
+    for (final c in cards) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
   String newId() {
     final r = Random();
     return DateTime.now().microsecondsSinceEpoch.toRadixString(36) +
         r.nextInt(1 << 20).toRadixString(36);
   }
 
-  Future<void> finishOnboarding(
-      {required Color accent,
-      required String name,
-      required Set<int> signature}) async {
-    this.accent = accent;
-    memberName = name.trim();
-    this.signature = signature;
-    onboarded = true;
-    if (memberSince == 0) memberSince = DateTime.now().millisecondsSinceEpoch;
-    await _p.setInt('accent', accent.toARGB32());
-    await _p.setString('memberName', memberName);
-    await _p.setStringList(
-        'signature', signature.map((e) => e.toString()).toList());
-    await _p.setInt('memberSince', memberSince);
-    await _p.setBool('onboarded', true);
-    notifyListeners();
+  /// A short HUD id like C-03, by order of creation.
+  String tagOf(CardItem c) {
+    final l = List<CardItem>.of(cards)
+      ..sort((a, b) => a.created.compareTo(b.created));
+    final i = l.indexWhere((x) => x.id == c.id) + 1;
+    final p = c.type == 'ticket' ? 'T' : 'C';
+    return '$p-${two2(i)}';
   }
 
-  Future<void> setAccent(Color c) async {
-    accent = c;
-    await _p.setInt('accent', c.toARGB32());
-    notifyListeners();
-  }
+  static String two2(int n) => n.toString().padLeft(2, '0');
 
   Future<void> upsert(CardItem c) async {
     final i = cards.indexWhere((x) => x.id == c.id);
@@ -167,16 +310,139 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> update(CardItem c, void Function(CardItem) change) async {
+    change(c);
+    await _saveCards();
+    notifyListeners();
+  }
+
   Future<void> delete(String id) async {
     cards.removeWhere((x) => x.id == id);
     await _saveCards();
     notifyListeners();
   }
 
+  /// Called whenever a barcode is shown.
   Future<void> markUsed(CardItem c) async {
+    final now = DateTime.now();
     c.uses += 1;
-    c.lastUsed = DateTime.now().millisecondsSinceEpoch;
+    c.log.add(now.millisecondsSinceEpoch);
+    if (c.log.length > 400) c.log.removeRange(0, c.log.length - 400);
+    if (flag('measure') && !_measuredThisOpen) {
+      final ms = now.difference(openedAt).inMilliseconds;
+      _measuredThisOpen = true;
+      if (ms > 0 && ms < 60000) {
+        ttb.add(ms);
+        ttbCard.add(c.id);
+        if (ttb.length > 60) {
+          ttb.removeRange(0, ttb.length - 60);
+          ttbCard.removeRange(0, ttbCard.length - 60);
+        }
+        await _p.setStringList('ttb',
+            [for (var i = 0; i < ttb.length; i++) '${ttb[i]}|${ttbCard[i]}']);
+      }
+    }
     await _saveCards();
+    notifyListeners();
+  }
+
+  void markOpened() {
+    openedAt = DateTime.now();
+    _measuredThisOpen = false;
+  }
+
+  int? get medianTtb {
+    if (ttb.isEmpty) return null;
+    final l = List<int>.of(ttb)..sort();
+    return l[l.length ~/ 2];
+  }
+
+  /// The card that is slowest to get to on average, and its median ms.
+  MapEntry<CardItem, int>? get slowestCard {
+    final by = <String, List<int>>{};
+    for (var i = 0; i < ttb.length; i++) {
+      by.putIfAbsent(ttbCard[i], () => []).add(ttb[i]);
+    }
+    MapEntry<CardItem, int>? worst;
+    by.forEach((id, l) {
+      final c = byId(id);
+      if (c == null || l.length < 2) return;
+      l.sort();
+      final m = l[l.length ~/ 2];
+      if (worst == null || m > worst!.value) worst = MapEntry(c, m);
+    });
+    return worst;
+  }
+
+  /// All shows across all cards, newest first.
+  List<MapEntry<CardItem, int>> get usage {
+    final out = <MapEntry<CardItem, int>>[];
+    for (final c in cards) {
+      for (final t in c.log) {
+        out.add(MapEntry(c, t));
+      }
+    }
+    out.sort((a, b) => b.value.compareTo(a.value));
+    return out;
+  }
+
+  String toCsv() {
+    String q(Object? v) => '"${(v ?? '').toString().replaceAll('"', '""')}"';
+    final b = StringBuffer('type,name,code,format,note,shows,created,data\n');
+    for (final c in cards) {
+      b.writeln([
+        q(c.type),
+        q(c.name),
+        q(c.code),
+        q(c.format),
+        q(c.note),
+        c.uses,
+        q(DateTime.fromMillisecondsSinceEpoch(c.created).toIso8601String()),
+        q(jsonEncode(c.data)),
+      ].join(','));
+    }
+    return b.toString();
+  }
+
+  // ---------- onboarding / identity ----------
+
+  Future<void> saveProfile(
+      {required Color accent,
+      required String name,
+      required Set<int> signature,
+      required int dob,
+      required String city,
+      required int avatar,
+      required String pattern}) async {
+    this.accent = accent;
+    memberName = name.trim();
+    this.signature = signature;
+    this.dob = dob;
+    this.city = city.trim();
+    this.avatar = avatar;
+    this.pattern = pattern;
+    if (memberSince == 0) memberSince = DateTime.now().millisecondsSinceEpoch;
+    await _p.setInt('dob', dob);
+    await _p.setString('city', this.city);
+    await _p.setInt('avatar', avatar);
+    await _p.setString('pattern', pattern);
+    await _p.setInt('accent', accent.toARGB32());
+    await _p.setString('memberName', memberName);
+    await _p.setStringList(
+        'signature', signature.map((e) => e.toString()).toList());
+    await _p.setInt('memberSince', memberSince);
+    notifyListeners();
+  }
+
+  Future<void> completeOnboarding() async {
+    onboarded = true;
+    await _p.setBool('onboarded', true);
+    notifyListeners();
+  }
+
+  Future<void> setAccent(Color c) async {
+    accent = c;
+    await _p.setInt('accent', c.toARGB32());
     notifyListeners();
   }
 
@@ -187,6 +453,13 @@ class Store extends ChangeNotifier {
     memberName = '';
     signature = {};
     memberSince = 0;
+    dob = 0;
+    city = '';
+    avatar = 0;
+    pattern = 'dots';
+    ttb = [];
+    ttbCard = [];
+    settings = Map.of(defaultSettings);
     accent = const Color(0xFFE5484D);
     notifyListeners();
   }

@@ -1,136 +1,129 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'pixel.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// Fades and lifts a child in after a delay.
-class Rise extends StatefulWidget {
-  const Rise({super.key, required this.child, this.delay = 0, this.drop = false});
-  final Widget child;
-  final int delay;
-
-  /// Drop in from above in pixel steps instead of rising.
-  final bool drop;
-
-  @override
-  State<Rise> createState() => _RiseState();
-}
-
-class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: widget.drop ? 450 : 600));
-
-  @override
-  void initState() {
-    super.initState();
-    Future<void>.delayed(Duration(milliseconds: widget.delay), () {
-      if (mounted) _c.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, child) {
-        double v = Curves.easeOutCubic.transform(_c.value);
-        if (widget.drop) v = (_c.value * 5).floor() / 5;
-        final dy = widget.drop ? -28 * (1 - v) : 14 * (1 - v);
-        return Opacity(
-          opacity: v.clamp(0.0, 1.0).toDouble(),
-          child: Transform.translate(offset: Offset(0, dy), child: child),
-        );
-      },
-      child: widget.child,
-    );
-  }
-}
-
+/// Retro first launch: a terminal in one pixel font, tinted in the colour you
+/// pick. At the end your card is printed, then everything morphs into the
+/// modern app.
 class Onboarding extends StatefulWidget {
-  const Onboarding({super.key, required this.store});
+  const Onboarding({super.key, required this.store, required this.onDone});
   final Store store;
+  final void Function(bool addFirst) onDone;
 
   @override
   State<Onboarding> createState() => _OnboardingState();
 }
 
-class _OnboardingState extends State<Onboarding>
-    with SingleTickerProviderStateMixin {
+class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
+  static const _last = 7;
   int _step = 0;
   String _ans = 'five';
-  late Color _color = widget.store.accent;
+  late Color _c = widget.store.accent;
   final _name = TextEditingController();
+  final _city = TextEditingController();
+  DateTime? _dob;
+  int _avatar = 0;
+  String _pattern = 'dots';
   Set<int> _sig = {};
+  bool _morph = false;
+  Timer? _clock;
+  DateTime _now = DateTime.now();
+
+  late final AnimationController _print = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600));
   late final AnimationController _bloom = AnimationController(
-      vsync: this, duration: const Duration(seconds: 9))
+      vsync: this, duration: const Duration(seconds: 8))
     ..repeat(reverse: true);
 
   @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
   void dispose() {
+    _clock?.cancel();
+    _print.dispose();
     _bloom.dispose();
     _name.dispose();
+    _city.dispose();
     super.dispose();
   }
 
   void _go(int s) {
     FocusScope.of(context).unfocus();
     HapticFeedback.selectionClick();
-    setState(() => _step = s < 0 ? 0 : (s > 5 ? 5 : s));
-  }
-
-  Future<void> _finish({required bool addFirst}) async {
-    widget.store.pendingAdd = addFirst;
-    await widget.store.finishOnboarding(
-        accent: _color, name: _name.text, signature: _sig);
-  }
-
-  double get _bloomOpacity {
-    switch (_step) {
-      case 0:
-        return 1;
-      case 3:
-        return 0.45;
-      case 5:
-        return 0.5;
-      default:
-        return 0;
+    setState(() => _step = s < 0 ? 0 : (s > _last ? _last : s));
+    if (_step == _last) {
+      _print.forward(from: 0);
     }
   }
 
+  Future<void> _finish(bool addFirst) async {
+    if (_morph) return;
+    HapticFeedback.heavyImpact();
+    await widget.store.saveProfile(
+      accent: _c,
+      name: _name.text,
+      signature: _sig,
+      dob: _dob?.millisecondsSinceEpoch ?? 0,
+      city: _city.text,
+      avatar: _avatar,
+      pattern: _pattern,
+    );
+    setState(() => _morph = true);
+    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    if (mounted) widget.onDone(addFirst);
+  }
+
+  TextStyle t(double size, {Color? color}) => mono(size, color: color ?? _c);
+
+  MemberProfile get _profile => MemberProfile(
+        color: _c,
+        name: _name.text,
+        signature: _sig,
+        since: DateTime.now(),
+        dob: _dob,
+        city: _city.text,
+        avatar: _avatar,
+        pattern: _pattern,
+      );
+
   @override
   Widget build(BuildContext context) {
-    final second = partnerOf(_color);
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _go(_step == 5 ? 4 : _step - 1);
+        if (!didPop && !_morph) _go(_step - 1);
       },
       child: Scaffold(
         backgroundColor: Colors.black,
         body: Stack(children: [
+          // the modern bloom that takes over during the morph
           Positioned.fill(
             child: AnimatedOpacity(
-              opacity: _bloomOpacity,
+              opacity: _morph ? 1 : 0,
               duration: const Duration(milliseconds: 900),
+              curve: Curves.easeOut,
               child: AnimatedBuilder(
                 animation: _bloom,
                 builder: (context, _) {
-                  final t = Curves.easeInOut.transform(_bloom.value);
+                  final v = Curves.easeInOut.transform(_bloom.value);
                   return DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
-                        center: Alignment(-0.6 + 0.5 * t, -0.7 + 0.3 * t),
-                        radius: 1.5,
-                        colors: [_color, alpha(second, 0.8), Colors.black],
+                        center: Alignment(-0.5 + 0.6 * v, -0.4 + 0.2 * v),
+                        radius: 1.3,
+                        colors: [alpha(_c, 0.85), alpha(partnerOf(_c), 0.35), Colors.black],
                         stops: const [0, 0.5, 1],
                       ),
                     ),
@@ -139,333 +132,630 @@ class _OnboardingState extends State<Onboarding>
               ),
             ),
           ),
-          SafeArea(
-            child: Column(children: [
-              if (_step >= 1 && _step <= 4) _topBar(),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 380),
-                  switchInCurve: Curves.easeOutCubic,
-                  transitionBuilder: (child, a) => FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(
-                              begin: const Offset(0.06, 0), end: Offset.zero)
-                          .animate(a),
-                      child: child,
+          // HUD frame + scanlines
+          Positioned.fill(
+            child: AnimatedOpacity(
+              opacity: _morph ? 0 : 1,
+              duration: const Duration(milliseconds: 600),
+              child: IgnorePointer(
+                child: Stack(children: [
+                  const Positioned.fill(child: Scanlines(opacity: 0.28)),
+                  Positioned.fill(
+                    child: SafeArea(
+                      child: Container(
+                        margin: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                            border: Border.all(color: alpha(_c, 0.7), width: 1.5)),
+                      ),
                     ),
                   ),
-                  child: KeyedSubtree(
-                      key: ValueKey(_step), child: _stepView(second)),
-                ),
+                ]),
               ),
-            ]),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AnimatedOpacity(
+                    opacity: _morph ? 0 : 1,
+                    duration: const Duration(milliseconds: 400),
+                    child: _statusBar(),
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 320),
+                      switchInCurve: Curves.easeOut,
+                      transitionBuilder: (child, a) => FadeTransition(
+                        opacity: a,
+                        child: SizeTransition(
+                            sizeFactor: a, axisAlignment: -1, child: child),
+                      ),
+                      child: KeyedSubtree(key: ValueKey(_step), child: _body()),
+                    ),
+                  ),
+                  if (_step > 0 && _step < _last)
+                    AnimatedOpacity(
+                      opacity: _morph ? 0 : 1,
+                      duration: const Duration(milliseconds: 300),
+                      child: _progress(),
+                    ),
+                ],
+              ),
+            ),
           ),
         ]),
       ),
     );
   }
 
-  Widget _topBar() {
+  Widget _statusBar() {
+    return Row(children: [
+      Container(
+        color: _c,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Text('COUNTER OS', style: t(22, color: onColor(_c))),
+      ),
+      const SizedBox(width: 10),
+      Text('${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}', style: t(22)),
+      const Spacer(),
+      if (_step > 0 && _step < _last)
+        GestureDetector(
+          onTap: () => _go(_last),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Text('SKIP >>', style: t(22)),
+          ),
+        )
+      else
+        Text('● OFFLINE', style: t(22)),
+    ]);
+  }
+
+  Widget _progress() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      padding: const EdgeInsets.only(top: 10),
       child: Row(children: [
-        IconButton(
-            tooltip: 'Back',
-            onPressed: () => _go(_step - 1),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20)),
-        const Spacer(),
-        Semantics(
-          label: 'Step $_step of 4',
+        GestureDetector(
+          onTap: () => _go(_step - 1),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
+            child: Text('< BACK', style: t(22)),
+          ),
+        ),
+        Expanded(
           child: Row(
             children: List.generate(
-              4,
-              (i) => AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: 10,
-                height: 10,
-                color: i < _step ? Pal.ink : Pal.line,
+              _last - 1,
+              (i) => Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  height: 10,
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  color: i < _step ? _c : alpha(_c, 0.18),
+                ),
               ),
             ),
           ),
         ),
-        const Spacer(),
-        TextButton(
-          onPressed: () => _go(5),
-          child: Text('Skip', style: ui(15, color: Pal.muted)),
-        ),
+        const SizedBox(width: 12),
+        Text('${two(_step)}/${two(_last - 1)}', style: t(22)),
       ]),
     );
   }
 
-  /// A step: scrolling content with one button pinned at the bottom.
-  Widget _page(List<Widget> children, Widget? bottom,
-      {EdgeInsets padding = const EdgeInsets.fromLTRB(24, 24, 24, 0)}) {
-    return Column(children: [
-      Expanded(
-        child: SingleChildScrollView(
-          padding: padding,
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children),
+  Widget _button(String label, VoidCallback onTap, {bool filled = true}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 60,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: filled ? _c : Colors.transparent,
+          border: Border.all(color: _c, width: 2),
         ),
-      ),
-      if (bottom != null)
-        Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 24), child: bottom),
-    ]);
-  }
-
-  Widget _h1(String t, {double size = 32}) => Text(t,
-      style: ui(size,
-          weight: FontWeight.w800,
-          color: Colors.white,
-          height: 1.1,
-          spacing: -0.8));
-
-  Widget _stepView(Color second) {
-    switch (_step) {
-      case 0:
-        return _bloomStep();
-      case 1:
-        return _questionStep();
-      case 2:
-        return _dealStep();
-      case 3:
-        return _colourStep();
-      case 4:
-        return _signStep();
-      default:
-        return _cardStep();
-    }
-  }
-
-  Widget _bloomStep() {
-    const word = 'COUNTER';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Semantics(
-            label: word,
-            child: ExcludeSemantics(
-              child: Row(children: [
-                for (var i = 0; i < word.length; i++)
-                  Rise(
-                      drop: true,
-                      delay: 200 + i * 80,
-                      child: Text(word[i], style: pixel(46))),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Rise(
-              delay: 900,
-              child: _h1('Every card you carry.\nNothing else.', size: 34)),
-          const SizedBox(height: 26),
-          Rise(
-              delay: 1200,
-              child: BigButton(
-                  label: 'Begin', arrow: true, height: 76, onPressed: () => _go(1))),
-          const SizedBox(height: 14),
-          Rise(
-            delay: 1400,
-            child: Text('Free · open source · works with no internet',
-                textAlign: TextAlign.center,
-                style: ui(14, color: alpha(Colors.white, 0.9))),
-          ),
-        ],
+        child: Text('[ $label ]', style: t(30, color: filled ? onColor(_c) : _c)),
       ),
     );
   }
 
-  Widget _questionStep() {
-    const answers = [
-      ['two', '1 or 2'],
-      ['five', '3 to 5'],
-      ['six', '6 or more'],
-      ['plastic', 'I carry plastic cards'],
+  Widget _tag(String id, String label) => Row(children: [
+        Container(
+            color: _c,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(id, style: t(22, color: onColor(_c)))),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, style: t(22))),
+      ]);
+
+  InputDecoration _input(String label) => InputDecoration(
+        labelText: label,
+        labelStyle: t(22, color: alpha(_c, 0.7)),
+        floatingLabelStyle: t(22),
+        filled: true,
+        fillColor: Colors.black,
+        counterText: '',
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.zero, borderSide: BorderSide(color: alpha(_c, 0.6))),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.zero, borderSide: BorderSide(color: alpha(_c, 0.6))),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.zero, borderSide: BorderSide(color: _c, width: 2)),
+      );
+
+  Widget _body() {
+    switch (_step) {
+      case 0:
+        return _boot();
+      case 1:
+        return _question();
+      case 2:
+        return _deal();
+      case 3:
+        return _who();
+      case 4:
+        return _face();
+      case 5:
+        return _colour();
+      case 6:
+        return _sign();
+      default:
+        return _card();
+    }
+  }
+
+  // ---------- 0: boot ----------
+  Widget _boot() {
+    const lines = [
+      'COUNTER OS V1.0',
+      '> CHECKING NETWORK ....... NONE',
+      '> TRACKERS ............... 0',
+      '> ACCOUNTS ............... 0',
+      '> CARDS ON THIS PHONE .... 0',
+      '> READY.',
     ];
-    return _page([
-      Rise(child: Text('A quick, honest question', style: ui(14, color: Pal.muted))),
-      const SizedBox(height: 16),
-      Rise(
-          delay: 80,
-          child: _h1('How many apps on your phone exist just to show a barcode?')),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        for (var i = 0; i < lines.length; i++)
+          TypeText(lines[i], style: t(24), delay: 200 + i * 420),
+        const Spacer(),
+        TypeText('COUNTER', style: t(88, color: _c), delay: 2900, speed: 90),
+        TypeText('EVERY CARD YOU CARRY.\nNOTHING ELSE.',
+            style: t(34, color: Pal.ink), delay: 3700),
+        const SizedBox(height: 26),
+        _Blink(delay: 4600, child: _button('PRESS START', () => _go(1))),
+        const SizedBox(height: 10),
+        Center(child: Text('FREE · OPEN SOURCE · NO INTERNET', style: t(20, color: alpha(_c, 0.7)))),
+        const SizedBox(height: 10),
+      ],
+    );
+  }
+
+  // ---------- 1: question ----------
+  Widget _question() {
+    const answers = [
+      ['two', '1 OR 2'],
+      ['five', '3 TO 5'],
+      ['six', '6 OR MORE'],
+      ['plastic', 'I CARRY PLASTIC CARDS'],
+    ];
+    return ListView(children: [
+      _tag('Q-01', 'QUICK, HONEST QUESTION'),
+      const SizedBox(height: 18),
+      TypeText('HOW MANY APPS ON YOUR PHONE EXIST JUST TO SHOW A BARCODE?',
+          style: t(40, color: Pal.ink), delay: 100, speed: 18),
       const SizedBox(height: 24),
       for (var i = 0; i < answers.length; i++)
-        Rise(
-          delay: 200 + i * 70,
-          child: InkWell(
+        _Blink(
+          delay: 900 + i * 120,
+          blink: false,
+          child: GestureDetector(
             onTap: () {
               _ans = answers[i][0];
               _go(2);
             },
             child: Container(
-              constraints: const BoxConstraints(minHeight: 64),
-              decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: Color(0xFF1F1D24)))),
+              constraints: const BoxConstraints(minHeight: 60),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(border: Border.all(color: alpha(_c, 0.5))),
               child: Row(children: [
-                Expanded(
-                    child: Text(answers[i][1],
-                        style: ui(24, weight: FontWeight.w600, color: Colors.white))),
-                const Icon(Icons.arrow_forward_rounded, color: Pal.faint),
+                Text('> ', style: t(30)),
+                Expanded(child: Text(answers[i][1], style: t(30, color: Pal.ink))),
               ]),
             ),
           ),
         ),
-    ], null);
+    ]);
   }
 
-  Widget _dealStep() {
+  // ---------- 2: deal ----------
+  Widget _deal() {
     final lines = <String, List<String>>{
-      'two': ['Two apps.', 'Two logins.', 'Two inboxes of offers.'],
-      'five': ['Five apps.', 'Five logins.', 'Five inboxes of offers.'],
-      'six': ['Six-plus apps.', 'Six-plus logins.', 'Endless notifications.'],
-      'plastic': ['A fat wallet.', 'A card left at home.', 'Again.'],
+      'two': ['TWO APPS.', 'TWO LOGINS.', 'TWO INBOXES OF OFFERS.'],
+      'five': ['FIVE APPS.', 'FIVE LOGINS.', 'FIVE INBOXES OF OFFERS.'],
+      'six': ['SIX-PLUS APPS.', 'SIX-PLUS LOGINS.', 'ENDLESS NOTIFICATIONS.'],
+      'plastic': ['A FAT WALLET.', 'A CARD LEFT AT HOME.', 'AGAIN.'],
     }[_ans]!;
     const deal = [
-      ['No account', 'nothing to sign up for'],
-      ['No internet permission', 'it can’t upload'],
-      ['No ads, no tracking', 'ever'],
-      ['Open source', 'check it yourself'],
+      '[X] NO ACCOUNT',
+      '[X] NO INTERNET PERMISSION',
+      '[X] NO ADS, NO TRACKING',
+      '[X] OPEN SOURCE',
     ];
-    return _page([
-      for (var i = 0; i < lines.length; i++)
-        Rise(
-          delay: 150 + i * 300,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(lines[i],
-                style: ui(34,
-                    weight: FontWeight.w800,
-                    color: const Color(0xFF5D5A55),
-                    height: 1.1,
-                    spacing: -1)),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(children: [
+          for (var i = 0; i < lines.length; i++)
+            TypeText(lines[i], style: t(42, color: alpha(Pal.ink, 0.45)), delay: 100 + i * 500),
+          TypeText("LET'S MAKE IT ONE.", style: t(42), delay: 1700),
+          const SizedBox(height: 24),
+          for (var i = 0; i < deal.length; i++)
+            TypeText(deal[i], style: t(28, color: Pal.ink), delay: 2500 + i * 300),
+        ]),
+      ),
+      _Blink(delay: 3700, blink: false, child: _button('SOUNDS GOOD', () => _go(3))),
+    ]);
+  }
+
+  // ---------- 3: who ----------
+  Widget _who() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(children: [
+          _tag('M-01', 'YOUR MEMBER CARD'),
+          const SizedBox(height: 14),
+          TypeText('WHO ARE YOU?', style: t(48, color: Pal.ink), delay: 80),
+          Text('ALL OPTIONAL. STORED ON THIS PHONE ONLY.', style: t(22, color: alpha(_c, 0.75))),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _name,
+            maxLength: 20,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
+            style: t(32, color: Colors.white),
+            cursorColor: _c,
+            decoration: _input('NAME'),
           ),
-        ),
-      Rise(
-        delay: 1100,
-        child: Text("Let's make it one.",
-            style: ui(34,
-                weight: FontWeight.w800, color: _color, height: 1.1, spacing: -1)),
-      ),
-      const SizedBox(height: 28),
-      for (var i = 0; i < deal.length; i++)
-        Rise(
-          delay: 1500 + i * 80,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 50),
-            decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: Color(0xFF1F1D24)))),
-            child: Row(children: [
-              Container(width: 10, height: 10, color: _color),
-              const SizedBox(width: 14),
-              Expanded(
-                  child: Text(deal[i][0], style: ui(18, weight: FontWeight.w600))),
-              Text(deal[i][1], style: ui(13, color: Pal.faint)),
-            ]),
-          ),
-        ),
-    ], Rise(delay: 1800, child: BigButton(label: 'Sounds good', color: Pal.ink, onPressed: () => _go(3))));
-  }
-
-  Widget _colourStep() {
-    return _page([
-      _h1('Pick your colour.'),
-      const SizedBox(height: 10),
-      Text(
-          'Drag on the wheel or type a hex code. It tints the app and your member card.',
-          style: ui(15, color: alpha(Pal.ink, 0.85), height: 1.4)),
-      const SizedBox(height: 22),
-      ColorWheel(
-          value: _color,
-          size: 240,
-          onChanged: (c) => setState(() => _color = c)),
-    ], BigButton(label: 'Use this colour', color: _color, onPressed: () => _go(4)));
-  }
-
-  Widget _signStep() {
-    return _page([
-      _h1('Sign your card.'),
-      const SizedBox(height: 10),
-      Text('Draw with your finger. It comes out pixelated, like everything here.',
-          style: ui(15, color: Pal.muted, height: 1.4)),
-      const SizedBox(height: 20),
-      TextField(
-        controller: _name,
-        maxLength: 20,
-        textCapitalization: TextCapitalization.words,
-        style: ui(17, weight: FontWeight.w700, color: Colors.white),
-        decoration: const InputDecoration(
-            labelText: 'Name on the card', counterText: ''),
-      ),
-      const SizedBox(height: 16),
-      SignaturePad(cells: _sig, onChanged: (s) => setState(() => _sig = s)),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(
-            child: Text('Only drawn on this phone.',
-                style: ui(13, color: Pal.faint))),
-        OutlinedButton(
-          onPressed: () => setState(() => _sig = {}),
-          style: OutlinedButton.styleFrom(
-              foregroundColor: Pal.ink,
-              side: const BorderSide(color: Pal.line),
-              minimumSize: const Size(44, 44)),
-          child: const Text('Clear'),
-        ),
-      ]),
-    ],
-        BigButton(
-            label: _sig.isEmpty ? 'Skip the signature' : 'Make my card',
-            color: Pal.ink,
-            onPressed: () => _go(5)));
-  }
-
-  Widget _cardStep() {
-    return _page([
-      Rise(
-          child: Text('Welcome to COUNTER',
-              style: ui(14, color: alpha(Pal.ink, 0.9)))),
-      const SizedBox(height: 10),
-      Rise(delay: 100, child: _h1("You're in.", size: 44)),
-      const SizedBox(height: 22),
-      Rise(
-        delay: 350,
-        child: MemberCard(
-          color: _color,
-          name: _name.text,
-          signature: _sig,
-          since: DateTime.now(),
-        ),
-      ),
-      const SizedBox(height: 22),
-      Rise(
-        delay: 1000,
-        child: Text(
-            "This is the only card we'll ever give you. Everything else is yours to add.",
-            style: ui(15, height: 1.45)),
-      ),
-    ],
-        Rise(
-          delay: 1200,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            BigButton(
-                label: 'Add your first card',
-                arrow: true,
-                height: 72,
-                onPressed: () => _finish(addFirst: true)),
-            const SizedBox(height: 6),
-            TextButton(
-              onPressed: () => _finish(addFirst: false),
-              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: Text("I'll do it later", style: ui(15)),
+          const SizedBox(height: 14),
+          GestureDetector(
+            onTap: () async {
+              final d = await showDatePicker(
+                context: context,
+                initialDate: _dob ?? DateTime(2008, 1, 1),
+                firstDate: DateTime(1920),
+                lastDate: DateTime.now(),
+              );
+              if (d != null) setState(() => _dob = d);
+            },
+            child: Container(
+              height: 62,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(border: Border.all(color: alpha(_c, 0.6))),
+              child: Row(children: [
+                Text('BIRTHDAY', style: t(22, color: alpha(_c, 0.7))),
+                const Spacer(),
+                Text(
+                    _dob == null
+                        ? 'SET >'
+                        : '${two(_dob!.day)} ${monthsShort[_dob!.month - 1]} ${_dob!.year}',
+                    style: t(30, color: Colors.white)),
+              ]),
             ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _city,
+            maxLength: 18,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
+            style: t(32, color: Colors.white),
+            cursorColor: _c,
+            decoration: _input('CITY'),
+          ),
+          const SizedBox(height: 6),
+          Text('YOUR BIRTHDAY SHOWS AS DAY + MONTH ONLY.', style: t(20, color: alpha(_c, 0.6))),
+        ]),
+      ),
+      _button('NEXT', () => _go(4)),
+    ]);
+  }
+
+  // ---------- 4: face + pattern ----------
+  Widget _face() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(children: [
+          _tag('M-02', 'PICK YOUR FACE'),
+          const SizedBox(height: 14),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            children: [
+              for (var i = 0; i < avatars.length; i++)
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _avatar = i);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _avatar == i ? _c : Colors.black,
+                      border: Border.all(color: _c, width: _avatar == i ? 3 : 1),
+                    ),
+                    child: Column(children: [
+                      Expanded(
+                        child: PixelArt(avatars[i],
+                            size: 80,
+                            ink: _avatar == i ? onColor(_c) : _c,
+                            accent: _avatar == i ? onColor(_c) : _c),
+                      ),
+                      Text(avatarNames[i],
+                          style: t(20, color: _avatar == i ? onColor(_c) : _c)),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          _tag('M-03', 'PICK A PATTERN'),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final p in cardPatterns)
+              GestureDetector(
+                onTap: () => setState(() => _pattern = p),
+                child: Container(
+                  width: 100,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: alpha(_c, _pattern == p ? 0.55 : 0.18),
+                    border: Border.all(color: _c, width: _pattern == p ? 3 : 1),
+                  ),
+                  child: Stack(children: [
+                    Positioned.fill(child: PatternLayer(p, opacity: 0.5)),
+                    Positioned(
+                      left: 6,
+                      bottom: 2,
+                      child: Text(p.toUpperCase(), style: t(20, color: Colors.white)),
+                    ),
+                  ]),
+                ),
+              ),
           ]),
+        ]),
+      ),
+      _button('NEXT', () => _go(5)),
+    ]);
+  }
+
+  // ---------- 5: colour ----------
+  Widget _colour() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(children: [
+          _tag('M-04', 'PICK YOUR COLOUR'),
+          const SizedBox(height: 8),
+          Text('THE WHOLE SCREEN FOLLOWS. SO WILL THE APP.', style: t(22, color: alpha(_c, 0.75))),
+          const SizedBox(height: 18),
+          ColorWheel(
+            value: _c,
+            size: 230,
+            retro: true,
+            onChanged: (c) => setState(() => _c = c),
+          ),
+        ]),
+      ),
+      _button('USE THIS COLOUR', () => _go(6)),
+    ]);
+  }
+
+  // ---------- 6: sign ----------
+  Widget _sign() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(children: [
+          _tag('M-05', 'SIGN YOUR CARD'),
+          const SizedBox(height: 14),
+          TypeText('DRAW WITH YOUR FINGER.', style: t(40, color: Pal.ink), delay: 80),
+          Text('IT COMES OUT PIXELATED. LIKE EVERYTHING HERE.',
+              style: t(22, color: alpha(_c, 0.75))),
+          const SizedBox(height: 18),
+          Container(
+            decoration: BoxDecoration(border: Border.all(color: _c, width: 2)),
+            child: SignaturePad(
+              cells: _sig,
+              ink: _c,
+              paper: const Color(0xFF07060A),
+              hint: 'SIGN HERE',
+              onChanged: (s) => setState(() => _sig = s),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              onTap: () => setState(() => _sig = {}),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text('[ CLEAR ]', style: t(24)),
+              ),
+            ),
+          ),
+        ]),
+      ),
+      _button(_sig.isEmpty ? 'SKIP SIGNATURE' : 'PRINT MY CARD', () => _go(_last)),
+    ]);
+  }
+
+  // ---------- 7: the card ----------
+  Widget _card() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AnimatedOpacity(
+        opacity: _morph ? 0 : 1,
+        duration: const Duration(milliseconds: 400),
+        child: _tag('M-06', 'CARD ISSUED'),
+      ),
+      const SizedBox(height: 14),
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 900),
+        switchInCurve: Curves.easeOutBack,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: child),
         ),
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 0));
+        child: _morph
+            ? KeyedSubtree(
+                key: const ValueKey('modern'),
+                child: Column(children: [
+                  Text('Welcome in.',
+                      style: ui(40, weight: FontWeight.w800, color: Colors.white, spacing: -1.2)),
+                  const SizedBox(height: 16),
+                  MemberCard(p: _profile),
+                ]),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('retro'),
+                child: AnimatedBuilder(
+                  animation: _print,
+                  builder: (context, child) {
+                    final v = Curves.easeOutCubic.transform(_print.value);
+                    return Column(children: [
+                      Container(height: 6, color: _c), // the printer slot
+                      ClipRect(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          heightFactor: v,
+                          child: child,
+                        ),
+                      ),
+                    ]);
+                  },
+                  child: MemberCard(p: _profile, retro: true),
+                ),
+              ),
+      ),
+      const Spacer(),
+      AnimatedOpacity(
+        opacity: _morph ? 0 : 1,
+        duration: const Duration(milliseconds: 400),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TypeText("THIS IS THE ONLY CARD WE'LL EVER GIVE YOU.\nEVERYTHING ELSE IS YOURS TO ADD.",
+              style: t(26, color: Pal.ink), delay: 1500),
+          const SizedBox(height: 18),
+          _Blink(delay: 2400, blink: false, child: _button('ADD MY FIRST CARD', () => _finish(true))),
+          const SizedBox(height: 10),
+          _Blink(
+              delay: 2500,
+              blink: false,
+              child: _button('LATER', () => _finish(false), filled: false)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Types text out character by character, with a block cursor.
+class TypeText extends StatefulWidget {
+  const TypeText(this.text,
+      {super.key, required this.style, this.delay = 0, this.speed = 24});
+  final String text;
+  final TextStyle style;
+  final int delay;
+
+  /// ms per character
+  final int speed;
+
+  @override
+  State<TypeText> createState() => _TypeTextState();
+}
+
+class _TypeTextState extends State<TypeText> {
+  int _n = 0;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(Duration(milliseconds: widget.delay), () {
+      if (!mounted) return;
+      _t = Timer.periodic(Duration(milliseconds: widget.speed), (t) {
+        if (!mounted) {
+          t.cancel();
+          return;
+        }
+        setState(() => _n++);
+        if (_n >= widget.text.length) t.cancel();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final done = _n >= widget.text.length;
+    final shown = widget.text.substring(0, _n.clamp(0, widget.text.length));
+    return Semantics(
+      label: widget.text,
+      child: ExcludeSemantics(
+        child: Text(done || _n == 0 ? shown : '$shown█', style: widget.style),
+      ),
+    );
+  }
+}
+
+/// Appears after a delay, then (optionally) blinks once to draw the eye.
+class _Blink extends StatefulWidget {
+  const _Blink({required this.child, this.delay = 0, this.blink = true});
+  final Widget child;
+  final int delay;
+  final bool blink;
+
+  @override
+  State<_Blink> createState() => _BlinkState();
+}
+
+class _BlinkState extends State<_Blink> {
+  double _o = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(Duration(milliseconds: widget.delay), () async {
+      if (!mounted) return;
+      setState(() => _o = 1);
+      if (!widget.blink) return;
+      for (var i = 0; i < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 260));
+        if (!mounted) return;
+        setState(() => _o = 0.2);
+        await Future<void>.delayed(const Duration(milliseconds: 260));
+        if (!mounted) return;
+        setState(() => _o = 1);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: _o,
+      duration: const Duration(milliseconds: 120),
+      child: IgnorePointer(ignoring: _o == 0, child: widget.child),
+    );
   }
 }

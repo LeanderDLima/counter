@@ -1,119 +1,281 @@
 import 'package:flutter/material.dart';
 
+import 'lock.dart';
+import 'pixel.dart';
+import 'search.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'types.dart';
 import 'widgets.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.store});
+  const SettingsPage({super.key, required this.store, required this.act});
   final Store store;
+  final SearchActions act;
 
   Widget _section(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(6, 28, 6, 10),
-        child: Text(t.toUpperCase(),
-            style: ui(13, weight: FontWeight.w600, color: Pal.muted, spacing: 0.4)),
+        padding: const EdgeInsets.fromLTRB(6, 26, 6, 10),
+        child: Text(t, style: pixel(10, color: Pal.muted)),
       );
 
-  Widget _group(List<Widget> children) => Container(
+  Widget _group(List<Widget> rows) => Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
             color: Pal.surface,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: Pal.line)),
         child: Material(
-            type: MaterialType.transparency,
-            child: Column(children: children)),
+          type: MaterialType.transparency,
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0)
+                const Divider(height: 1, thickness: 1, color: Pal.line, indent: 62),
+              rows[i],
+            ],
+          ]),
+        ),
       );
 
-  Widget _info(IconData icon, String title, String sub) => ListTile(
-        leading: Icon(icon, color: Pal.ink),
-        title: Text(title, style: ui(16, weight: FontWeight.w600)),
-        subtitle: Text(sub, style: ui(13, color: Pal.muted, height: 1.35)),
+  Widget _icon(IconData i, Color c) => Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+            color: alpha(c, 0.14), borderRadius: BorderRadius.circular(10)),
+        child: Icon(i, size: 19, color: c),
       );
+
+  Widget _row(IconData icon, Color col, String title, String sub,
+      {Widget? trailing, VoidCallback? onTap}) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Row(children: [
+          _icon(icon, col),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: ui(16, weight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(height: 2),
+                Text(sub, style: ui(13, color: Pal.muted, height: 1.3)),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 10), trailing],
+        ]),
+      ),
+    );
+  }
+
+  Widget _toggle(String key, IconData icon, Color col, String title, String sub,
+      {Future<bool> Function(bool)? guard}) {
+    final on = store.flag(key);
+    return _row(icon, col, title, sub,
+        onTap: () async {
+          final next = !on;
+          if (guard != null && !await guard(next)) return;
+          haptic(store.flag('haptics'));
+          store.put(key, next);
+        },
+        trailing: Switch(
+          value: on,
+          onChanged: (v) async {
+            if (guard != null && !await guard(v)) return;
+            haptic(store.flag('haptics'));
+            store.put(key, v);
+          },
+        ));
+  }
+
+  Widget _cycle(String key, IconData icon, Color col, String title, String sub,
+      List<Object> values, String Function(Object) label) {
+    final cur = store.settings[key] ?? defaultSettings[key]!;
+    final i = values.indexWhere((v) => v.toString() == cur.toString());
+    void next() {
+      haptic(store.flag('haptics'));
+      store.put(key, values[(i + 1) % values.length]);
+    }
+
+    return _row(icon, col, title, sub,
+        onTap: next,
+        trailing: GestureDetector(
+          onTap: next,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: Container(
+              key: ValueKey(cur.toString()),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Pal.surface2,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Pal.line),
+              ),
+              child: Text(label(cur), style: pixel(10)),
+            ),
+          ),
+        ));
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-          children: [
-            Text('Settings',
-                style: ui(34,
-                    weight: FontWeight.w800, color: Colors.white, spacing: -1)),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F1A14),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0x556FF0A8)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Private by design',
-                      style: ui(18, weight: FontWeight.w800, color: Colors.white)),
-                  const SizedBox(height: 6),
-                  Text(
-                      'COUNTER has no internet permission, so Android itself stops it from sending anything anywhere. Your cards live only on this phone.',
-                      style: ui(14, color: Pal.ink, height: 1.4)),
-                  const SizedBox(height: 10),
-                  Text('INTERNET PERMISSION: NONE · 0 TRACKERS',
-                      style: pixel(10, color: const Color(0xFF6FF0A8))),
-                ],
-              ),
-            ),
-            _section('Your colour'),
-            _group([
-              Padding(
+      builder: (context, _) {
+        const blue = Color(0xFF5B8DEF);
+        const amber = Color(0xFFF2A33A);
+        const green = Color(0xFF4FB286);
+        const violet = Color(0xFF9B7BEA);
+        const teal = Color(0xFF2AF5D0);
+        final ttb = store.medianTtb;
+        return SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            children: [
+              Text('Settings',
+                  style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
+              const SizedBox(height: 14),
+              Container(
                 padding: const EdgeInsets.all(16),
-                child: ColorWheel(
-                  value: store.accent,
-                  size: 150,
-                  compact: true,
-                  onChanged: store.setAccent,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F1A14),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: alpha(Pal.good, 0.35)),
                 ),
+                child: Row(children: [
+                  _icon(Icons.shield_outlined, Pal.good),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Private by design',
+                            style: ui(16, weight: FontWeight.w800, color: Colors.white)),
+                        const SizedBox(height: 3),
+                        Text('INTERNET PERMISSION: NONE · 0 TRACKERS',
+                            style: pixel(8, color: Pal.good)),
+                      ],
+                    ),
+                  ),
+                ]),
               ),
-            ]),
-            _section('Your member card'),
-            MemberCard(
-              color: store.accent,
-              name: store.memberName,
-              signature: store.signature,
-              since: store.memberSince == 0
-                  ? DateTime.now()
-                  : DateTime.fromMillisecondsSinceEpoch(store.memberSince),
-            ),
-            _section('At the counter'),
-            _group([
-              _info(Icons.light_mode_outlined, 'Brightness goes to max',
-                  'In full screen, so scanners read it first time.'),
-              _info(Icons.screen_lock_portrait_outlined, 'Screen stays awake',
-                  'Until you leave full screen.'),
-              _info(Icons.touch_app_outlined, 'Hold a card for options',
-                  'Edit or delete it.'),
-            ]),
-            _section('Data'),
-            _group([
-              _info(Icons.inventory_2_outlined, '${store.cards.length} cards',
-                  'Stored on this phone only.'),
-              ListTile(
-                leading: const Icon(Icons.delete_forever_outlined, color: Pal.warn),
-                title: Text('Erase everything',
-                    style: ui(16, weight: FontWeight.w600, color: Pal.warn)),
-                subtitle: Text('Deletes every card and starts setup again.',
-                    style: ui(13, color: Pal.muted)),
-                onTap: () async {
+
+              _section('YOUR MEMBER CARD'),
+              MemberCard(
+                p: MemberProfile(
+                  color: store.accent,
+                  name: store.memberName,
+                  signature: store.signature,
+                  since: store.memberSince == 0
+                      ? DateTime.now()
+                      : DateTime.fromMillisecondsSinceEpoch(store.memberSince),
+                  dob: store.dob == 0 ? null : DateTime.fromMillisecondsSinceEpoch(store.dob),
+                  city: store.city,
+                  avatar: store.avatar,
+                  pattern: store.pattern,
+                ),
+                animate: store.flag('motion'),
+              ),
+              const SizedBox(height: 10),
+              SoftButton(
+                label: 'Edit member card',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => ProfilePage(store: store))),
+              ),
+
+              _section('VIEW'),
+              _group([
+                _cycle('layout', Icons.grid_view_rounded, Pal.ink, 'Home layout',
+                    'Minimal hides the line under each card', const ['data', 'minimal'],
+                    (v) => v.toString().toUpperCase()),
+                _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
+                    'The app opens straight into search with the keyboard up'),
+              ]),
+
+              _section('AT THE COUNTER'),
+              _group([
+                _toggle('brightness', Icons.light_mode_outlined, amber, 'Max brightness',
+                    'When a card is open full screen'),
+                _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
+                    'Until you leave the card'),
+                _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
+                    'A tap you feel on every action'),
+                _cycle('rotate', Icons.screen_rotation_alt_rounded, amber, 'Rotate barcode',
+                    'Turns long barcodes sideways so they are bigger', const ['off', 'on'],
+                    (v) => v.toString().toUpperCase()),
+                _cycle('quiet', Icons.crop_free_rounded, amber, 'Quiet zone',
+                    'White margin around the barcode. Scanners need it',
+                    const [8, 16, 24, 32], (v) => '$v PX'),
+              ]),
+
+              _section('PRIVACY'),
+              _group([
+                _toggle('lock', Icons.lock_outline_rounded, blue, 'App lock',
+                    'Fingerprint, face or phone PIN to open', guard: (v) async {
+                  final ok = await authenticate(
+                      v ? 'Turn on app lock' : 'Turn off app lock');
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('COULD NOT CONFIRM IT WAS YOU')));
+                  }
+                  return ok;
+                }),
+                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
+                    'Blur card numbers until you tap them'),
+              ]),
+
+              _section('LOOK & FEEL'),
+              _group([
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ColorWheel(
+                    value: store.accent,
+                    size: 150,
+                    compact: true,
+                    onChanged: store.setAccent,
+                  ),
+                ),
+                _toggle('motion', Icons.animation_rounded, violet, 'Animations',
+                    'Drifting gradients, springs and transitions'),
+                _toggle('blur', Icons.blur_on_rounded, violet, 'Blur',
+                    'Behind search, and on cards that are not open'),
+                _toggle('dither', Icons.grain_rounded, violet, 'Pixel dither',
+                    'A fine pixel grid over every gradient'),
+              ]),
+
+              _section('POWER USER'),
+              _group([
+                _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
+                    'Type / in search to run actions'),
+                _toggle('raw', Icons.data_object_rounded, teal, 'Show raw data',
+                    'Exact values, timestamps and IDs on every card'),
+                _toggle('measure', Icons.timer_outlined, teal, 'Time to barcode',
+                    ttb == null
+                        ? 'Times app open to barcode. Never leaves the phone'
+                        : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
+                _row(Icons.list_alt_rounded, teal, 'Usage log',
+                    'Every time a card was shown, kept on this phone',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => UsageLogPage(store: store)))),
+              ]),
+
+              _section('DATA'),
+              _group([
+                _row(Icons.copy_all_rounded, green, 'Copy everything as CSV',
+                    'Paste it into Notes or a spreadsheet as a backup',
+                    onTap: act.copyCsv),
+                _row(Icons.delete_forever_outlined, Pal.warn, 'Erase everything',
+                    'Deletes every card and starts setup again', onTap: () async {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (d) => AlertDialog(
-                      title: Text('Erase everything?',
-                          style: ui(20, weight: FontWeight.w800)),
+                      title: Text('ERASE EVERYTHING?', style: pixel(13)),
                       content: Text(
-                          'Every card is deleted from this phone. There is no backup, so this cannot be undone.',
+                          'Every card is deleted from this phone. There is no cloud copy, so this cannot be undone.',
                           style: ui(15, color: Pal.muted)),
                       actions: [
                         TextButton(
@@ -121,21 +283,228 @@ class SettingsPage extends StatelessWidget {
                             child: const Text('Cancel')),
                         TextButton(
                             onPressed: () => Navigator.pop(d, true),
-                            child: Text('Erase',
-                                style: ui(15, color: Pal.warn))),
+                            child: Text('Erase', style: ui(15, color: Pal.warn))),
                       ],
                     ),
                   );
                   if (ok == true) await store.eraseEverything();
-                },
-              ),
-            ]),
-            const SizedBox(height: 28),
-            Text('COUNTER 1.0 · open source · GPL-3.0',
-                textAlign: TextAlign.center, style: ui(12, color: Pal.faint)),
-          ],
-        ),
+                }),
+              ]),
+              const SizedBox(height: 28),
+              Center(
+                  child: PixelArt(avatars[store.avatar % avatars.length],
+                      size: 28, ink: Pal.faint)),
+              const SizedBox(height: 8),
+              Text('COUNTER 1.0 · OPEN SOURCE · GPL-3.0',
+                  textAlign: TextAlign.center, style: pixel(9, color: Pal.faint)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Edit the member card after onboarding.
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key, required this.store});
+  final Store store;
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  late final _name = TextEditingController(text: widget.store.memberName);
+  late final _city = TextEditingController(text: widget.store.city);
+  late int _dob = widget.store.dob;
+  late int _avatar = widget.store.avatar;
+  late String _pattern = widget.store.pattern;
+  late Set<int> _sig = Set.of(widget.store.signature);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _city.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final s = widget.store;
+    await s.saveProfile(
+      accent: s.accent,
+      name: _name.text,
+      signature: _sig,
+      dob: _dob,
+      city: _city.text,
+      avatar: _avatar,
+      pattern: _pattern,
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.store;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('MEMBER CARD'),
+        actions: [
+          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: s.accent))),
+        ],
       ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+        children: [
+          MemberCard(
+            p: MemberProfile(
+              color: s.accent,
+              name: _name.text,
+              signature: _sig,
+              since: s.memberSince == 0
+                  ? DateTime.now()
+                  : DateTime.fromMillisecondsSinceEpoch(s.memberSince),
+              dob: _dob == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_dob),
+              city: _city.text,
+              avatar: _avatar,
+              pattern: _pattern,
+            ),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _name,
+            onChanged: (_) => setState(() {}),
+            style: ui(18, weight: FontWeight.w700, color: Colors.white),
+            decoration: const InputDecoration(labelText: 'NAME'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _city,
+            onChanged: (_) => setState(() {}),
+            style: ui(17, color: Colors.white),
+            decoration: const InputDecoration(labelText: 'CITY (OPTIONAL)'),
+          ),
+          const SizedBox(height: 12),
+          SoftButton(
+            label: _dob == 0
+                ? 'Add your birthday'
+                : 'Birthday: ${dateLabel(DateTime.fromMillisecondsSinceEpoch(_dob))}',
+            onPressed: () async {
+              final d = await showDatePicker(
+                context: context,
+                initialDate: _dob == 0
+                    ? DateTime(2008, 1, 1)
+                    : DateTime.fromMillisecondsSinceEpoch(_dob),
+                firstDate: DateTime(1920),
+                lastDate: DateTime.now(),
+              );
+              if (d != null) setState(() => _dob = d.millisecondsSinceEpoch);
+            },
+          ),
+          const SizedBox(height: 20),
+          Text('AVATAR', style: pixel(10, color: Pal.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < avatars.length; i++)
+              Pressable(
+                onTap: () => setState(() => _avatar = i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 64,
+                  height: 64,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _avatar == i ? alpha(s.accent, 0.2) : Pal.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: _avatar == i ? s.accent : Pal.line, width: _avatar == i ? 2 : 1),
+                  ),
+                  child: PixelArt(avatars[i], size: 40, ink: Pal.ink),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 20),
+          Text('PATTERN', style: pixel(10, color: Pal.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final p in cardPatterns)
+              Pressable(
+                onTap: () => setState(() => _pattern = p),
+                child: Container(
+                  width: 100,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                        color: _pattern == p ? Colors.white : Colors.transparent, width: 2),
+                  ),
+                  child: LiveGradient(
+                    a: s.accent,
+                    b: partnerOf(s.accent),
+                    pattern: p,
+                    animate: false,
+                    borderRadius: 12,
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Text(p.toUpperCase(), style: pixel(8, color: onColor(s.accent))),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 20),
+          Row(children: [
+            Expanded(child: Text('SIGNATURE', style: pixel(10, color: Pal.muted))),
+            TextButton(onPressed: () => setState(() => _sig = {}), child: const Text('Clear')),
+          ]),
+          SignaturePad(cells: _sig, onChanged: (v) => setState(() => _sig = v)),
+          const SizedBox(height: 24),
+          BigButton(label: 'Save', color: s.accent, onPressed: _save),
+        ],
+      ),
+    );
+  }
+}
+
+class UsageLogPage extends StatelessWidget {
+  const UsageLogPage({super.key, required this.store});
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) {
+    final log = store.usage;
+    return Scaffold(
+      appBar: AppBar(title: const Text('USAGE LOG')),
+      body: log.isEmpty
+          ? Center(child: Text('NOTHING SHOWN YET', style: pixel(11, color: Pal.muted)))
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+              itemCount: log.length,
+              itemBuilder: (context, i) {
+                final e = log[i];
+                final d = DateTime.fromMillisecondsSinceEpoch(e.value);
+                return Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: Pal.line))),
+                  child: Row(children: [
+                    CardChip(type: e.key.type, a: e.key.main, b: e.key.second, size: 30),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: Text(e.key.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ui(15, weight: FontWeight.w600))),
+                    Text(
+                        '${typeOf(e.key.type).tag} · ${dateLabel(d)} ${two(d.hour)}:${two(d.minute)}',
+                        style: pixel(8, color: Pal.muted)),
+                  ]),
+                );
+              },
+            ),
     );
   }
 }

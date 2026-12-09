@@ -2,9 +2,10 @@ import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
 
-/// Colours used everywhere. OLED black ground, one accent the user picks.
+/// HUD palette. OLED black ground, cream ink, one accent the user picks.
 class Pal {
   static const bg = Color(0xFF000000);
+  static const panel = Color(0xFF0B0A0D);
   static const surface = Color(0xFF141218);
   static const surface2 = Color(0xFF1A1820);
   static const line = Color(0xFF2A2733);
@@ -12,10 +13,10 @@ class Pal {
   static const muted = Color(0xFF9C988F);
   static const faint = Color(0xFF6F6B66);
   static const warn = Color(0xFFFF8A8F);
+  static const good = Color(0xFF6FF0A8);
 }
 
-/// Readable text. Inter Tight is a variable font, so the weight is sent as
-/// a font variation as well as a normal weight.
+/// Readable text (names, notes, sentences). Inter Tight, variable weight.
 TextStyle ui(double size,
     {FontWeight weight = FontWeight.w500,
     Color color = Pal.ink,
@@ -34,13 +35,26 @@ TextStyle ui(double size,
   );
 }
 
-/// Pixel font. Only for the card itself: IDs, numbers, the wordmark.
-TextStyle pixel(double size, {Color color = Colors.white, double? spacing}) {
+/// Pixel caps for labels, tags and buttons (Silkscreen).
+TextStyle pixel(double size,
+    {Color color = Pal.ink, double? spacing, double? height}) {
   return TextStyle(
       fontFamily: 'Silkscreen',
       fontSize: size,
       color: color,
-      letterSpacing: spacing);
+      letterSpacing: spacing,
+      height: height);
+}
+
+/// Terminal digits for big numbers and the clock (VT323).
+TextStyle mono(double size,
+    {Color color = Pal.ink, double? spacing, double? height}) {
+  return TextStyle(
+      fontFamily: 'VT323',
+      fontSize: size,
+      color: color,
+      letterSpacing: spacing,
+      height: height ?? 1);
 }
 
 ThemeData buildTheme(Color accent) {
@@ -49,7 +63,7 @@ ThemeData buildTheme(Color accent) {
     onPrimary: onColor(accent),
     secondary: accent,
     onSecondary: onColor(accent),
-    surface: Pal.bg,
+    surface: Pal.panel,
     onSurface: Pal.ink,
   );
   return ThemeData(
@@ -63,57 +77,49 @@ ThemeData buildTheme(Color accent) {
       surfaceTintColor: Colors.transparent,
       foregroundColor: Pal.ink,
       elevation: 0,
-      titleTextStyle: ui(17, weight: FontWeight.w800, color: Colors.white),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: const Color(0xFF0E0D11),
-      indicatorColor: Pal.ink,
-      surfaceTintColor: Colors.transparent,
-      height: 72,
-      labelTextStyle: WidgetStateProperty.resolveWith((states) => ui(12,
-          weight: states.contains(WidgetState.selected)
-              ? FontWeight.w800
-              : FontWeight.w500,
-          color: states.contains(WidgetState.selected)
-              ? Colors.white
-              : Pal.muted)),
-      iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-          color: states.contains(WidgetState.selected)
-              ? Colors.black
-              : Pal.muted)),
+      titleTextStyle: pixel(14, color: Pal.ink),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Pal.surface,
+      fillColor: Pal.panel,
       hintStyle: ui(16, color: Pal.faint),
-      labelStyle: ui(14, color: Pal.muted),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      labelStyle: pixel(11, color: Pal.muted),
+      floatingLabelStyle: pixel(11, color: accent),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: Pal.line)),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: Pal.line)),
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Pal.ink, width: 1.5)),
+          borderRadius: BorderRadius.circular(4),
+          borderSide: BorderSide(color: accent, width: 1.5)),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Pal.surface2,
-      contentTextStyle: ui(15),
+      contentTextStyle: pixel(12),
       behavior: SnackBarBehavior.floating,
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: Pal.surface),
+    dialogTheme: const DialogThemeData(
+        backgroundColor: Pal.panel,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(6)),
+            side: BorderSide(color: Pal.line))),
     bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Pal.surface, surfaceTintColor: Colors.transparent),
+        backgroundColor: Pal.panel, surfaceTintColor: Colors.transparent),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? Colors.black : Pal.muted),
+      trackColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? accent : Pal.surface2),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+          s.contains(WidgetState.selected) ? accent : Pal.line),
+    ),
   );
 }
 
 // ---------- colour helpers ----------
-
-Color fromHsl(double h, double s, double l) => HSLColor.fromAHSL(
-        1, ((h % 360) + 360) % 360, s.clamp(0.0, 1.0), l.clamp(0.0, 1.0))
-    .toColor();
 
 String hexOf(Color c) =>
     '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
@@ -124,8 +130,7 @@ Color? parseHex(String s) {
   return Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
 }
 
-/// The automatic second colour of a card: a little further round the wheel
-/// and a touch lighter.
+/// Automatic second colour: further round the wheel and a touch lighter.
 Color partnerOf(Color c) {
   final h = HSLColor.fromColor(c);
   return h
@@ -138,15 +143,66 @@ Color partnerOf(Color c) {
 Color onColor(Color c) =>
     c.computeLuminance() > 0.18 ? Colors.black : Colors.white;
 
-Color alpha(Color c, double a) => c.withAlpha((a * 255).round().clamp(0, 255));
+Color alpha(Color c, double a) =>
+    c.withAlpha((a * 255).round().clamp(0, 255));
 
-/// The 'alive' gradient used on card headers and the onboarding bloom.
-Gradient cardGradient(Color a, Color b, {double t = 0}) {
-  final dx = 0.25 * (t - 0.5);
+/// Cashew-style 'alive' gradient. t (0..1) slowly moves the light around.
+Gradient cardGradient(Color a, Color b, {double t = 0.5}) {
+  final dx = 0.6 * (t - 0.5);
   return RadialGradient(
-    center: Alignment(-0.7 + dx, -0.8 + dx),
-    radius: 1.4,
-    colors: [a, Color.lerp(a, b, 0.6)!, alpha(b, 0.7)],
+    center: Alignment(-0.75 + dx, -0.85 + dx * 0.7),
+    radius: 1.5,
+    colors: [a, Color.lerp(a, b, 0.65)!, alpha(b, 0.8)],
     stops: const [0, 0.55, 1],
   );
+}
+
+// ---------- formatting ----------
+
+const monthsShort = [
+  'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+  'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'
+];
+const daysShort = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+String two(int n) => n.toString().padLeft(2, '0');
+
+String dateLabel(DateTime d) =>
+    '${d.day} ${monthsShort[d.month - 1]} ${d.year}';
+
+String dateTimeLabel(DateTime d) =>
+    '${daysShort[d.weekday - 1]} ${d.day} ${monthsShort[d.month - 1]} · ${two(d.hour)}:${two(d.minute)}';
+
+String groupDigits(num n) {
+  final neg = n < 0;
+  final s = n.abs().round().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return neg ? '-$b' : b.toString();
+}
+
+String aed(num v) => 'AED ${v.toStringAsFixed(2)}';
+
+/// Days from today until d (negative if past), by calendar day.
+int daysUntil(DateTime d) {
+  final now = DateTime.now();
+  final a = DateTime(now.year, now.month, now.day);
+  final b = DateTime(d.year, d.month, d.day);
+  return b.difference(a).inDays;
+}
+
+String inDays(int n) {
+  if (n == 0) return 'TODAY';
+  if (n == 1) return 'TOMORROW';
+  if (n < 0) return '${-n}D AGO';
+  return 'IN ${n}D';
+}
+
+String countdown(Duration d) {
+  if (d.isNegative) return '00:00:00';
+  final h = d.inHours;
+  return '${two(h)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
 }

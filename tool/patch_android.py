@@ -54,23 +54,24 @@ def patch_gradle():
 MAIN_ACTIVITY = """package {pkg}
 
 import android.view.WindowManager
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {{
+class MainActivity : FlutterFragmentActivity() {{
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "counter/screen")
             .setMethodCallHandler {{ call, result ->
                 when (call.method) {{
                     "counterMode" -> {{
-                        val on = call.arguments as? Boolean ?: false
+                        val bright = call.argument<Boolean>("bright") ?: false
+                        val awake = call.argument<Boolean>("awake") ?: false
                         val lp = window.attributes
                         lp.screenBrightness =
-                            if (on) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            if (bright) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                         window.attributes = lp
-                        if (on) {{
+                        if (awake) {{
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         }} else {{
                             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -1,3 +1,5 @@
+import 'dart:ui' as dui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,26 +32,87 @@ class CounterApp extends StatelessWidget {
         title: 'COUNTER',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(store.accent),
-        home: _Root(store: store),
+        home: Root(store: store),
       ),
     );
   }
 }
 
-class _Root extends StatelessWidget {
-  const _Root({required this.store});
+/// Shows onboarding until it's done, then the app. When onboarding finishes
+/// it stays on top for a moment and dissolves (blur, zoom, fade) into the
+/// home screen underneath: the retro terminal morphs into the modern app.
+class Root extends StatefulWidget {
+  const Root({super.key, required this.store});
   final Store store;
+
+  @override
+  State<Root> createState() => _RootState();
+}
+
+class _RootState extends State<Root> with SingleTickerProviderStateMixin {
+  late final AnimationController _out = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+  bool _leaving = false;
+
+  Store get store => widget.store;
+
+  @override
+  void dispose() {
+    _out.dispose();
+    super.dispose();
+  }
+
+  Future<void> _done(bool addFirst) async {
+    store.pendingAdd = addFirst;
+    setState(() => _leaving = true);
+    await store.completeOnboarding();
+    await _out.forward(from: 0);
+    if (mounted) setState(() => _leaving = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => AnimatedSwitcher(
-        duration: const Duration(milliseconds: 500),
-        child: store.onboarded
-            ? HomeShell(key: const ValueKey('home'), store: store)
-            : Onboarding(key: const ValueKey('onboarding'), store: store),
-      ),
+      builder: (context, _) {
+        final showHome = store.onboarded;
+        final showOnboarding = !store.onboarded || _leaving;
+        return Stack(children: [
+          if (showHome)
+            KeyedSubtree(
+              key: const ValueKey('home'),
+              child: Positioned.fill(child: HomeShell(store: store)),
+            ),
+          if (showOnboarding)
+            KeyedSubtree(
+              key: const ValueKey('onboarding'),
+              child: Positioned.fill(
+                child: AnimatedBuilder(
+                  animation: _out,
+                  builder: (context, child) {
+                    final v = Curves.easeInCubic.transform(_out.value);
+                    return IgnorePointer(
+                      ignoring: _leaving,
+                      child: Opacity(
+                        opacity: (1 - v).clamp(0.0, 1.0),
+                        child: Transform.scale(
+                          scale: 1 + 0.12 * v,
+                          child: ImageFiltered(
+                            enabled: v > 0.01,
+                            imageFilter: dui.ImageFilter.blur(
+                                sigmaX: 24 * v, sigmaY: 24 * v),
+                            child: child,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: Onboarding(store: store, onDone: _done),
+                ),
+              ),
+            ),
+        ]);
+      },
     );
   }
 }
