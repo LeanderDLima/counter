@@ -80,6 +80,12 @@ String? alertOf(CardItem c) {
         if (d < 0) return 'OVERDUE';
         if (d <= 3) return 'DUE ${inDays(d)}';
       }
+      final ie = c.date('idExpiry');
+      if (ie != null) {
+        final d = daysUntil(ie);
+        if (d < 0) return 'ID EXPIRED';
+        if (d <= 30) return 'ID EXPIRES ${inDays(d)}';
+      }
       return null;
     default:
       return null;

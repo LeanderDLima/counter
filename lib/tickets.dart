@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'add_card.dart';
 import 'card_view.dart';
 import 'pixel.dart';
+import 'seats.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'types.dart';
@@ -79,8 +80,21 @@ class _TicketsPageState extends State<TicketsPage> {
                 ],
                 if (past.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text('FILED AWAY', style: pixel(10, color: Pal.muted)),
+                  Row(children: [
+                    Expanded(child: Text('FILED AWAY · ${past.length}', style: pixel(10, color: Pal.muted))),
+                    GestureDetector(
+                      onTap: () => store.put('scrapbook', !store.flag('scrapbook')),
+                      child: Text(store.flag('scrapbook') ? 'LIST' : 'SCRAPBOOK',
+                          style: pixel(9, color: store.accent)),
+                    ),
+                  ]),
                   const SizedBox(height: 10),
+                  if (store.flag('scrapbook'))
+                    Wrap(spacing: 10, runSpacing: 14, children: [
+                      for (var i = 0; i < past.length; i++)
+                        _MiniStub(store: store, c: past[i], tilt: (i % 3 - 1) * 0.04),
+                    ]),
+                  if (!store.flag('scrapbook'))
                   for (final c in past)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -128,7 +142,7 @@ class _TicketsPageState extends State<TicketsPage> {
   Widget _empty(BuildContext context, Store store) {
     return Column(children: [
       const SizedBox(height: 30),
-      PixelArt(cardTypes[5].art, size: 140, ink: Pal.ink, accent: store.accent),
+      PixelArt(kindArt["movie"]!, size: 140, ink: Pal.ink, accent: store.accent),
       const SizedBox(height: 16),
       Text('No tickets yet',
           style: ui(24, weight: FontWeight.w800, color: Colors.white)),
@@ -165,6 +179,8 @@ class _Stub extends StatelessWidget {
                 : countdown(d);
     return Pressable(
       onTap: () => openCard(context, store, c),
+      child: ClipPath(
+      clipper: const TicketClipper(notchY: 157, radius: 24, notch: 9),
       child: Column(children: [
         SizedBox(
           height: 150,
@@ -174,7 +190,7 @@ class _Stub extends StatelessWidget {
             pattern: c.s('pattern', 'dots'),
             dither: store.flag('dither'),
             animate: store.flag('motion'),
-            borderRadius: 24,
+            borderRadius: 0,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(children: [
@@ -202,20 +218,17 @@ class _Stub extends StatelessWidget {
                     ],
                   ),
                 ),
-                PixelArt(cardTypes[5].art, size: 64, ink: fg, accent: fg),
+                PixelArt(ticketArt(c), size: 64, ink: fg, accent: fg),
               ]),
             ),
           ),
         ),
-        // perforation
-        SizedBox(
+        // perforation (the holes are cut out by the clipper)
+        Container(
           height: 14,
+          color: Pal.surface,
           child: Row(children: [
-            Container(
-                width: 14,
-                height: 14,
-                decoration: const BoxDecoration(
-                    color: Colors.black, shape: BoxShape.circle)),
+            const SizedBox(width: 16),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) => Row(
@@ -227,20 +240,12 @@ class _Stub extends StatelessWidget {
                 ),
               ),
             ),
-            Container(
-                width: 14,
-                height: 14,
-                decoration: const BoxDecoration(
-                    color: Colors.black, shape: BoxShape.circle)),
+            const SizedBox(width: 16),
           ]),
         ),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-          decoration: BoxDecoration(
-            color: Pal.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: alpha(c.main, 0.4)),
-          ),
+          color: Pal.surface,
           child: Row(children: [
             Expanded(
               child: Column(
@@ -259,6 +264,73 @@ class _Stub extends StatelessWidget {
           ]),
         ),
       ]),
+      ),
+    );
+  }
+}
+
+
+/// A small kept stub for the scrapbook, slightly askew like it was taped in.
+class _MiniStub extends StatelessWidget {
+  const _MiniStub({required this.store, required this.c, required this.tilt});
+  final Store store;
+  final CardItem c;
+  final double tilt;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = c.date('when');
+    final fg = onColor(c.main);
+    return Transform.rotate(
+      angle: tilt,
+      child: Pressable(
+        onTap: () => openCard(context, store, c),
+        child: SizedBox(
+          width: (MediaQuery.of(context).size.width - 42) / 2,
+          height: 150,
+          child: ClipPath(
+            clipper: const TicketClipper(notchY: 104, radius: 16, notch: 7),
+            child: Column(children: [
+              SizedBox(
+                height: 104,
+                child: LiveGradient(
+                  a: c.main,
+                  b: c.second,
+                  pattern: c.s('pattern', 'dots'),
+                  animate: false,
+                  borderRadius: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      PixelArt(ticketArt(c), size: 26, ink: fg, accent: fg),
+                      const Spacer(),
+                      Text(c.name.toUpperCase(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: mono(22, color: fg, height: 0.95)),
+                    ]),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  color: const Color(0xFFFBF3E4),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(w == null ? '' : dateLabel(w).toUpperCase(),
+                        style: pixel(7, color: Colors.black)),
+                    Text(seatListOf(c).isEmpty ? (c.s('venue')) : seatListOf(c).join(' '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: pixel(7, color: const Color(0xFF6F6B66))),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

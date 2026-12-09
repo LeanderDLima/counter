@@ -170,8 +170,20 @@ String two(int n) => n.toString().padLeft(2, '0');
 String dateLabel(DateTime d) =>
     '${d.day} ${monthsShort[d.month - 1]} ${d.year}';
 
+/// Set from settings: 24-hour clock or AM/PM.
+bool clock24 = true;
+
+/// Set from settings: the currency label shown next to money.
+String currencyLabel = 'AED';
+
+String clockLabel(DateTime d) {
+  if (clock24) return '${two(d.hour)}:${two(d.minute)}';
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '$h:${two(d.minute)} ${d.hour < 12 ? 'AM' : 'PM'}';
+}
+
 String dateTimeLabel(DateTime d) =>
-    '${daysShort[d.weekday - 1]} ${d.day} ${monthsShort[d.month - 1]} · ${two(d.hour)}:${two(d.minute)}';
+    '${daysShort[d.weekday - 1]} ${d.day} ${monthsShort[d.month - 1]} · ${clockLabel(d)}';
 
 String groupDigits(num n) {
   final neg = n < 0;
@@ -184,7 +196,7 @@ String groupDigits(num n) {
   return neg ? '-$b' : b.toString();
 }
 
-String aed(num v) => 'AED ${v.toStringAsFixed(2)}';
+String aed(num v) => '$currencyLabel ${v.toStringAsFixed(2)}';
 
 /// Days from today until d (negative if past), by calendar day.
 int daysUntil(DateTime d) {

@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'faces.dart';
 import 'files.dart';
 import 'pixel.dart';
 import 'sounds.dart';
 import 'stamps.dart';
 import 'scan.dart';
+import 'seats.dart';
+import 'backup.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -68,11 +71,12 @@ class _AddCardPageState extends State<AddCardPage> {
   final _code = TextEditingController();
   final _note = TextEditingController();
   final Map<String, TextEditingController> _f = {
-    for (final k in [
+    for (final k in <String>{
       'points', 'rate', 'goal', 'goalLabel', 'stamps', 'total', 'reward',
-      'plan', 'balance', 'pin', 'dueLabel', 'venue', 'seats', 'runtime',
-      'admit', 'format2', 'screen', 'rating', 'bookedBy'
-    ])
+      'plan', 'balance', 'pin', 'dueLabel', 'earn', 'tier', 'fee', 'guests',
+      'hours', 'where', 'issuer', 'memberPlan',
+      ...ticketFieldKeys,
+    })
       k: TextEditingController()
   };
   final Map<String, DateTime?> _dates = {};
@@ -81,6 +85,9 @@ class _AddCardPageState extends State<AddCardPage> {
   Color? _second;
   String _slot = 'main';
   String _pattern = 'dots';
+  String _finish = 'gradient';
+  String _font = 'modern';
+  String _corners = 'round';
   String _iconMode = 'type'; // type | draw | picture
   List<String> _iconRows = List.filled(12, '............');
   List<int>? _pix;
@@ -88,7 +95,11 @@ class _AddCardPageState extends State<AddCardPage> {
   String _logo = '';
   int? _codeInk;
   int _codePaper = 0xFFFFFFFF;
+  bool _codeGuard = true;
+  String? _wheel; // which code colour the wheel edits: ink | paper
   late final String _id = widget.editing?.id ?? widget.store.newId();
+  String _kind = 'movie';
+  List<String> _seatList = [];
 
   Store get store => widget.store;
   bool get _editing => widget.editing != null;
@@ -106,12 +117,16 @@ class _AddCardPageState extends State<AddCardPage> {
       _main = e.main;
       _second = e.color2 != null ? Color(e.color2!) : null;
       _pattern = e.s('pattern', 'dots');
+      _finish = e.s('finish', 'gradient');
+      _font = e.s('font', 'modern');
+      _corners = e.s('corners', 'round');
       _stampDesign = e.n('stampDesign', 1).toInt();
       _logo = e.s('logo');
       final ci = e.data['codeInk'];
       if (ci is int) _codeInk = ci;
       final cp = e.data['codePaper'];
       if (cp is int) _codePaper = cp;
+      _codeGuard = e.data['codeGuard'] != false;
       final ic = customIconOf(e);
       final px = pictureOf(e);
       if (px != null) {
@@ -125,9 +140,15 @@ class _AddCardPageState extends State<AddCardPage> {
         final v = e.data[k];
         if (v != null) c.text = v is double && v == v.roundToDouble() ? v.toInt().toString() : v.toString();
       });
-      for (final k in ['expiry', 'renews', 'due', 'when']) {
+      for (final k in ['expiry', 'renews', 'due', 'when', 'idExpiry']) {
         _dates[k] = e.date(k);
       }
+      if (e.type == 'ticket') {
+        _kind = e.s('kind', 'movie');
+        _seatList = seatListOf(e);
+      }
+      // membership 'plan' shares a key with the ticket to-see list
+      if (e.type == 'member') _f['memberPlan']!.text = e.s('plan');
       _step = 1;
     } else {
       _type = widget.type;
@@ -197,11 +218,26 @@ class _AddCardPageState extends State<AddCardPage> {
     final r = await Navigator.of(context).push<ScanResult>(
         MaterialPageRoute<ScanResult>(builder: (_) => const ScanPage()));
     if (r == null || !mounted) return;
+    if (await _maybeShared(r.code)) return;
     HapticFeedback.mediumImpact();
     setState(() {
       _code.text = r.code;
       _format = r.format;
     });
+  }
+
+  /// A COUNTER share code from another phone: add the whole card at once.
+  Future<bool> _maybeShared(String code) async {
+    final c = decodeShared(code, store.newId());
+    if (c == null) return false;
+    await store.upsert(c);
+    HapticFeedback.heavyImpact();
+    sfx('stamp');
+    if (!mounted) return true;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('ADDED ${c.name.toUpperCase()} FROM ANOTHER PHONE')));
+    Navigator.of(context).pop();
+    return true;
   }
 
   Future<void> _fromImage() async {
@@ -214,6 +250,7 @@ class _AddCardPageState extends State<AddCardPage> {
           content: Text('NO BARCODE FOUND. TRY A SHARPER SCREENSHOT OR TYPE IT.')));
       return;
     }
+    if (await _maybeShared(r.code)) return;
     HapticFeedback.mediumImpact();
     setState(() {
       _code.text = r.code;
@@ -282,6 +319,8 @@ class _AddCardPageState extends State<AddCardPage> {
       case 'points':
         putNum('points');
         putNum('rate');
+        putNum('earn');
+        putStr('tier');
         putNum('goal');
         putStr('goalLabel');
         putDate('expiry');
@@ -293,28 +332,46 @@ class _AddCardPageState extends State<AddCardPage> {
         data['stampDesign'] = _stampDesign;
         break;
       case 'member':
-        putStr('plan');
+        final mp = _f['memberPlan']!.text.trim();
+        if (mp.isEmpty) {
+          data.remove('plan');
+        } else {
+          data['plan'] = mp;
+        }
         putDate('renews');
+        putNum('fee');
+        putNum('guests');
+        putStr('hours');
         break;
       case 'gift':
         putNum('balance');
         if (e == null || data['start'] == null) data['start'] = data['balance'] ?? 0;
         putStr('pin');
         putDate('expiry');
+        putStr('where');
         break;
       case 'id':
         putStr('dueLabel');
         putDate('due');
+        putStr('issuer');
+        putDate('idExpiry');
         break;
       case 'ticket':
-        putStr('venue');
-        putStr('seats');
-        putNum('runtime');
-        putNum('admit');
-        putStr('format2');
-        putStr('screen');
-        putStr('rating');
-        putStr('bookedBy');
+        data['kind'] = _kind;
+        const nums = {'runtime', 'admit', 'doors', 'price', 'ads', 'interval'};
+        for (final k in ticketFieldKeys) {
+          if (nums.contains(k)) {
+            putNum(k);
+          } else {
+            putStr(k);
+          }
+        }
+        data['seatList'] = _seatList;
+        if (_seatList.isEmpty) {
+          data.remove('seats');
+        } else {
+          data['seats'] = _seatList.join(' · ');
+        }
         putDate('when');
         if (_logo.isEmpty) {
           data.remove('logo');
@@ -329,7 +386,11 @@ class _AddCardPageState extends State<AddCardPage> {
       data['codeInk'] = _codeInk;
     }
     data['codePaper'] = _codePaper;
+    data['codeGuard'] = _codeGuard;
     data['pattern'] = _pattern;
+    data['finish'] = _finish;
+    data['font'] = _font;
+    data['corners'] = _corners;
     data.remove('icon');
     data.remove('pix');
     if (_iconMode == 'draw' && _iconRows.any((r) => r.contains('#'))) {
@@ -363,9 +424,16 @@ class _AddCardPageState extends State<AddCardPage> {
       final v = _num(k);
       if (v != null) data[k] = v;
     }
-    for (final k in ['reward', 'plan', 'dueLabel', 'venue', 'seats']) {
+    for (final k in ['reward', 'dueLabel', 'venue']) {
       if (_f[k]!.text.trim().isNotEmpty) data[k] = _f[k]!.text.trim();
     }
+    if (_f['memberPlan']!.text.trim().isNotEmpty) data['plan'] = _f['memberPlan']!.text.trim();
+    if (_seatList.isNotEmpty) data['seats'] = _seatList.join(' · ');
+    if (_type == 'ticket') data['kind'] = _kind;
+    data['pattern'] = _pattern;
+    data['finish'] = _finish;
+    data['font'] = _font;
+    data['corners'] = _corners;
     _dates.forEach((k, v) {
       if (v != null) data[k] = v.millisecondsSinceEpoch;
     });
@@ -409,6 +477,12 @@ class _AddCardPageState extends State<AddCardPage> {
                 ),
                 Text(_editing ? 'EDIT CARD' : 'NEW CARD', style: pixel(13)),
                 const Spacer(),
+                if (_editing)
+                  TextButton(
+                    onPressed: _save,
+                    child: Text('SAVE', style: pixel(12, color: _main)),
+                  ),
+                if (!_editing)
                 for (var i = 0; i < _steps.length; i++)
                   GestureDetector(
                     onTap: (i <= _step || _editing) && (i == 0 || _type != null)
@@ -424,6 +498,31 @@ class _AddCardPageState extends State<AddCardPage> {
                   ),
               ]),
             ),
+            if (_editing)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(children: [
+                  for (var i = 1; i < _steps.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => _go(i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          height: 38,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: i == _step ? _main : Pal.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: i == _step ? _main : Pal.line),
+                          ),
+                          child: Text(_steps[i],
+                              style: pixel(9, color: i == _step ? onColor(_main) : Pal.ink)),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
             if (_step > 0) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -457,11 +556,15 @@ class _AddCardPageState extends State<AddCardPage> {
                   Expanded(
                       flex: 2,
                       child: SoftButton(
-                          label: 'Back', height: 58, onPressed: () => _go(_step - 1))),
+                          label: 'Back',
+                          height: 58,
+                          onPressed: _editing && _step == 1
+                              ? () => Navigator.of(context).pop()
+                              : () => _go(_step - 1))),
                   const SizedBox(width: 10),
                   Expanded(
                     flex: 5,
-                    child: _step == 3 || _editing
+                    child: _step == 3
                         ? BigButton(
                             label: _editing ? 'Save changes' : 'Save card',
                             color: _main,
@@ -483,17 +586,14 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   Widget _miniFace(CardItem c) {
-    final fg = onColor(c.main);
+    final fg = faceInk(c);
     final t = typeOf(c.type);
     return SizedBox(
       height: 104,
-      child: LiveGradient(
-        a: c.main,
-        b: c.second,
-        pattern: _pattern,
-        dither: store.flag('dither'),
-        animate: store.flag('motion'),
-        borderRadius: 22,
+      child: CardSurface(
+        card: c,
+        store: store,
+        radius: cornerOf(c, 22),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(children: [
@@ -507,7 +607,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   Text(c.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ui(28, weight: FontWeight.w800, color: fg, spacing: -1)),
+                      style: nameStyle(c, 28, fg)),
                   Text(summaryOf(c),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -517,7 +617,8 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
             customIconOf(c) != null || pictureOf(c) != null
                 ? CardChip.of(c, size: 56)
-                : PixelArt(t.art, size: 56, ink: fg, accent: fg),
+                : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art,
+                    size: 56, ink: fg, accent: fg),
           ]),
         ),
       ),
@@ -747,9 +848,11 @@ class _AddCardPageState extends State<AddCardPage> {
       case 'points':
         fields.addAll([
           _field('points', 'POINTS NOW', hint: '2480', number: true),
-          _field('rate', 'POINTS PER AED 1', hint: '100', number: true),
+          _field('rate', 'POINTS PER $currencyLabel 1', hint: '100', number: true),
           _field('goal', 'NEXT REWARD AT (POINTS)', hint: 'optional', number: true),
           _field('goalLabel', 'REWARD NAME', hint: 'e.g. AED 30 voucher'),
+          _field('earn', 'POINTS YOU EARN PER $currencyLabel 1 SPENT', hint: '1', number: true),
+          _field('tier', 'TIER (OPTIONAL)', hint: 'e.g. Silver, Gold'),
           _dateField('expiry', 'POINTS EXPIRE'),
         ]);
         break;
@@ -790,33 +893,88 @@ class _AddCardPageState extends State<AddCardPage> {
         break;
       case 'member':
         fields.addAll([
-          _field('plan', 'PLAN', hint: 'e.g. Gold, Student'),
+          _field('memberPlan', 'PLAN', hint: 'e.g. Gold, Student'),
           _dateField('renews', 'RENEWS ON'),
+          _field('fee', 'MONTHLY FEE ($currencyLabel)', hint: 'for cost per visit', number: true),
+          _field('guests', 'GUEST PASSES LEFT', hint: 'optional', number: true),
+          _field('hours', 'OPENING HOURS', hint: 'e.g. 6:00 to 23:00'),
         ]);
         break;
       case 'gift':
         fields.addAll([
-          _field('balance', 'BALANCE (AED)', hint: '200', number: true),
+          _field('balance', 'BALANCE ($currencyLabel)', hint: '200', number: true),
           _field('pin', 'PIN (OPTIONAL)', hint: 'hidden until you tap'),
           _dateField('expiry', 'VALID UNTIL'),
+          _field('where', 'WORKS AT', hint: 'e.g. Any Majid Al Futtaim mall'),
         ]);
         break;
       case 'id':
         fields.addAll([
           _field('dueLabel', "WHAT'S DUE (OPTIONAL)", hint: 'e.g. 2 books'),
           _dateField('due', 'DUE DATE'),
+          _field('issuer', 'ISSUED BY', hint: 'e.g. Dubai Public Library'),
+          _dateField('idExpiry', 'THE CARD EXPIRES'),
         ]);
         break;
       case 'ticket':
+        final kind = ticketKinds.firstWhere((k) => k.id == _kind,
+            orElse: () => ticketKinds.first);
         fields.addAll([
+          Text('WHAT KIND OF TICKET?', style: pixel(11, color: Pal.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final k in ticketKinds)
+              GestureDetector(
+                onTap: () {
+                  haptic(store.flag('haptics'));
+                  setState(() => _kind = k.id);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _kind == k.id ? _main : Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _kind == k.id ? _main : Pal.line),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(k.icon, size: 18, color: _kind == k.id ? onColor(_main) : Pal.ink),
+                    const SizedBox(width: 6),
+                    Text(k.label,
+                        style: pixel(9, color: _kind == k.id ? onColor(_main) : Pal.ink)),
+                  ]),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 16),
           _dateField('when', 'DATE & TIME', withTime: true),
           _field('venue', 'VENUE', hint: 'e.g. VOX Mall of the Emirates'),
-          _field('seats', 'SEATS', hint: 'e.g. M-12 to M-14'),
-          _field('runtime', 'RUNTIME (MINUTES)', hint: '150', number: true),
-          _field('admit', 'ADMIT (PEOPLE)', hint: '3', number: true),
-          _field('format2', 'FORMAT', hint: 'e.g. MAX 2D, IMAX, standing'),
-          _field('screen', 'SCREEN / HALL / GATE', hint: 'e.g. MAX 1'),
-          _field('rating', 'RATING · LANGUAGE', hint: 'e.g. PG15 · English'),
+          if (kind.seated)
+            SeatPicker(
+              seats: _seatList,
+              color: _main,
+              onChanged: (l) => setState(() => _seatList = l),
+            ),
+          for (final f in kind.fields)
+            f.lines > 1
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextField(
+                      controller: _f[f.key],
+                      maxLines: f.lines,
+                      style: ui(16, color: Colors.white),
+                      decoration: InputDecoration(labelText: f.label, hintText: f.hint),
+                    ),
+                  )
+                : _field(f.key, f.label, hint: f.hint, number: f.number),
+          Text('THE BASICS', style: pixel(11, color: Pal.muted)),
+          const SizedBox(height: 10),
+          _field('runtime', 'HOW LONG (MINUTES)', hint: '${kind.runtime}', number: true),
+          _field('doors', 'DOORS OPEN (MIN BEFORE)', hint: '${kind.doors}', number: true),
+          _field('admit', 'ADMIT (PEOPLE)', hint: '2', number: true),
+          _field('ref', 'BOOKING REF', hint: 'e.g. VX-48213'),
+          _field('price', 'PAID ($currencyLabel)', hint: 'optional', number: true),
+          _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. P2 blue zone, metro red line'),
           _field('bookedBy', 'BOOKED BY', hint: 'e.g. Leander'),
           _logoPicker(),
         ]);
@@ -939,6 +1097,10 @@ class _AddCardPageState extends State<AddCardPage> {
           ],
         ),
         const SizedBox(height: 22),
+        _choice('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v)),
+        _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
+        _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
+        const SizedBox(height: 8),
         _codeStyle(_main, second),
         const SizedBox(height: 22),
         Row(children: [
@@ -1056,6 +1218,36 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
+  Widget _choice(String title, List<String> values, String current, ValueChanged<String> set) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final v in values)
+            GestureDetector(
+              onTap: () {
+                haptic(store.flag('haptics'));
+                set(v);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: v == current ? _main : Pal.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: v == current ? _main : Pal.line),
+                ),
+                child: Text(v.toUpperCase(),
+                    style: pixel(9, color: v == current ? onColor(_main) : Pal.ink)),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   Widget _codeStyle(Color main, Color second) {
     final paper = Color(_codePaper);
     final options = <List<Object?>>[
@@ -1064,68 +1256,98 @@ class _AddCardPageState extends State<AddCardPage> {
       ['CARD 2', second.toARGB32()],
       ['DEEP', HSLColor.fromColor(main).withLightness(0.18).toColor().toARGB32()],
     ];
+    final presetInks = options.map((o) => o[1]).toSet();
+    final customInk = _codeInk != null && !presetInks.contains(_codeInk);
+    final customPaper = !codePapers.contains(_codePaper);
     final raw = _codeInk == null ? Colors.black : Color(_codeInk!);
-    final ink = safeInk(raw, paper);
+    final ink = _codeGuard ? safeInk(raw, paper) : raw;
     final adjusted = ink.toARGB32() != raw.toARGB32();
-    final ratio = contrastRatio(ink, paper);
+
+    Widget chip(String label, Color swatch, bool on, VoidCallback onTap) => GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: Pal.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: on ? Pal.ink : Pal.line, width: on ? 2 : 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                    color: swatch,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Pal.line)),
+              ),
+              const SizedBox(width: 8),
+              Text(label, style: pixel(9)),
+            ]),
+          ),
+        );
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('CODE COLOUR', style: pixel(11, color: Pal.muted)),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in options)
-          GestureDetector(
-            onTap: () => setState(() => _codeInk = o[1] as int?),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-              decoration: BoxDecoration(
-                color: Pal.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: _codeInk == o[1] ? Pal.ink : Pal.line, width: _codeInk == o[1] ? 2 : 1),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: safeInk(o[1] == null ? Colors.black : Color(o[1] as int), paper),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(o[0] as String, style: pixel(9)),
-              ]),
-            ),
-          ),
-        for (final pp in codePapers)
-          GestureDetector(
-            onTap: () => setState(() => _codePaper = pp),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-              decoration: BoxDecoration(
-                color: Pal.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                    color: _codePaper == pp ? Pal.ink : Pal.line, width: _codePaper == pp ? 2 : 1),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                      color: Color(pp),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Pal.line)),
-                ),
-                const SizedBox(width: 8),
-                Text(pp == 0xFFFFFFFF ? 'WHITE' : 'CREAM', style: pixel(9)),
-              ]),
-            ),
-          ),
+          chip(
+              o[0] as String,
+              o[1] == null ? Colors.black : Color(o[1] as int),
+              _codeInk == o[1] && _wheel != 'ink',
+              () => setState(() {
+                    _codeInk = o[1] as int?;
+                    _wheel = null;
+                  })),
+        chip('CUSTOM', customInk ? raw : Pal.surface2, customInk || _wheel == 'ink',
+            () => setState(() {
+                  _codeInk ??= 0xFF111111;
+                  _wheel = _wheel == 'ink' ? null : 'ink';
+                })),
       ]),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
+      Text('BACKGROUND', style: pixel(11, color: Pal.muted)),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final pp in codePapers)
+          chip(pp == 0xFFFFFFFF ? 'WHITE' : 'CREAM', Color(pp), _codePaper == pp && _wheel != 'paper',
+              () => setState(() {
+                    _codePaper = pp;
+                    _wheel = null;
+                  })),
+        chip('CUSTOM', customPaper ? paper : Pal.surface2, customPaper || _wheel == 'paper',
+            () => setState(() => _wheel = _wheel == 'paper' ? null : 'paper')),
+      ]),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        child: _wheel == null
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(_wheel == 'ink' ? 'PICK THE CODE COLOUR' : 'PICK THE BACKGROUND',
+                      style: pixel(9, color: Pal.muted)),
+                  const SizedBox(height: 10),
+                  ColorWheel(
+                    key: ValueKey('code-$_wheel'),
+                    value: _wheel == 'ink' ? raw : paper,
+                    size: 150,
+                    compact: true,
+                    onChanged: (c) => setState(() {
+                      if (_wheel == 'ink') {
+                        _codeInk = c.toARGB32();
+                      } else {
+                        _codePaper = c.toARGB32();
+                      }
+                    }),
+                  ),
+                ]),
+              ),
+      ),
+      const SizedBox(height: 14),
       BarcodeView(
         code: _code.text.trim().isEmpty ? '0000000000' : _code.text.trim(),
         format: _code.text.trim().isEmpty ? 'code128' : _format,
@@ -1134,12 +1356,20 @@ class _AddCardPageState extends State<AddCardPage> {
         ink: ink,
         paper: paper,
       ),
-      const SizedBox(height: 8),
-      Text(
-          adjusted
-              ? 'DARKENED SO SCANNERS CAN READ IT · ${ratio.toStringAsFixed(1)}:1'
-              : 'SCANNER SAFE · CONTRAST ${ratio.toStringAsFixed(1)}:1',
-          style: pixel(9, color: adjusted ? const Color(0xFFF2A33A) : Pal.good)),
+      const SizedBox(height: 12),
+      ContrastMeter(ink: ink, paper: paper),
+      const SizedBox(height: 6),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: _codeGuard,
+        onChanged: (v) => setState(() => _codeGuard = v),
+        title: Text('Contrast guard', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+        subtitle: Text(
+            adjusted
+                ? 'On: your colour was nudged to reach 7:1 so it always scans'
+                : 'Keeps your code at 7:1 or better so it always scans',
+            style: ui(13, color: Pal.muted)),
+      ),
     ]);
   }
 

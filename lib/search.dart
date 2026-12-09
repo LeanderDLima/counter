@@ -16,11 +16,13 @@ class SearchActions {
     required this.goTab,
     required this.addCard,
     required this.copyCsv,
+    required this.command,
   });
   final void Function(CardItem c) openCard;
   final void Function(int tab) goTab;
   final void Function({String? type, bool scan}) addCard;
   final VoidCallback copyCsv;
+  final void Function(String cmd) command;
 }
 
 /// Opens search over whatever is on screen: heavy blur, a drifting gradient
@@ -110,6 +112,14 @@ class _SearchPageState extends State<SearchPage>
       _Cmd('Stats', '/stats', () => widget.act.goTab(2)),
       _Cmd('Settings', '/settings', () => widget.act.goTab(3)),
       _Cmd('Copy everything as CSV', '/export', widget.act.copyCsv),
+      _Cmd('Open or lock the vault', '/vault', () => widget.act.command('vault')),
+      _Cmd('Encrypted backup', '/backup', () => widget.act.command('backup')),
+      _Cmd('Restore a backup', '/restore', () => widget.act.command('restore')),
+      _Cmd('Import from Catima or a wallet pass', '/import', () => widget.act.command('import')),
+      _Cmd('Ultra minimal mode', '/ultra', () => widget.act.command('ultra')),
+      _Cmd('Grid view', '/grid', () => s.put('layout', 'grid')),
+      _Cmd('Wallet stack view', '/stack', () => s.put('layout', 'stack')),
+      _Cmd('Data view', '/data', () => s.put('layout', 'data')),
       _Cmd(s.opt('layout') == 'data' ? 'Switch to minimal layout' : 'Switch to data layout',
           '/layout', () => s.put('layout', s.opt('layout') == 'data' ? 'minimal' : 'data')),
     ];

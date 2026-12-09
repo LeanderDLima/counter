@@ -1381,15 +1381,83 @@ double contrastRatio(Color a, Color b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/// Darkens [ink] until it reaches at least 7:1 against [paper].
-Color safeInk(Color ink, Color paper) {
+/// Moves [ink] away from [paper] (darker on light paper, lighter on dark
+/// paper) until it reaches at least 7:1, or as close as it can get.
+Color safeInk(Color ink, Color paper, {double target = 7}) {
   var h = HSLColor.fromColor(ink);
+  final darken = paper.computeLuminance() > 0.18;
   var guard = 0;
-  while (contrastRatio(h.toColor(), paper) < 7 && guard < 40) {
-    h = h.withLightness((h.lightness - 0.03).clamp(0.0, 1.0));
+  while (contrastRatio(h.toColor(), paper) < target && guard < 40) {
+    final l = darken ? h.lightness - 0.03 : h.lightness + 0.03;
+    h = h.withLightness(l.clamp(0.0, 1.0));
     guard++;
   }
   return h.toColor();
+}
+
+/// Contrast between code and background, as a pixel meter from 1:1 to 21:1
+/// with the scanner thresholds marked.
+class ContrastMeter extends StatelessWidget {
+  const ContrastMeter({super.key, required this.ink, required this.paper});
+  final Color ink;
+  final Color paper;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = contrastRatio(ink, paper);
+    final inverted = ink.computeLuminance() > paper.computeLuminance();
+    final Color col;
+    final String verdict;
+    if (r < 3) {
+      col = Pal.warn;
+      verdict = "WON'T SCAN";
+    } else if (r < 7) {
+      col = const Color(0xFFF2A33A);
+      verdict = 'RISKY ON OLD SCANNERS';
+    } else {
+      col = Pal.good;
+      verdict = 'SCANNER SAFE';
+    }
+    const segs = 21;
+    final lit = r.round().clamp(1, segs);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text(r.toStringAsFixed(1), style: mono(48, color: col)),
+        Text(' : 1', style: mono(28, color: Pal.muted)),
+        const Spacer(),
+        Text(verdict, style: pixel(9, color: col)),
+      ]),
+      const SizedBox(height: 6),
+      Row(children: [
+        for (var i = 1; i <= segs; i++)
+          Expanded(
+            child: Container(
+              height: 14,
+              margin: const EdgeInsets.symmetric(horizontal: 1),
+              decoration: BoxDecoration(
+                color: i <= lit ? col : Pal.line,
+                border: (i == 3 || i == 7)
+                    ? const Border(left: BorderSide(color: Colors.white, width: 2))
+                    : null,
+              ),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 4),
+      Row(children: [
+        Text('1', style: pixel(7, color: Pal.faint)),
+        const Spacer(),
+        Text('3 MIN · 7 SAFE', style: pixel(7, color: Pal.faint)),
+        const Spacer(),
+        Text('21', style: pixel(7, color: Pal.faint)),
+      ]),
+      if (inverted) ...[
+        const SizedBox(height: 6),
+        Text('LIGHT CODE ON DARK: SOME SCANNERS CAN\'T READ INVERTED CODES',
+            style: pixel(8, color: const Color(0xFFF2A33A))),
+      ],
+    ]);
+  }
 }
 
 const codePapers = <int>[0xFFFFFFFF, 0xFFFBF3E4];
@@ -1397,8 +1465,9 @@ const codePapers = <int>[0xFFFFFFFF, 0xFFFBF3E4];
 Color codeInkOf(CardItem c) {
   final paper = codePaperOf(c);
   final v = c.data['codeInk'];
-  if (v is int) return safeInk(Color(v), paper);
-  return Colors.black;
+  final guard = c.data['codeGuard'] != false;
+  if (v is int) return guard ? safeInk(Color(v), paper) : Color(v);
+  return guard ? safeInk(Colors.black, paper) : Colors.black;
 }
 
 Color codePaperOf(CardItem c) {
@@ -1499,4 +1568,27 @@ class _TiltCardState extends State<TiltCard> {
       ]),
     );
   }
+}
+
+/// A ticket outline with real punched holes: two half-circle notches cut out
+/// of the sides at [notchY], so the background shows through.
+class TicketClipper extends CustomClipper<Path> {
+  const TicketClipper({required this.notchY, this.radius = 26, this.notch = 11});
+  final double notchY;
+  final double radius;
+  final double notch;
+
+  @override
+  Path getClip(Size size) {
+    final body = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    final holes = Path()
+      ..addOval(Rect.fromCircle(center: Offset(0, notchY), radius: notch))
+      ..addOval(Rect.fromCircle(center: Offset(size.width, notchY), radius: notch));
+    return Path.combine(PathOperation.difference, body, holes);
+  }
+
+  @override
+  bool shouldReclip(covariant TicketClipper old) =>
+      old.notchY != notchY || old.radius != radius || old.notch != notch;
 }

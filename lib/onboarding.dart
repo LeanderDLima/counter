@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 
 import 'pixel.dart';
 import 'settings.dart' show SignatureControls;
-import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -56,7 +55,6 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
-    Future<void>.delayed(const Duration(milliseconds: 250), () => sfx('boot'));
   }
 
   @override
@@ -73,22 +71,15 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   void _go(int s) {
     FocusScope.of(context).unfocus();
     HapticFeedback.selectionClick();
-    sfx(s >= _step ? 'next' : 'back');
     setState(() => _step = s < 0 ? 0 : (s > _last ? _last : s));
     if (_step == _last) {
       _print.forward(from: 0);
-      for (var i = 0; i < 6; i++) {
-        Future<void>.delayed(Duration(milliseconds: 150 + i * 220), () {
-          if (mounted && !_morph) sfx('print');
-        });
-      }
     }
   }
 
   Future<void> _finish(bool addFirst) async {
     if (_morph) return;
     HapticFeedback.heavyImpact();
-    sfx('chest');
     await widget.store.saveProfile(
       accent: _c,
       name: _name.text,
@@ -617,7 +608,6 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               onTap: _undo.isEmpty
                   ? null
                   : () {
-                      sfx('back');
                       setState(() => _sig = _undo.removeLast());
                     },
               child: Padding(
@@ -669,7 +659,6 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                 if (txt.isEmpty) return;
                 final cells = await textToCells(txt);
                 if (!mounted) return;
-                sfx('stamp');
                 _undo.add(Set.of(_sig));
                 setState(() => _sig = cells);
               },
@@ -785,7 +774,6 @@ class _TypeTextState extends State<TypeText> {
           return;
         }
         setState(() => _n++);
-        if (_n % 3 == 0) Sfx.i.play('key', volume: 0.12);
         if (_n >= widget.text.length) t.cancel();
       });
     });

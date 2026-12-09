@@ -1,0 +1,539 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import 'files.dart';
+import 'store.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+// ---------------------------------------------------------------------------
+// Encrypted backup: one file, locked with a password only you know.
+// AES-256-GCM, key from PBKDF2-SHA256. Nothing leaves the phone unless you
+// save the file somewhere yourself.
+// ---------------------------------------------------------------------------
+
+const _magic = 'CNTR1';
+const _iterations = 60000;
+
+Uint8List _random(int n) {
+  final r = Random.secure();
+  return Uint8List.fromList(List<int>.generate(n, (_) => r.nextInt(256)));
+}
+
+Future<Uint8List> encryptBackup(String json, String password) async {
+  final salt = _random(16);
+  final key = await Pbkdf2.hmacSha256(iterations: _iterations, bits: 256)
+      .deriveKeyFromPassword(password: password, nonce: salt);
+  final box = await AesGcm.with256bits().encrypt(utf8.encode(json), secretKey: key);
+  return Uint8List.fromList([...ascii.encode(_magic), ...salt, ...box.concatenation()]);
+}
+
+/// Returns the JSON, or throws if the password is wrong or the file isn't ours.
+Future<String> decryptBackup(Uint8List bytes, String password) async {
+  if (bytes.length < 5 + 16 + 12 + 16 || ascii.decode(bytes.sublist(0, 5), allowInvalid: true) != _magic) {
+    throw const FormatException('Not a COUNTER backup');
+  }
+  final salt = bytes.sublist(5, 21);
+  final key = await Pbkdf2.hmacSha256(iterations: _iterations, bits: 256)
+      .deriveKeyFromPassword(password: password, nonce: salt);
+  final box = SecretBox.fromConcatenation(bytes.sublist(21), nonceLength: 12, macLength: 16);
+  final clear = await AesGcm.with256bits().decrypt(box, secretKey: key);
+  return utf8.decode(clear);
+}
+
+Future<String?> _password(BuildContext context, {required bool confirm}) {
+  final a = TextEditingController(), b = TextEditingController();
+  String? err;
+  return showDialog<String>(
+    context: context,
+    builder: (d) => StatefulBuilder(
+      builder: (d, set) => AlertDialog(
+        title: Text(confirm ? 'LOCK YOUR BACKUP' : 'UNLOCK BACKUP', style: pixel(13)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(
+              confirm
+                  ? 'Pick a password. Without it the backup can\'t be opened, by anyone, including you.'
+                  : 'The password you chose when you made the backup.',
+              style: ui(14, color: Pal.muted, height: 1.4)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: a,
+            obscureText: true,
+            autofocus: true,
+            decoration: InputDecoration(labelText: 'PASSWORD', errorText: err),
+          ),
+          if (confirm)
+            TextField(
+              controller: b,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'AGAIN'),
+            ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (confirm && a.text.length < 6) {
+                set(() => err = 'At least 6 characters');
+                return;
+              }
+              if (confirm && a.text != b.text) {
+                set(() => err = "They don't match");
+                return;
+              }
+              Navigator.pop(d, a.text);
+            },
+            child: Text(confirm ? 'Lock it' : 'Unlock'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<T> _busy<T>(BuildContext context, String label, Future<T> Function() work) async {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (d) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(children: [
+          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(width: 16),
+          Expanded(child: Text(label, style: pixel(10))),
+        ]),
+      ),
+    ),
+  );
+  try {
+    return await work();
+  } finally {
+    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+  }
+}
+
+void _say(BuildContext context, String m) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+}
+
+Future<Uint8List?> _pickBytes() async {
+  final l = await FilePicker.pickFiles();
+  if (l.isEmpty) return null;
+  return l.first.xFile.readAsBytes();
+}
+
+Future<void> runBackup(BuildContext context, Store store) async {
+  final pw = await _password(context, confirm: true);
+  if (pw == null || !context.mounted) return;
+  try {
+    final bytes = await _busy(context, 'ENCRYPTING ON YOUR PHONE…', () async {
+      final b = store.toBackup();
+      // attached files and ticket logos travel inside the backup too
+      final blobs = <String, String>{};
+      for (final c in store.all) {
+        final paths = <String>[
+          for (final f in filesOf(c)) f['path'] as String,
+          if (c.s('logo').isNotEmpty) c.s('logo'),
+        ];
+        for (final p in paths) {
+          final f = File(p);
+          if (await f.exists()) blobs[p] = base64Encode(await f.readAsBytes());
+        }
+      }
+      b['blobs'] = blobs;
+      return encryptBackup(jsonEncode(b), pw);
+    });
+    final now = DateTime.now();
+    final uri = await FilePicker.saveFile(
+      fileName: 'COUNTER-backup-${now.year}-${two(now.month)}-${two(now.day)}.counter',
+      bytes: bytes,
+    );
+    if (uri != null && context.mounted) {
+      _say(context, 'BACKUP SAVED · ${(bytes.length / 1024).toStringAsFixed(0)} KB · KEEP THE PASSWORD SAFE');
+    }
+  } catch (e) {
+    if (context.mounted) _say(context, 'COULD NOT MAKE THE BACKUP');
+  }
+}
+
+Future<void> runRestore(BuildContext context, Store store) async {
+  final bytes = await _pickBytes();
+  if (bytes == null || !context.mounted) return;
+  final pw = await _password(context, confirm: false);
+  if (pw == null || !context.mounted) return;
+  try {
+    final n = await _busy(context, 'DECRYPTING…', () async {
+      final json = await decryptBackup(bytes, pw);
+      final b = jsonDecode(json) as Map<String, dynamic>;
+      final blobs = b['blobs'] is Map ? Map<String, dynamic>.from(b['blobs'] as Map) : {};
+      final list = b['cards'];
+      if (list is List) {
+        for (final e in list) {
+          if (e is! Map) continue;
+          final id = e['id'].toString();
+          final data = e['data'];
+          if (data is! Map) continue;
+          final files = data['files'];
+          if (files is List) {
+            final out = <Map<String, dynamic>>[];
+            for (final f in files.whereType<Map>()) {
+              final blob = blobs[f['path']];
+              if (blob is String) {
+                out.add(await saveCardFile(id, (f['name'] ?? 'file').toString(), base64Decode(blob)));
+              }
+            }
+            data['files'] = out;
+          }
+          final logo = data['logo'];
+          if (logo is String && blobs[logo] is String) {
+            final r = await saveCardFile(id, 'logo.png', base64Decode(blobs[logo] as String));
+            data['logo'] = r['path'];
+          } else {
+            data.remove('logo');
+          }
+        }
+      }
+      return store.restore(b);
+    });
+    if (context.mounted) _say(context, 'RESTORED $n CARDS');
+  } on SecretBoxAuthenticationError {
+    if (context.mounted) _say(context, 'WRONG PASSWORD');
+  } catch (_) {
+    if (context.mounted) _say(context, 'THAT FILE IS NOT A COUNTER BACKUP');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Import from Catima (export zip or catima.csv) and wallet passes (.pkpass)
+// ---------------------------------------------------------------------------
+
+/// Minimal CSV reader: quotes, escaped quotes, newlines inside quotes.
+List<List<String>> parseCsv(String text) {
+  final rows = <List<String>>[];
+  var row = <String>[];
+  final cell = StringBuffer();
+  var q = false;
+  for (var i = 0; i < text.length; i++) {
+    final ch = text[i];
+    if (q) {
+      if (ch == '"') {
+        if (i + 1 < text.length && text[i + 1] == '"') {
+          cell.write('"');
+          i++;
+        } else {
+          q = false;
+        }
+      } else {
+        cell.write(ch);
+      }
+    } else if (ch == '"') {
+      q = true;
+    } else if (ch == ',') {
+      row.add(cell.toString());
+      cell.clear();
+    } else if (ch == '\n' || ch == '\r') {
+      if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+      row.add(cell.toString());
+      cell.clear();
+      rows.add(row);
+      row = <String>[];
+    } else {
+      cell.write(ch);
+    }
+  }
+  if (cell.isNotEmpty || row.isNotEmpty) {
+    row.add(cell.toString());
+    rows.add(row);
+  }
+  return rows;
+}
+
+String _formatFromCatima(String t) {
+  switch (t.toUpperCase()) {
+    case 'QR_CODE':
+      return 'qr';
+    case 'EAN_13':
+      return 'ean13';
+    case 'EAN_8':
+      return 'ean8';
+    case 'UPC_A':
+      return 'upca';
+    case 'UPC_E':
+      return 'upce';
+    case 'CODE_39':
+      return 'code39';
+    case 'CODE_93':
+      return 'code93';
+    case 'ITF':
+      return 'itf';
+    case 'CODABAR':
+      return 'codabar';
+    case 'PDF_417':
+      return 'pdf417';
+    case 'AZTEC':
+      return 'aztec';
+    case 'DATA_MATRIX':
+      return 'datamatrix';
+    default:
+      return 'code128';
+  }
+}
+
+List<CardItem> importCatimaCsv(String text, String Function() newId) {
+  final rows = parseCsv(text);
+  final out = <CardItem>[];
+  List<String>? head;
+  for (final r in rows) {
+    if (r.isEmpty || (r.length == 1 && r[0].trim().isEmpty)) {
+      if (head != null && out.isNotEmpty) break;
+      head = null;
+      continue;
+    }
+    if (r.first == '_id' && r.contains('store')) {
+      head = r;
+      continue;
+    }
+    if (head == null) continue;
+    String v(String k) {
+      final i = head!.indexOf(k);
+      return i >= 0 && i < r.length ? r[i] : '';
+    }
+
+    final code = v('cardid');
+    if (code.isEmpty) continue;
+    final colour = int.tryParse(v('headercolor'));
+    final balance = double.tryParse(v('balance')) ?? 0;
+    final expiry = int.tryParse(v('expiry'));
+    final now = DateTime.now().millisecondsSinceEpoch;
+    out.add(CardItem(
+      id: newId(),
+      type: balance > 0 ? 'gift' : 'points',
+      name: v('store').isEmpty ? 'Imported card' : v('store'),
+      code: v('barcodeid').isNotEmpty ? v('barcodeid') : code,
+      format: _formatFromCatima(v('barcodetype')),
+      color: colour == null ? 0xFFE5484D : (colour & 0xFFFFFFFF) | 0xFF000000,
+      note: v('note'),
+      data: {
+        if (balance > 0) 'balance': balance,
+        if (balance > 0) 'start': balance,
+        if (expiry != null && expiry > 0) 'expiry': expiry,
+        if (balance <= 0) 'points': 0,
+        'pattern': 'dots',
+        'imported': 'catima',
+      },
+      created: now,
+    ));
+  }
+  return out;
+}
+
+int _cssColour(Object? v, int fallback) {
+  final m = RegExp(r'rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)').firstMatch(v?.toString() ?? '');
+  if (m == null) return fallback;
+  return 0xFF000000 |
+      (int.parse(m.group(1)!) << 16) |
+      (int.parse(m.group(2)!) << 8) |
+      int.parse(m.group(3)!);
+}
+
+Future<CardItem?> importPkpass(Archive zip, String id) async {
+  final pj = zip.find('pass.json');
+  if (pj == null) return null;
+  final j = jsonDecode(utf8.decode(pj.content, allowMalformed: true)) as Map<String, dynamic>;
+  Map<String, dynamic>? bc;
+  final list = j['barcodes'];
+  if (list is List && list.isNotEmpty && list.first is Map) {
+    bc = Map<String, dynamic>.from(list.first as Map);
+  } else if (j['barcode'] is Map) {
+    bc = Map<String, dynamic>.from(j['barcode'] as Map);
+  }
+  final fmt = (bc?['format'] ?? '').toString();
+  final format = fmt.contains('QR')
+      ? 'qr'
+      : fmt.contains('PDF417')
+          ? 'pdf417'
+          : fmt.contains('Aztec')
+              ? 'aztec'
+              : 'code128';
+  final isTicket = j['eventTicket'] != null;
+  final style = (j['eventTicket'] ?? j['storeCard'] ?? j['coupon'] ?? j['generic']) as Map?;
+  final fields = <String, String>{};
+  if (style != null) {
+    for (final group in ['headerFields', 'primaryFields', 'secondaryFields', 'auxiliaryFields']) {
+      final g = style[group];
+      if (g is List) {
+        for (final f in g.whereType<Map>()) {
+          final label = (f['label'] ?? f['key'] ?? '').toString().toLowerCase();
+          fields[label] = (f['value'] ?? '').toString();
+        }
+      }
+    }
+  }
+  String pick(List<String> keys) {
+    for (final e in fields.entries) {
+      if (keys.any((k) => e.key.contains(k))) return e.value;
+    }
+    return '';
+  }
+
+  final when = DateTime.tryParse((j['relevantDate'] ?? '').toString());
+  final data = <String, dynamic>{'pattern': 'dots', 'imported': 'pkpass'};
+  if (isTicket) {
+    data['kind'] = 'event';
+    if (when != null) data['when'] = when.millisecondsSinceEpoch;
+    final venue = pick(['venue', 'location', 'place']);
+    if (venue.isNotEmpty) data['venue'] = venue;
+    final seat = pick(['seat']);
+    final row = pick(['row']);
+    if (seat.isNotEmpty) {
+      final s = row.isNotEmpty ? '$row-$seat' : seat;
+      data['seatList'] = [s];
+      data['seats'] = s;
+    }
+    final gate = pick(['gate', 'entrance']);
+    if (gate.isNotEmpty) data['gate'] = gate;
+    final logo = zip.find('logo@2x.png') ?? zip.find('logo.png');
+    if (logo != null) {
+      final r = await saveCardFile(id, 'logo.png', logo.content);
+      data['logo'] = r['path'];
+    }
+  } else {
+    final pts = num.tryParse(pick(['points', 'balance', 'stars']).replaceAll(RegExp(r'[^0-9.]'), ''));
+    if (pts != null) data['points'] = pts;
+  }
+  final name = (j['organizationName'] ?? j['description'] ?? 'Wallet pass').toString();
+  return CardItem(
+    id: id,
+    type: isTicket ? 'ticket' : (j['storeCard'] != null ? 'points' : 'id'),
+    name: isTicket ? (pick(['event', 'show', 'title']).isNotEmpty ? pick(['event', 'show', 'title']) : name) : name,
+    code: (bc?['message'] ?? j['serialNumber'] ?? '').toString(),
+    format: format,
+    color: _cssColour(j['backgroundColor'], 0xFFE5484D),
+    note: (j['description'] ?? '').toString(),
+    data: data,
+    created: DateTime.now().millisecondsSinceEpoch,
+  );
+}
+
+Future<void> runImport(BuildContext context, Store store) async {
+  final bytes = await _pickBytes();
+  if (bytes == null || !context.mounted) return;
+  try {
+    final cards = <CardItem>[];
+    if (bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B) {
+      final zip = ZipDecoder().decodeBytes(bytes);
+      if (zip.find('pass.json') != null) {
+        final c = await importPkpass(zip, store.newId());
+        if (c != null) cards.add(c);
+      } else {
+        for (final f in zip.files) {
+          if (f.isFile && f.name.toLowerCase().endsWith('.csv')) {
+            cards.addAll(importCatimaCsv(utf8.decode(f.content, allowMalformed: true), store.newId));
+          }
+        }
+      }
+    } else {
+      cards.addAll(importCatimaCsv(utf8.decode(bytes, allowMalformed: true), store.newId));
+    }
+    if (cards.isEmpty) {
+      if (context.mounted) {
+        _say(context, 'NOTHING TO IMPORT. TRY A CATIMA EXPORT (NO PASSWORD) OR A .PKPASS');
+      }
+      return;
+    }
+    await store.addAll(cards);
+    if (context.mounted) _say(context, 'IMPORTED ${cards.length} CARD${cards.length == 1 ? '' : 'S'}');
+  } catch (_) {
+    if (context.mounted) _say(context, 'COULD NOT READ THAT FILE');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Phone to phone: the whole card in one QR code. No network, no account.
+// ---------------------------------------------------------------------------
+
+const sharePrefix = 'COUNTER:1:';
+
+String encodeShared(CardItem c) {
+  final data = Map<String, dynamic>.from(c.data)
+    ..removeWhere((k, v) => const {
+          'files', 'logo', 'pix', 'spends', 'stampLog', 'done', 'dimAsked',
+          'vault', 'pinned', 'folder', 'seats',
+        }.contains(k));
+  final j = jsonEncode({
+    't': c.type,
+    'n': c.name,
+    'c': c.code,
+    'f': c.format,
+    'k': c.color,
+    if (c.color2 != null) 'k2': c.color2,
+    if (c.note.isNotEmpty) 'o': c.note,
+    'd': data,
+  });
+  final z = GZipEncoder().encodeBytes(utf8.encode(j));
+  return sharePrefix + base64Url.encode(z);
+}
+
+CardItem? decodeShared(String code, String id) {
+  if (!code.startsWith(sharePrefix)) return null;
+  try {
+    final z = base64Url.decode(code.substring(sharePrefix.length));
+    final j = jsonDecode(utf8.decode(GZipDecoder().decodeBytes(z))) as Map<String, dynamic>;
+    final data = j['d'] is Map ? Map<String, dynamic>.from(j['d'] as Map) : <String, dynamic>{};
+    final sl = data['seatList'];
+    if (sl is List && sl.isNotEmpty) data['seats'] = sl.join(' · ');
+    return CardItem(
+      id: id,
+      type: (j['t'] ?? 'id').toString(),
+      name: (j['n'] ?? 'Shared card').toString(),
+      code: (j['c'] ?? '').toString(),
+      format: (j['f'] ?? 'code128').toString(),
+      color: (j['k'] as num?)?.toInt() ?? 0xFFE5484D,
+      color2: (j['k2'] as num?)?.toInt(),
+      note: (j['o'] ?? '').toString(),
+      data: data,
+      created: DateTime.now().millisecondsSinceEpoch,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+void showShareQr(BuildContext context, CardItem c) {
+  final code = encodeShared(c);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (s) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('SHARE ${c.name.toUpperCase()}', style: pixel(12)),
+          const SizedBox(height: 6),
+          Text('On the other phone: COUNTER → Scan. The whole card appears, colours and all. Nothing goes online.',
+              style: ui(14, color: Pal.muted, height: 1.4)),
+          const SizedBox(height: 16),
+          Center(
+            child: SizedBox(
+              width: 280,
+              child: BarcodeView(code: code, format: 'qr', height: 280, hideNumber: true, quiet: 16),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text('FILES, PHOTOS AND HISTORY STAY ON THIS PHONE', textAlign: TextAlign.center,
+              style: pixel(8, color: Pal.faint)),
+        ]),
+      ),
+    ),
+  );
+}

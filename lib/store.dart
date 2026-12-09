@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'files.dart';
+import 'theme.dart';
 import 'sounds.dart';
 
 /// One card. `data` holds the fields of its type:
@@ -77,12 +78,15 @@ class CardItem {
     return null;
   }
 
-  /// Tickets more than 6 hours past their start are filed away.
+  /// How long after the start a ticket is filed away (a setting).
+  static int archiveHours = 6;
+
+  /// Tickets more than [archiveHours] past their start are filed away.
   bool get isPast {
     if (type != 'ticket') return false;
     final w = date('when');
     if (w == null) return false;
-    return DateTime.now().isAfter(w.add(const Duration(hours: 6)));
+    return DateTime.now().isAfter(w.add(Duration(hours: archiveHours)));
   }
 
   int visitsThisMonth() {
@@ -137,7 +141,7 @@ class CardItem {
 
 /// Settings with their defaults.
 const defaultSettings = <String, Object>{
-  'layout': 'data', // data | minimal
+  'layout': 'data', // data | minimal | grid | stack
   'openSearch': false, // open the app straight into search
   'brightness': true,
   'awake': true,
@@ -154,6 +158,27 @@ const defaultSettings = <String, Object>{
   'blur': true,
   'sounds': true,
   'tilt': true,
+  'ultra': false, // ultra minimal: black and white, retro, just the essentials
+  // power user
+  'startTab': 'cards', // cards | tickets | search
+  'clock24': true,
+  'currency': 'AED',
+  'archiveHours': 6, // tickets file themselves away this long after the start
+  'showTags': true, // C-01 style ids on cards
+  'statusStrip': true, // the clock / offline strip on top
+  'confirmDelete': false, // ask before deleting (undo is always there)
+  'swipe': true, // swipe a row right to open, left for actions
+  'autoLockMin': 0, // lock again after this many minutes away (0 = right away)
+  'peek': true, // long-press the search bar to peek at your top card
+  'suggest': true, // suggest a card at the top based on habit
+  'reminders': false, // local notifications, scheduled on the phone
+  'soundSet': 'square', // square | soft | blip
+  'volume': 60,
+  'bigText': false,
+  'contrast': false, // high contrast: no blur, dither or tilt
+  'calm': false, // reduce flashing: no colour bloom or blinking
+  'lang': 'en', // en | ar
+  'scrapbook': false, // past tickets as a scrapbook grid
 };
 
 /// Everything the app knows lives here, on the phone. There is no network
@@ -162,7 +187,31 @@ class Store extends ChangeNotifier {
   Store._(this._p);
 
   final SharedPreferences _p;
-  List<CardItem> cards = [];
+  /// Every card, including ones hidden in the vault.
+  List<CardItem> all = [];
+
+  /// Cards you can see right now. Vault cards only show while it's open.
+  List<CardItem> get cards =>
+      vaultOpen ? all : all.where((c) => c.data['vault'] != true).toList();
+
+  /// The vault opens with fingerprint/face/PIN and closes when you leave.
+  bool vaultOpen = false;
+  bool get hasVault => all.any((c) => c.data['vault'] == true);
+  void setVault(bool open) {
+    vaultOpen = open;
+    notifyListeners();
+  }
+
+  /// Folder names in use, A to Z.
+  List<String> get folders {
+    final f = cards
+        .map((c) => c.s('folder').trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return f;
+  }
   bool onboarded = false;
   Color accent = const Color(0xFFE5484D);
   String memberName = '';
@@ -227,15 +276,17 @@ class Store extends ChangeNotifier {
       } catch (_) {}
     }
     Sfx.i.enabled = s.flag('sounds');
+    Sfx.i.configure(s.opt('soundSet'), s.number('volume'));
+    s._applyGlobals();
     final raw = p.getString('cards');
     if (raw != null && raw.isNotEmpty) {
       try {
         final list = jsonDecode(raw) as List<dynamic>;
-        s.cards = list
+        s.all = list
             .map((e) => CardItem.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
       } catch (_) {
-        s.cards = [];
+        s.all = [];
       }
     }
     return s;
@@ -243,7 +294,13 @@ class Store extends ChangeNotifier {
 
   // ---------- settings ----------
 
-  bool flag(String k) => settings[k] == true;
+  bool flag(String k) {
+    if (settings['contrast'] == true &&
+        (k == 'blur' || k == 'dither' || k == 'tilt')) {
+      return false;
+    }
+    return settings[k] == true;
+  }
   String opt(String k) => (settings[k] ?? defaultSettings[k]).toString();
   int number(String k) {
     final v = settings[k];
@@ -253,14 +310,25 @@ class Store extends ChangeNotifier {
   Future<void> put(String k, Object v) async {
     settings[k] = v;
     if (k == 'sounds') Sfx.i.enabled = v == true;
+    _applyGlobals();
+    if (k == 'soundSet' || k == 'volume') {
+      Sfx.i.configure(opt('soundSet'), number('volume'));
+    }
     await _p.setString('settings', jsonEncode(settings));
     notifyListeners();
+  }
+
+  /// Settings that formatting helpers read directly.
+  void _applyGlobals() {
+    CardItem.archiveHours = number('archiveHours');
+    currencyLabel = opt('currency').trim().isEmpty ? 'AED' : opt('currency').trim();
+    clock24 = flag('clock24');
   }
 
   // ---------- cards ----------
 
   Future<void> _saveCards() =>
-      _p.setString('cards', jsonEncode(cards.map((c) => c.toJson()).toList()));
+      _p.setString('cards', jsonEncode(all.map((c) => c.toJson()).toList()));
 
   List<CardItem> get activeCards =>
       cards.where((c) => c.type != 'ticket').toList();
@@ -277,10 +345,13 @@ class Store extends ChangeNotifier {
     return l;
   }
 
-  /// Most used first, then newest.
+  /// Pinned first, then most used, then newest.
   List<CardItem> sortedByUse(Iterable<CardItem> src) {
     final l = List<CardItem>.of(src);
     l.sort((a, b) {
+      final pa = a.data['pinned'] == true ? 0 : 1;
+      final pb = b.data['pinned'] == true ? 0 : 1;
+      if (pa != pb) return pa.compareTo(pb);
       final u = b.uses.compareTo(a.uses);
       if (u != 0) return u;
       return b.created.compareTo(a.created);
@@ -289,7 +360,7 @@ class Store extends ChangeNotifier {
   }
 
   CardItem? byId(String id) {
-    for (final c in cards) {
+    for (final c in all) {
       if (c.id == id) return c;
     }
     return null;
@@ -303,7 +374,7 @@ class Store extends ChangeNotifier {
 
   /// A short HUD id like C-03, by order of creation.
   String tagOf(CardItem c) {
-    final l = List<CardItem>.of(cards)
+    final l = List<CardItem>.of(all)
       ..sort((a, b) => a.created.compareTo(b.created));
     final i = l.indexWhere((x) => x.id == c.id) + 1;
     final p = c.type == 'ticket' ? 'T' : 'C';
@@ -313,11 +384,11 @@ class Store extends ChangeNotifier {
   static String two2(int n) => n.toString().padLeft(2, '0');
 
   Future<void> upsert(CardItem c) async {
-    final i = cards.indexWhere((x) => x.id == c.id);
+    final i = all.indexWhere((x) => x.id == c.id);
     if (i >= 0) {
-      cards[i] = c;
+      all[i] = c;
     } else {
-      cards.add(c);
+      all.add(c);
     }
     await _saveCards();
     notifyListeners();
@@ -334,7 +405,7 @@ class Store extends ChangeNotifier {
 
   Future<void> delete(String id, {bool keepFiles = false}) async {
     lastDeleted = byId(id);
-    cards.removeWhere((x) => x.id == id);
+    all.removeWhere((x) => x.id == id);
     if (!keepFiles) {
       // files are removed a little later so an undo can still restore them
       Future<void>.delayed(const Duration(seconds: 8), () {
@@ -475,6 +546,84 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Everything as one JSON map, for the encrypted backup.
+  Map<String, dynamic> toBackup() => {
+        'app': 'COUNTER',
+        'v': 1,
+        'cards': all.map((c) => c.toJson()).toList(),
+        'settings': settings,
+        'profile': {
+          'accent': accent.toARGB32(),
+          'memberName': memberName,
+          'memberSince': memberSince,
+          'dob': dob,
+          'city': city,
+          'avatar': avatar,
+          'pattern': pattern,
+          'sigColor': sigColor,
+          'sigStyle': sigStyle,
+          'signature': signature.toList(),
+        },
+      };
+
+  /// Restores a backup. Cards with the same id are replaced, others added.
+  Future<int> restore(Map<String, dynamic> b) async {
+    var n = 0;
+    final list = b['cards'];
+    if (list is List) {
+      for (final e in list) {
+        if (e is! Map) continue;
+        final c = CardItem.fromJson(Map<String, dynamic>.from(e));
+        final i = all.indexWhere((x) => x.id == c.id);
+        if (i >= 0) {
+          all[i] = c;
+        } else {
+          all.add(c);
+        }
+        n++;
+      }
+    }
+    final st = b['settings'];
+    if (st is Map) {
+      st.forEach((k, v) {
+        if (k is String && v is Object && defaultSettings.containsKey(k)) {
+          settings[k] = v;
+        }
+      });
+      await _p.setString('settings', jsonEncode(settings));
+    }
+    final pr = b['profile'];
+    if (pr is Map) {
+      final sig = pr['signature'];
+      await saveProfile(
+        accent: Color((pr['accent'] as num?)?.toInt() ?? accent.toARGB32()),
+        name: (pr['memberName'] ?? memberName).toString(),
+        signature: sig is List ? sig.whereType<num>().map((e) => e.toInt()).toSet() : signature,
+        dob: (pr['dob'] as num?)?.toInt() ?? dob,
+        city: (pr['city'] ?? city).toString(),
+        avatar: (pr['avatar'] as num?)?.toInt() ?? avatar,
+        pattern: (pr['pattern'] ?? pattern).toString(),
+        sigColor: (pr['sigColor'] as num?)?.toInt(),
+        sigStyle: pr['sigStyle']?.toString(),
+      );
+      final ms = (pr['memberSince'] as num?)?.toInt();
+      if (ms != null && ms > 0) {
+        memberSince = ms;
+        await _p.setInt('memberSince', ms);
+      }
+    }
+    await _saveCards();
+    notifyListeners();
+    return n;
+  }
+
+  /// Adds cards that came from another app or another phone.
+  Future<void> addAll(List<CardItem> list) async {
+    all.addAll(list);
+    await _saveCards();
+    notifyListeners();
+  }
+
   Future<void> undoDelete() async {
     final c = lastDeleted;
     if (c == null) return;
@@ -487,7 +636,8 @@ class Store extends ChangeNotifier {
     await deleteAllFiles();
     sigColor = 0;
     sigStyle = 'pixel';
-    cards = [];
+    all = [];
+    vaultOpen = false;
     onboarded = false;
     memberName = '';
     signature = {};

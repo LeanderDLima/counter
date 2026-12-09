@@ -11,6 +11,12 @@ class Sfx {
   static final Sfx i = Sfx._();
 
   bool enabled = true;
+
+  /// square (classic handheld) | soft (triangle) | blip (sine)
+  String set = 'square';
+
+  /// 0 to 100.
+  int volume = 60;
   final Map<String, Uint8List> _wav = {};
   final List<AudioPlayer> _pool = [];
   int _next = 0;
@@ -27,6 +33,26 @@ class Sfx {
   Future<void> init() async {
     if (_ready) return;
     _ready = true;
+    _build();
+    for (var n = 0; n < 4; n++) {
+      final p = AudioPlayer();
+      try {
+        await p.setAudioContext(_ctx);
+        await p.setReleaseMode(ReleaseMode.stop);
+      } catch (_) {}
+      _pool.add(p);
+    }
+  }
+
+  /// Changes the sound set or volume and rebuilds the sounds.
+  void configure(String newSet, int newVolume) {
+    final rebuild = newSet != set;
+    set = newSet;
+    volume = newVolume.clamp(0, 100);
+    if (rebuild && _ready) _build();
+  }
+
+  void _build() {
     // name: list of (frequency Hz, milliseconds); 0 Hz = rest
     const tunes = <String, List<List<int>>>{
       'tap': [[1760, 14]],
@@ -41,19 +67,13 @@ class Sfx {
       'open': [[659, 30], [988, 30], [1319, 50]],
       'print': [[1200, 10], [0, 10], [1200, 10], [0, 10], [1200, 10], [0, 10], [1600, 30]],
     };
-    tunes.forEach((k, v) => _wav[k] = _synth(v));
-    for (var n = 0; n < 4; n++) {
-      final p = AudioPlayer();
-      try {
-        await p.setAudioContext(_ctx);
-        await p.setReleaseMode(ReleaseMode.stop);
-      } catch (_) {}
-      _pool.add(p);
-    }
+    tunes.forEach((k, v) => _wav[k] = _synth(v, set));
   }
 
   Future<void> play(String name, {double volume = 0.35}) async {
-    if (!enabled || !_ready) return;
+    if (!enabled || !_ready || this.volume == 0) return;
+    volume = volume * this.volume / 60;
+    if (volume > 1) volume = 1;
     final b = _wav[name];
     if (b == null || _pool.isEmpty) return;
     final p = _pool[_next];
@@ -64,7 +84,7 @@ class Sfx {
     } catch (_) {}
   }
 
-  static Uint8List _synth(List<List<int>> notes) {
+  static Uint8List _synth(List<List<int>> notes, String wave) {
     const rate = 22050;
     final samples = <int>[];
     for (final n in notes) {
@@ -76,7 +96,15 @@ class Sfx {
           continue;
         }
         final t = s / rate;
-        final square = math.sin(2 * math.pi * f * t) >= 0 ? 1.0 : -1.0;
+        final ph = (f * t) % 1.0;
+        final double square;
+        if (wave == 'soft') {
+          square = ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph; // triangle
+        } else if (wave == 'blip') {
+          square = math.sin(2 * math.pi * f * t); // sine
+        } else {
+          square = ph < 0.5 ? 1.0 : -1.0;
+        }
         // quick attack and release so it clicks softly instead of popping
         final env = math.min(1.0, math.min(s / 60, (len - s) / 120));
         samples.add((square * env * 9000).round());

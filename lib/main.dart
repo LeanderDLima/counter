@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'home.dart';
+import 'platform.dart';
+import 'reminders.dart';
+import 'ultra.dart';
 import 'onboarding.dart';
 import 'sounds.dart';
 import 'store.dart';
@@ -19,6 +22,8 @@ Future<void> main() async {
   ));
   final store = await Store.load();
   await Sfx.i.init();
+  PlatformSync(store);
+  Reminders.i.init(store);
   runApp(CounterApp(store: store));
 }
 
@@ -34,6 +39,17 @@ class CounterApp extends StatelessWidget {
         title: 'COUNTER',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(store.accent),
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(
+                textScaler: store.flag('bigText') ? const TextScaler.linear(1.18) : mq.textScaler),
+            child: Directionality(
+              textDirection: store.opt('lang') == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          );
+        },
         home: Root(store: store),
       ),
     );
@@ -83,7 +99,8 @@ class _RootState extends State<Root> with SingleTickerProviderStateMixin {
           if (showHome)
             KeyedSubtree(
               key: const ValueKey('home'),
-              child: Positioned.fill(child: HomeShell(store: store)),
+              child: Positioned.fill(
+                  child: store.flag('ultra') ? UltraShell(store: store) : HomeShell(store: store)),
             ),
           if (showOnboarding)
             KeyedSubtree(

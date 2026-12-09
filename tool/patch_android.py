@@ -37,8 +37,50 @@ def patch_manifest():
         '    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />\n'
         '    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />\n'
     )
+    perms += (
+        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
+        '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+    )
     if "android.permission.CAMERA" not in s:
         s = s.replace("<application", perms + "    <application", 1)
+    if "counter_links" not in s:
+        links = (
+            '            <!-- counter_links: shortcuts, widget, tile, NFC tags -->\n'
+            '            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.intent.action.VIEW" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <category android:name="android.intent.category.BROWSABLE" />\n'
+            '                <data android:scheme="counter" />\n'
+            '            </intent-filter>\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.nfc.action.NDEF_DISCOVERED" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <data android:scheme="counter" />\n'
+            '            </intent-filter>\n'
+        )
+        s = s.replace("        </activity>", links + "        </activity>", 1)
+        parts = (
+            '        <service android:name=".CounterTile" android:exported="true" android:label="COUNTER"\n'
+            '            android:icon="@drawable/ic_counter_tile"\n'
+            '            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">\n'
+            '            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>\n'
+            '        </service>\n'
+            '        <receiver android:name=".CounterWidget" android:exported="false" android:label="COUNTER">\n'
+            '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n'
+            '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/counter_widget_info" />\n'
+            '        </receiver>\n'
+            '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
+            '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'
+            '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n'
+            '                <action android:name="android.intent.action.QUICKBOOT_POWERON" />\n'
+            '                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />\n'
+            '            </intent-filter>\n'
+            '        </receiver>\n'
+        )
+        s = s.replace("    </application>", parts + "    </application>", 1)
     s = re.sub(r'android:label="[^"]*"', 'android:label="COUNTER"', s, count=1)
     open(path, "w", encoding="utf-8").write(s)
     print("manifest patched")
@@ -52,12 +94,26 @@ def patch_gradle():
         s = open(path, encoding="utf-8").read()
         s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
         s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+        # local notifications need core library desugaring
+        if "CoreLibraryDesugaring" not in s:
+            if name.endswith(".kts"):
+                s = s.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+                s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+            else:
+                s = s.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
+                s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+
         open(path, "w", encoding="utf-8").write(s)
         print("gradle patched:", name)
 
 
 MAIN_ACTIVITY = """package {pkg}
 
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -66,7 +122,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {{
+    private var launchChannel: MethodChannel? = null
+    private var initialLink: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {{
+        initialLink = linkOf(intent)
         super.onCreate(savedInstanceState)
         // Ask for the screen's fastest refresh rate (120 Hz on most flagships).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
@@ -83,8 +143,78 @@ class MainActivity : FlutterFragmentActivity() {{
         }}
     }}
 
+    override fun onNewIntent(intent: Intent) {{
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val l = linkOf(intent)
+        if (l != null) launchChannel?.invokeMethod("launch", l)
+    }}
+
+    private fun linkOf(i: Intent?): String? {{
+        val d = i?.data ?: return null
+        return if (d.scheme == "counter") d.toString() else null
+    }}
+
+    private fun shortcut(id: String, label: String, link: String): ShortcutInfo =
+        ShortcutInfo.Builder(this, id)
+            .setShortLabel(label)
+            .setLongLabel(label)
+            .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+            .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse(link), this, MainActivity::class.java))
+            .build()
+
+    private fun setShortcuts(cards: List<*>?) {{
+        if (Build.VERSION.SDK_INT < 25) return
+        val sm = getSystemService(ShortcutManager::class.java) ?: return
+        val list = mutableListOf(
+            shortcut("search", "Search", "counter://search"),
+            shortcut("scan", "Scan a card", "counter://scan")
+        )
+        cards?.forEach {{ m ->
+            val mm = m as? Map<*, *> ?: return@forEach
+            val id = mm["id"] as? String ?: return@forEach
+            val name = (mm["name"] as? String ?: "Card").take(20)
+            list.add(shortcut("card_" + id, name, "counter://card/" + id))
+        }}
+        try {{
+            sm.dynamicShortcuts = list.take(sm.maxShortcutCountPerActivity)
+        }} catch (e: Exception) {{
+        }}
+    }}
+
+    private fun pin(id: String?, name: String?): Boolean {{
+        if (Build.VERSION.SDK_INT < 26 || id == null) return false
+        val sm = getSystemService(ShortcutManager::class.java) ?: return false
+        if (!sm.isRequestPinShortcutSupported) return false
+        return try {{
+            sm.requestPinShortcut(shortcut("pin_" + id, (name ?: "Card").take(20), "counter://card/" + id), null)
+        }} catch (e: Exception) {{
+            false
+        }}
+    }}
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
+        val launch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "counter/launch")
+        launchChannel = launch
+        launch.setMethodCallHandler {{ call, result ->
+            when (call.method) {{
+                "initial" -> {{
+                    result.success(initialLink)
+                    initialLink = null
+                }}
+                "shortcuts" -> {{
+                    setShortcuts(call.arguments as? List<*>)
+                    result.success(null)
+                }}
+                "pin" -> result.success(pin(call.argument<String>("id"), call.argument<String>("name")))
+                "widget" -> {{
+                    CounterWidget.refresh(this)
+                    result.success(null)
+                }}
+                else -> result.notImplemented()
+            }}
+        }}
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "counter/screen")
             .setMethodCallHandler {{ call, result ->
                 when (call.method) {{
@@ -112,6 +242,164 @@ class MainActivity : FlutterFragmentActivity() {{
     }}
 }}
 """
+
+TILE = """package {pkg}
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+
+/** Quick settings tile: one tap opens COUNTER straight into search. */
+class CounterTile : TileService() {{
+    override fun onStartListening() {{
+        val t = qsTile ?: return
+        t.state = Tile.STATE_INACTIVE
+        t.label = "COUNTER"
+        t.updateTile()
+    }}
+
+    override fun onClick() {{
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("counter://search"), this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= 34) {{
+            val pi = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            startActivityAndCollapse(pi)
+        }} else {{
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(i)
+        }}
+    }}
+}}
+"""
+
+WIDGET = """package {pkg}
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.RemoteViews
+
+/** Home screen widget: your next ticket, or your most used card. Tap to show it. */
+class CounterWidget : AppWidgetProvider() {{
+    override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {{
+        ids.forEach {{ draw(context, mgr, it) }}
+    }}
+
+    companion object {{
+        fun refresh(context: Context) {{
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, CounterWidget::class.java))
+            ids.forEach {{ draw(context, mgr, it) }}
+        }}
+
+        fun draw(context: Context, mgr: AppWidgetManager, id: Int) {{
+            val p = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            val title = p.getString("flutter.widget_title", "COUNTER") ?: "COUNTER"
+            val line = p.getString("flutter.widget_line", "TAP TO OPEN") ?: ""
+            val cid = p.getString("flutter.widget_id", "") ?: ""
+            val color = try {{
+                p.getLong("flutter.widget_color", 0xFFE5484DL).toInt()
+            }} catch (e: Exception) {{
+                0xFFE5484DL.toInt()
+            }}
+            val v = RemoteViews(context.packageName, R.layout.counter_widget)
+            v.setTextViewText(R.id.w_title, title)
+            v.setTextViewText(R.id.w_line, line)
+            v.setInt(R.id.w_bar, "setBackgroundColor", color)
+            val link = if (cid.isEmpty()) "counter://search" else "counter://card/" + cid
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pi = PendingIntent.getActivity(context, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            v.setOnClickPendingIntent(R.id.w_root, pi)
+            mgr.updateAppWidget(id, v)
+        }}
+    }}
+}}
+"""
+
+RES = {
+    "layout/counter_widget.xml": """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="@drawable/counter_widget_bg"
+    android:padding="12dp">
+    <FrameLayout
+        android:id="@+id/w_bar"
+        android:layout_width="6dp"
+        android:layout_height="match_parent"
+        android:background="#E5484D" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingStart="12dp">
+        <TextView
+            android:id="@+id/w_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="monospace"
+            android:maxLines="1"
+            android:textColor="#9C988F"
+            android:textSize="11sp" />
+        <TextView
+            android:id="@+id/w_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#ECE8DF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="TAP TO SHOW"
+            android:textColor="#6F6B66"
+            android:textSize="9sp" />
+    </LinearLayout>
+</LinearLayout>
+""",
+    "drawable/counter_widget_bg.xml": """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#000000" />
+    <corners android:radius="20dp" />
+    <stroke android:width="1dp" android:color="#2A2733" />
+</shape>
+""",
+    "drawable/ic_counter_tile.xml": """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="12" android:viewportHeight="12">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M4,1h4v1h2v1h-2v-1h-4v1h-1v1h-1v4h1v1h1v1h4v-1h2v1h-2v1h-4v-1h-2v-1h-1v-1h-1v-4h1v-1h1v-1h2z" />
+</vector>
+""",
+    "xml/counter_widget_info.xml": """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="60dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/counter_widget"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
+""",
+}
 
 
 LINT_OFF = """
@@ -142,7 +430,15 @@ def patch_activity():
     path = files[0]
     pkg = re.search(r"^package\s+([\w.]+)", open(path, encoding="utf-8").read(), re.M).group(1)
     open(path, "w", encoding="utf-8").write(MAIN_ACTIVITY.format(pkg=pkg))
-    print("MainActivity written:", pkg)
+    folder = os.path.dirname(path)
+    open(os.path.join(folder, "CounterTile.kt"), "w", encoding="utf-8").write(TILE.format(pkg=pkg))
+    open(os.path.join(folder, "CounterWidget.kt"), "w", encoding="utf-8").write(WIDGET.format(pkg=pkg))
+    res = os.path.join(ANDROID, "app", "src", "main", "res")
+    for rel, body in RES.items():
+        target = os.path.join(res, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        open(target, "w", encoding="utf-8").write(body)
+    print("MainActivity, tile, widget written:", pkg)
 
 
 ICON = [

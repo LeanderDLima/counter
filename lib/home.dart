@@ -4,10 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'add_card.dart';
+import 'backup.dart';
+import 'card_menu.dart';
+import 'extras.dart';
+import 'faces.dart';
+import 'platform.dart';
 import 'card_view.dart';
 import 'lock.dart';
 import 'pixel.dart';
 import 'search.dart';
+import 'seats.dart';
 import 'sounds.dart';
 import 'settings.dart';
 import 'stats.dart';
@@ -41,14 +47,88 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('EVERYTHING COPIED AS CSV · PASTE IT ANYWHERE')));
     },
+    command: _command,
   );
+
+  StreamSubscription<String>? _links;
+  String? _pendingLink;
+  DateTime? _pausedAt;
+
+  Future<void> openVault() async {
+    if (store.vaultOpen) {
+      store.setVault(false);
+      return;
+    }
+    if (await authenticate('Open the vault')) store.setVault(true);
+  }
+
+  void _command(String cmd) {
+    switch (cmd) {
+      case 'vault':
+        openVault();
+        break;
+      case 'byte':
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PetPage(store: store)));
+        break;
+      case 'backup':
+        runBackup(context, store);
+        break;
+      case 'restore':
+        runRestore(context, store);
+        break;
+      case 'import':
+        runImport(context, store);
+        break;
+      case 'ultra':
+        store.put('ultra', true);
+        break;
+    }
+  }
+
+  /// counter://search · scan · add · card/<id>
+  Future<void> _link(String link) async {
+    if (!mounted) return;
+    if (_locked) {
+      _pendingLink = link;
+      return;
+    }
+    final u = Uri.tryParse(link);
+    if (u == null) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    switch (u.host) {
+      case 'search':
+        search();
+        break;
+      case 'scan':
+        openAddCard(context, store, scan: true);
+        break;
+      case 'add':
+        openAddCard(context, store);
+        break;
+      case 'card':
+        if (u.pathSegments.isEmpty) return;
+        final c = store.byId(u.pathSegments.first);
+        if (c == null) return;
+        if (c.data['vault'] == true && !store.vaultOpen) {
+          if (!await authenticate('Open ${c.name}')) return;
+          store.setVault(true);
+        }
+        if (mounted) openCard(context, store, c);
+        break;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _locked = store.flag('lock');
+    if (store.opt('startTab') == 'tickets') _tab = 1;
     store.markOpened();
+    _links = Launch.i.links.listen(_link);
+    Launch.i.initial().then((l) {
+      if (l != null) _link(l);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (store.pendingAdd) {
@@ -57,7 +137,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         Future<void>.delayed(const Duration(milliseconds: 1000), () {
           if (mounted) openAddCard(context, store);
         });
-      } else if (!_locked && store.flag('openSearch') && store.cards.isNotEmpty) {
+      } else if (!_locked &&
+          (store.flag('openSearch') || store.opt('startTab') == 'search') &&
+          store.cards.isNotEmpty) {
         search();
       }
     });
@@ -66,15 +148,25 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _links?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      if (store.flag('lock') && !_locked) setState(() => _locked = true);
+      _pausedAt ??= DateTime.now();
+      if (store.vaultOpen) store.setVault(false);
+      if (store.flag('lock') && !_locked && store.number('autoLockMin') == 0) {
+        setState(() => _locked = true);
+      }
     }
     if (state == AppLifecycleState.resumed) {
+      final away = _pausedAt == null ? 0 : DateTime.now().difference(_pausedAt!).inMinutes;
+      _pausedAt = null;
+      if (store.flag('lock') && !_locked && away >= store.number('autoLockMin')) {
+        setState(() => _locked = true);
+      }
       store.markOpened();
     }
   }
@@ -84,7 +176,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      CardsPage(store: store, act: _act, onSearch: search),
+      CardsPage(store: store, act: _act, onSearch: search, onVault: openVault),
       TicketsPage(store: store),
       StatsPage(store: store),
       SettingsPage(store: store, act: _act),
@@ -129,6 +221,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             onUnlocked: () {
               setState(() => _locked = false);
               store.markOpened();
+              final pl = _pendingLink;
+              _pendingLink = null;
+              if (pl != null) {
+                _link(pl);
+                return;
+              }
               if (store.flag('openSearch') && store.cards.isNotEmpty) search();
             },
           ),
@@ -266,10 +364,15 @@ class _StatusStripState extends State<StatusStrip> {
 
 class CardsPage extends StatefulWidget {
   const CardsPage(
-      {super.key, required this.store, required this.act, required this.onSearch});
+      {super.key,
+      required this.store,
+      required this.act,
+      required this.onSearch,
+      required this.onVault});
   final Store store;
   final SearchActions act;
   final void Function({String? type}) onSearch;
+  final VoidCallback onVault;
 
   @override
   State<CardsPage> createState() => _CardsPageState();
@@ -278,6 +381,8 @@ class CardsPage extends StatefulWidget {
 class _CardsPageState extends State<CardsPage> {
   String? _open;
   String? _filter;
+  String? _folder;
+  bool _hideSuggest = false;
   Timer? _tick;
 
   /// Order fixed when the app opens (most used first) so the list never
@@ -306,8 +411,12 @@ class _CardsPageState extends State<CardsPage> {
   List<CardItem> _visible() {
     final list = store.activeCards
         .where((c) => _filter == null || c.type == _filter)
+        .where((c) => _folder == null || c.s('folder') == _folder)
         .toList();
     list.sort((a, b) {
+      final pa = a.data['pinned'] == true ? 0 : 1;
+      final pb = b.data['pinned'] == true ? 0 : 1;
+      if (pa != pb) return pa.compareTo(pb);
       final ra = _rank[a.id], rb = _rank[b.id];
       if (ra == null && rb == null) return b.created.compareTo(a.created);
       if (ra == null) return -1;
@@ -325,65 +434,7 @@ class _CardsPageState extends State<CardsPage> {
     if (opening) store.markUsed(c);
   }
 
-  void _actions(CardItem c) {
-    HapticFeedback.mediumImpact();
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.open_in_full_rounded),
-            title: Text('Open ${c.name}', style: ui(16)),
-            onTap: () {
-              Navigator.pop(sheet);
-              openCard(context, store, c);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: Text('Edit', style: ui(16)),
-            onTap: () {
-              Navigator.pop(sheet);
-              openAddCard(context, store, editing: c);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.copy_rounded),
-            title: Text('Duplicate', style: ui(16)),
-            subtitle: Text('For a second family card, say', style: ui(13, color: Pal.muted)),
-            onTap: () {
-              Navigator.pop(sheet);
-              final d = c.copy();
-              final copy = CardItem(
-                id: store.newId(),
-                type: d.type,
-                name: '${d.name} (copy)',
-                code: d.code,
-                format: d.format,
-                color: d.color,
-                color2: d.color2,
-                note: d.note,
-                data: d.data..remove('files'),
-                created: DateTime.now().millisecondsSinceEpoch,
-              );
-              store.upsert(copy);
-              sfx('stamp');
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_outline, color: Pal.warn),
-            title: Text('Delete', style: ui(16, color: Pal.warn)),
-            onTap: () {
-              Navigator.pop(sheet);
-              deleteWithUndo(context, store, c);
-            },
-          ),
-          const SizedBox(height: 8),
-        ]),
-      ),
-    );
-  }
+  void _actions(CardItem c) => showCardMenu(context, store, c);
 
   @override
   Widget build(BuildContext context) {
@@ -391,7 +442,11 @@ class _CardsPageState extends State<CardsPage> {
       listenable: store,
       builder: (context, _) {
         final cards = _visible();
-        final data = store.opt('layout') == 'data';
+        final layout = store.opt('layout');
+        final data = layout == 'data';
+        final wide = MediaQuery.of(context).size.width >= 700;
+        final folders = store.folders;
+        final sug = store.flag('suggest') && !_hideSuggest ? suggestNow(store) : null;
         final types = cardTypes
             .where((t) => t.id != 'ticket' && store.activeCards.any((c) => c.type == t.id))
             .toList();
@@ -407,8 +462,10 @@ class _CardsPageState extends State<CardsPage> {
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    StatusStrip(store: store),
-                    const SizedBox(height: 14),
+                    if (store.flag('statusStrip')) ...[
+                      StatusStrip(store: store),
+                      const SizedBox(height: 14),
+                    ],
                     Row(children: [
                       Expanded(
                         child: Text('Cards',
@@ -430,7 +487,36 @@ class _CardsPageState extends State<CardsPage> {
                     ]),
                     const SizedBox(height: 10),
                     _SearchBar(store: store, onTap: () => widget.onSearch(type: _filter)),
-                    if (types.length > 1) ...[
+                    if (store.vaultOpen) ...[
+                      const SizedBox(height: 10),
+                      Pressable(
+                        onTap: widget.onVault,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: alpha(Pal.good, 0.1),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: alpha(Pal.good, 0.5)),
+                          ),
+                          child: Row(children: [
+                            const Icon(Icons.lock_open_rounded, size: 18, color: Pal.good),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text('VAULT OPEN', style: pixel(10, color: Pal.good))),
+                            Text('TAP TO LOCK', style: pixel(8, color: Pal.muted)),
+                          ]),
+                        ),
+                      ),
+                    ],
+                    if (sug != null) ...[
+                      const SizedBox(height: 12),
+                      SuggestBar(
+                        store: store,
+                        s: sug,
+                        onOpen: () => openCard(context, store, sug.card),
+                        onHide: () => setState(() => _hideSuggest = true),
+                      ),
+                    ],
+                    if (types.length > 1 || folders.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       SizedBox(
                         height: 36,
@@ -438,7 +524,9 @@ class _CardsPageState extends State<CardsPage> {
                           scrollDirection: Axis.horizontal,
                           children: [
                             _chip('ALL', null),
-                            for (final t in types) _chip(t.label, t.id),
+                            if (types.length > 1)
+                              for (final t in types) _chip(t.label, t.id),
+                            for (final f in folders) _folderChip(f),
                           ],
                         ),
                       ),
@@ -456,6 +544,45 @@ class _CardsPageState extends State<CardsPage> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
                   sliver: SliverToBoxAdapter(child: _Empty(store: store)),
                 )
+              else if (layout == 'grid' || (wide && layout != 'stack'))
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+                  sliver: SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: wide ? 3 : 2,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.25,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, i) => _GridTile(
+                        store: store,
+                        c: cards[i],
+                        onTap: () {
+                          store.markUsed(cards[i]);
+                          openCard(context, store, cards[i]);
+                        },
+                        onLongPress: () => _actions(cards[i]),
+                      ),
+                      childCount: cards.length,
+                    ),
+                  ),
+                )
+              else if (layout == 'stack')
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+                  sliver: SliverToBoxAdapter(
+                    child: _WalletStack(
+                      store: store,
+                      cards: cards,
+                      onOpen: (c) {
+                        store.markUsed(c);
+                        openCard(context, store, c);
+                      },
+                      onLongPress: _actions,
+                    ),
+                  ),
+                )
               else
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
@@ -463,9 +590,7 @@ class _CardsPageState extends State<CardsPage> {
                     delegate: SliverChildBuilderDelegate(
                       (context, i) {
                         final c = cards[i];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _CardRow(
+                        final row = _CardRow(
                             key: ValueKey(c.id),
                             store: store,
                             card: c,
@@ -475,7 +600,27 @@ class _CardsPageState extends State<CardsPage> {
                             dimmed: _open != null && _open != c.id,
                             onTap: () => _toggle(c),
                             onLongPress: () => _actions(c),
-                          ),
+                          );
+                        return Padding(
+                          padding: EdgeInsets.only(bottom: data ? 10 : 6),
+                          child: !store.flag('swipe')
+                              ? row
+                              : Dismissible(
+                                  key: ValueKey('swipe-${c.id}'),
+                                  confirmDismiss: (dir) async {
+                                    haptic(store.flag('haptics'));
+                                    if (dir == DismissDirection.startToEnd) {
+                                      store.markUsed(c);
+                                      openCard(context, store, c);
+                                    } else {
+                                      _actions(c);
+                                    }
+                                    return false;
+                                  },
+                                  background: _swipeBg(c, true),
+                                  secondaryBackground: _swipeBg(c, false),
+                                  child: row,
+                                ),
                         );
                       },
                       childCount: cards.length,
@@ -489,8 +634,53 @@ class _CardsPageState extends State<CardsPage> {
     );
   }
 
+  Widget _swipeBg(CardItem c, bool open) => Container(
+        alignment: open ? Alignment.centerLeft : Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        decoration: BoxDecoration(
+          color: open ? alpha(c.main, 0.35) : Pal.surface2,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(open ? Icons.open_in_full_rounded : Icons.more_horiz_rounded, color: Colors.white),
+          const SizedBox(width: 8),
+          Text(open ? 'OPEN' : 'MORE', style: pixel(9, color: Colors.white)),
+        ]),
+      );
+
+  Widget _folderChip(String f) {
+    final on = _folder == f;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: () {
+          haptic(store.flag('haptics'));
+          setState(() {
+            _folder = on ? null : f;
+            _open = null;
+          });
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? store.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: on ? store.accent : Pal.line),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.folder_outlined, size: 14, color: on ? onColor(store.accent) : Pal.muted),
+            const SizedBox(width: 5),
+            Text(f.toUpperCase(), style: pixel(9, color: on ? onColor(store.accent) : Pal.ink)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _chip(String label, String? id) {
-    final on = _filter == id;
+    final on = _filter == id && (id != null || _folder == null);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: GestureDetector(
@@ -498,6 +688,7 @@ class _CardsPageState extends State<CardsPage> {
           haptic(store.flag('haptics'));
           setState(() {
             _filter = id;
+            if (id == null) _folder = null;
             _open = null;
           });
         },
@@ -605,7 +796,7 @@ class _UpNext extends StatelessWidget {
                   ],
                 ),
               ),
-              PixelArt(cardTypes[5].art, size: 70, ink: fg, accent: fg),
+              PixelArt(ticketArt(c), size: 70, ink: fg, accent: fg),
             ]),
           ),
         ),
@@ -677,24 +868,49 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: widget.data
+            ? const EdgeInsets.fromLTRB(14, 12, 14, 12)
+            : const EdgeInsets.fromLTRB(14, 8, 14, 8),
         child: Row(children: [
-          CardChip.of(c),
+          if (widget.data)
+            CardChip.of(c)
+          else
+            Container(
+              width: 6,
+              height: 30,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [a, b]),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ui(19, weight: FontWeight.w700, color: fg)),
+                Row(children: [
+                  if (c.data['pinned'] == true) ...[
+                    Icon(Icons.push_pin, size: 13, color: open ? fg : a),
+                    const SizedBox(width: 4),
+                  ],
+                  Flexible(
+                    child: Text(c.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ui(widget.data ? 19 : 17, weight: FontWeight.w700, color: fg)),
+                  ),
+                ]),
                 if (widget.data) ...[
                   const SizedBox(height: 3),
                   Text(summaryOf(c),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: pixel(8, color: open ? alpha(fg, 0.85) : Pal.muted)),
+                  const SizedBox(height: 6),
+                  _DataLine(c: c, fg: open ? fg : null),
                 ],
               ],
             ),
@@ -924,4 +1140,180 @@ Future<bool> confirmDelete(BuildContext context, String name) async {
     ),
   );
   return ok ?? false;
+}
+
+
+/// The extra line in DATA mode: progress and the numbers behind it.
+class _DataLine extends StatelessWidget {
+  const _DataLine({required this.c, this.fg});
+  final CardItem c;
+  final Color? fg;
+
+  @override
+  Widget build(BuildContext context) {
+    double? frac;
+    final bits = <String>[];
+    switch (c.type) {
+      case 'points':
+        final g = c.n('goal');
+        if (g > 0) {
+          frac = c.n('points') / g;
+          bits.add('${(frac.clamp(0.0, 1.0) * 100).round()}% TO REWARD');
+        }
+        if (c.s('tier').isNotEmpty) bits.add(c.s('tier').toUpperCase());
+        break;
+      case 'stamps':
+        frac = c.n('stamps') / c.n('total', 10);
+        break;
+      case 'member':
+        frac = c.visitsThisMonth() / 16;
+        if (c.n('fee') > 0) {
+          final v = c.visitsThisMonth();
+          bits.add('${aed(c.n('fee') / (v == 0 ? 1 : v))}/VISIT');
+        }
+        break;
+      case 'gift':
+        final st = c.n('start');
+        if (st > 0) frac = c.n('balance') / st;
+        break;
+      case 'id':
+        if (c.s('issuer').isNotEmpty) bits.add(c.s('issuer').toUpperCase());
+        break;
+    }
+    final last = c.lastUsed;
+    bits.add(c.uses == 0
+        ? 'NEVER SHOWN'
+        : 'SHOWN ${c.uses}× · ${last == null ? '' : inDays(daysUntil(DateTime.fromMillisecondsSinceEpoch(last)))}');
+    if (c.s('folder').isNotEmpty) bits.add('▸ ${c.s('folder').toUpperCase()}');
+    final col = fg ?? c.main;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (frac != null) ...[
+        Row(children: [
+          for (var i = 0; i < 20; i++)
+            Expanded(
+              child: Container(
+                height: 4,
+                margin: const EdgeInsets.only(right: 1.5),
+                color: i < (frac.clamp(0.0, 1.0) * 20).round() ? col : alpha(fg ?? Pal.line, fg == null ? 1 : 0.25),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 5),
+      ],
+      Text(bits.join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: pixel(7, color: fg == null ? Pal.faint : alpha(fg!, 0.7))),
+    ]);
+  }
+}
+
+/// GRID mode: small cards in their own finish.
+class _GridTile extends StatelessWidget {
+  const _GridTile({required this.store, required this.c, required this.onTap, required this.onLongPress});
+  final Store store;
+  final CardItem c;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = faceInk(c);
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: CardSurface(
+        card: c,
+        store: store,
+        radius: cornerOf(c, 22),
+        animate: false,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              if (c.data['pinned'] == true) Icon(Icons.push_pin, size: 13, color: fg),
+              const Spacer(),
+              PixelArt(c.type == 'ticket' ? ticketArt(c) : typeOf(c.type).icon,
+                  size: 22, ink: fg, accent: fg),
+            ]),
+            const Spacer(),
+            Text(c.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: nameStyle(c, 20, fg)),
+            const SizedBox(height: 4),
+            Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(7, color: fg)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// STACK mode: your cards stacked like a wallet. Tap one to pull it out.
+class _WalletStack extends StatelessWidget {
+  const _WalletStack(
+      {required this.store, required this.cards, required this.onOpen, required this.onLongPress});
+  final Store store;
+  final List<CardItem> cards;
+  final ValueChanged<CardItem> onOpen;
+  final ValueChanged<CardItem> onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    const h = 190.0, peek = 62.0;
+    return SizedBox(
+      height: cards.isEmpty ? 0 : peek * (cards.length - 1) + h,
+      child: Stack(children: [
+        for (var i = 0; i < cards.length; i++)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: peek * i,
+            height: h,
+            child: Pressable(
+              onTap: () => onOpen(cards[i]),
+              onLongPress: () => onLongPress(cards[i]),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(cornerOf(cards[i], 24)),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, -6)),
+                  ],
+                ),
+                child: CardSurface(
+                  card: cards[i],
+                  store: store,
+                  radius: cornerOf(cards[i], 24),
+                  animate: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Expanded(
+                          child: Text(cards[i].name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: nameStyle(cards[i], 22, faceInk(cards[i]))),
+                        ),
+                        Text(summaryOf(cards[i]),
+                            style: pixel(8, color: faceInk(cards[i]))),
+                      ]),
+                      const Spacer(),
+                      Align(
+                        alignment: Alignment.bottomRight,
+                        child: PixelArt(
+                            cards[i].type == 'ticket'
+                                ? ticketArt(cards[i])
+                                : typeOf(cards[i].type).art,
+                            size: 64,
+                            ink: faceInk(cards[i]),
+                            accent: faceInk(cards[i])),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
 }

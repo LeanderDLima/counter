@@ -15,6 +15,9 @@ import 'files.dart';
 import 'sounds.dart';
 import 'stamps.dart';
 import 'pixel.dart';
+import 'seats.dart';
+import 'extras.dart';
+import 'faces.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -37,8 +40,10 @@ Future<void> setCounterScreen(
 class ShowTimes {
   ShowTimes(CardItem c)
       : start = c.date('when'),
-        runtime = Duration(minutes: c.n('runtime', 150).toInt()),
-        doorsBefore = Duration(minutes: c.n('doors', 30).toInt());
+        runtime = Duration(
+            minutes: c.n('runtime', c.type == 'ticket' ? ticketKindOf(c).runtime : 150).toInt()),
+        doorsBefore = Duration(
+            minutes: c.n('doors', c.type == 'ticket' ? ticketKindOf(c).doors : 30).toInt());
   final DateTime? start;
   final Duration runtime;
   final Duration doorsBefore;
@@ -238,7 +243,7 @@ class _CardViewState extends State<CardView> {
                   else ...[
                     TiltCard(
                         enabled: store.flag('tilt') && store.flag('motion'),
-                        radius: 26,
+                        radius: cornerOf(c, 26),
                         child: _face(c, t)),
                     const SizedBox(height: 12),
                     BarcodeView(
@@ -313,24 +318,21 @@ class _CardViewState extends State<CardView> {
   }
 
   Widget _face(CardItem c, CardType t) {
-    final fg = onColor(c.main);
+    final fg = faceInk(c);
     return Container(
       height: 150,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(cornerOf(c, 26)),
         border: Border.all(color: alpha(c.main, 0.7)),
         boxShadow: [
           BoxShadow(
               color: alpha(c.main, 0.3), blurRadius: 50, offset: const Offset(0, 20))
         ],
       ),
-      child: LiveGradient(
-        a: c.main,
-        b: c.second,
-        pattern: c.s('pattern', 'dots'),
-        dither: store.flag('dither'),
-        animate: store.flag('motion'),
-        borderRadius: 25,
+      child: CardSurface(
+        card: c,
+        store: store,
+        radius: cornerOf(c, 25),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Row(
@@ -340,17 +342,13 @@ class _CardViewState extends State<CardView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Tag('${store.tagOf(c)} · ${t.label}',
+                    Tag(store.flag('showTags') ? '${store.tagOf(c)} · ${t.label}' : t.label,
                         color: alpha(Colors.black, 0.35), fg: Colors.white),
                     const Spacer(),
                     Text(c.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ui(40,
-                            weight: FontWeight.w800,
-                            color: fg,
-                            height: 1,
-                            spacing: -1.4)),
+                        style: nameStyle(c, 40, fg)),
                     const SizedBox(height: 6),
                     Text(summaryOf(c),
                         maxLines: 1,
@@ -375,17 +373,24 @@ class _CardViewState extends State<CardView> {
   List<Widget> _typePanels(CardItem c) {
     switch (c.type) {
       case 'points':
-        return [_points(c)];
+        return [_points(c), const SizedBox(height: 12), PointsCalc(card: c)];
       case 'stamps':
-        return [_stamps(c)];
+        return [_stamps(c), StampPace(card: c)];
       case 'member':
-        return [_member(c)];
+        return [_member(c), const SizedBox(height: 12), MemberValue(store: store, card: c)];
       case 'gift':
-        return _gift(c);
+        return [..._gift(c), const SizedBox(height: 12), SplitBill(card: c)];
       case 'id':
-        return [_id(c)];
+        return [_id(c), IdExpiry(card: c)];
       case 'ticket':
-        return [_ticket(c), const SizedBox(height: 12), _actions(c), const SizedBox(height: 12), _details(c)];
+        return [
+          _ticket(c),
+          const SizedBox(height: 12),
+          TicketExtras(store: store, card: c),
+          _actions(c),
+          const SizedBox(height: 12),
+          _details(c),
+        ];
       default:
         return const [];
     }
@@ -452,7 +457,7 @@ class _CardViewState extends State<CardView> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _big2(groupDigits(pts), 'PTS'),
         if (rate > 0)
-          Text('≈ ${aed(pts / rate)}  ·  ${groupDigits(rate)} PTS = AED 1',
+          Text('≈ ${aed(pts / rate)}  ·  ${groupDigits(rate)} PTS = $currencyLabel 1',
               style: ui(15, color: Pal.muted)),
         if (goal > 0) ...[
           const SizedBox(height: 18),
@@ -565,7 +570,10 @@ class _CardViewState extends State<CardView> {
                 onPressed: () {
                   HapticFeedback.mediumImpact();
                   sfx('stamp');
-                  store.update(c, (x) => x.data['stamps'] = x.n('stamps').toInt() + 1);
+                  store.update(c, (x) {
+                    x.data['stamps'] = x.n('stamps').toInt() + 1;
+                    logStamp(x);
+                  });
                 },
               ),
             ),
@@ -660,7 +668,7 @@ class _CardViewState extends State<CardView> {
         tag: 'G-01',
         title: 'BALANCE',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _big2(bal.toStringAsFixed(2), 'AED'),
+          _big2(bal.toStringAsFixed(2), currencyLabel),
           if (start > 0) ...[
             const SizedBox(height: 12),
             _bar(bal / start, c.main),
@@ -687,7 +695,7 @@ class _CardViewState extends State<CardView> {
                 color: c.main,
                 height: 52,
                 onPressed: () async {
-                  final v = await numberDialog(context, 'SPENT (AED)', 'e.g. 45.50');
+                  final v = await numberDialog(context, 'SPENT ($currencyLabel)', 'e.g. 45.50');
                   if (v != null && v > 0) {
                     _tapFeedback();
                     store.update(c, (x) {
@@ -710,7 +718,7 @@ class _CardViewState extends State<CardView> {
                 label: 'Top up',
                 height: 52,
                 onPressed: () async {
-                  final v = await numberDialog(context, 'TOP UP (AED)', 'e.g. 100');
+                  final v = await numberDialog(context, 'TOP UP ($currencyLabel)', 'e.g. 100');
                   if (v != null && v > 0) {
                     _tapFeedback();
                     store.update(c, (x) {
@@ -840,7 +848,7 @@ class _CardViewState extends State<CardView> {
       children: [
         Text('SHOW AT THE DOOR', style: pixel(8, color: alpha(ink, 0.6))),
         const SizedBox(height: 4),
-        Text(c.s('seats').isEmpty ? c.name : c.s('seats'),
+        Text(seatListOf(c).isEmpty ? c.name : seatListOf(c).join(' · '),
             style: ui(24, weight: FontWeight.w800, color: ink, height: 1.05)),
         const SizedBox(height: 4),
         Text(
@@ -851,11 +859,8 @@ class _CardViewState extends State<CardView> {
             style: ui(14, color: alpha(ink, 0.65))),
       ],
     );
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [BoxShadow(color: alpha(c.main, 0.3), blurRadius: 50, offset: const Offset(0, 20))],
-      ),
+    return ClipPath(
+      clipper: const TicketClipper(notchY: 179),
       child: Column(children: [
         SizedBox(
           height: 170,
@@ -875,7 +880,7 @@ class _CardViewState extends State<CardView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Tag('${store.tagOf(c)} · TICKET${admit > 0 ? ' · ADMIT $admit' : ''}',
+                        Tag('${store.tagOf(c)} · ${ticketKindOf(c).label}${admit > 0 ? ' · ADMIT $admit' : ''}',
                             color: alpha(Colors.black, 0.35), fg: Colors.white),
                         const Spacer(),
                         Text(c.name.toUpperCase(),
@@ -904,7 +909,7 @@ class _CardViewState extends State<CardView> {
                             errorBuilder: (a, b, d) => const SizedBox.shrink())
                         : Center(
                             child: Column(mainAxisSize: MainAxisSize.min, children: [
-                              PixelArt(cardTypes[5].art, size: 48, ink: fg, accent: fg),
+                              PixelArt(ticketArt(c), size: 48, ink: fg, accent: fg),
                               const SizedBox(height: 4),
                               Text('LOGO', style: pixel(7, color: fg)),
                             ]),
@@ -932,20 +937,6 @@ class _CardViewState extends State<CardView> {
                 ),
               ),
             ),
-            Positioned(
-                left: -9,
-                top: 0,
-                child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(color: Colors.black, shape: BoxShape.circle))),
-            Positioned(
-                right: -9,
-                top: 0,
-                child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(color: Colors.black, shape: BoxShape.circle))),
           ]),
         ),
         Container(
@@ -1003,23 +994,33 @@ class _CardViewState extends State<CardView> {
               onTap();
             },
             child: Container(
-              height: 76,
+              height: 84,
               decoration: BoxDecoration(
-                color: alpha(tint, 0.12),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: alpha(tint, 0.35)),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [alpha(tint, 0.42), alpha(tint, 0.10)],
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: alpha(tint, 0.6)),
+                boxShadow: [BoxShadow(color: alpha(tint, 0.22), blurRadius: 18, offset: const Offset(0, 8))],
               ),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(icon, color: tint, size: 22),
-                const SizedBox(height: 6),
-                Text(label, style: ui(13, weight: FontWeight.w700, color: Colors.white)),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+                  child: Icon(icon, color: onColor(tint), size: 19),
+                ),
+                const SizedBox(height: 7),
+                Text(label, style: ui(13, weight: FontWeight.w800, color: Colors.white)),
               ]),
             ),
           ),
         );
     void nope(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
     return Row(children: [
-      tile(Icons.place_outlined, 'Directions', const Color(0xFF5BC8FF), () async {
+      tile(Icons.place_outlined, 'Directions', c.main, () async {
         if (venue.isEmpty) {
           nope('ADD A VENUE FIRST (EDIT TICKET)');
           return;
@@ -1033,7 +1034,7 @@ class _CardViewState extends State<CardView> {
         }
       }),
       const SizedBox(width: 8),
-      tile(Icons.calendar_month_outlined, 'Calendar', const Color(0xFFF2A33A), () async {
+      tile(Icons.calendar_month_outlined, 'Calendar', Color.lerp(c.main, c.second, 0.5)!, () async {
         if (w == null) {
           nope('SET A DATE FIRST (EDIT TICKET)');
           return;
@@ -1049,7 +1050,8 @@ class _CardViewState extends State<CardView> {
               'endTime': end.millisecondsSinceEpoch,
               'eventLocation': venue,
               'description': [
-                if (c.s('seats').isNotEmpty) 'Seats: ${c.s('seats')}',
+                if (seatListOf(c).isNotEmpty) 'Seats: ${seatListOf(c).join(', ')}',
+                if (c.s('ref').isNotEmpty) 'Booking ref: ${c.s('ref')}',
                 'Added from COUNTER',
               ].join('\n'),
             },
@@ -1059,12 +1061,12 @@ class _CardViewState extends State<CardView> {
         }
       }),
       const SizedBox(width: 8),
-      tile(Icons.ios_share_rounded, 'Share', const Color(0xFFC08BFF), () async {
+      tile(Icons.ios_share_rounded, 'Share', c.second, () async {
         final text = [
           c.name,
           if (w != null) dateTimeLabel(w),
           if (venue.isNotEmpty) venue,
-          if (c.s('seats').isNotEmpty) 'Seats ${c.s('seats')}',
+          if (seatListOf(c).isNotEmpty) 'Seats ${seatListOf(c).join(', ')}',
         ].join('\n');
         try {
           await SharePlus.instance.share(ShareParams(text: text));
@@ -1087,6 +1089,12 @@ class _CardViewState extends State<CardView> {
       if (c.s('seats').isNotEmpty) ['Seats', c.s('seats')],
       if (c.s('rating').isNotEmpty) ['Rating · language', c.s('rating')],
       if (c.s('bookedBy').isNotEmpty) ['Booked by', c.s('bookedBy')],
+      if (c.s('ref').isNotEmpty) ['Booking ref', c.s('ref')],
+      if (c.n('price') > 0) ['Paid', aed(c.n('price'))],
+      if (c.s('parking').isNotEmpty) ['Parking · transport', c.s('parking')],
+      for (final f in ticketKindOf(c).fields)
+        if (!['screen', 'format2', 'rating', 'plan'].contains(f.key) && c.s(f.key).isNotEmpty)
+          [f.label[0] + f.label.substring(1).toLowerCase(), c.s(f.key)],
     ];
     return Panel(
       tag: 'D-01',
@@ -1113,120 +1121,245 @@ class _CardViewState extends State<CardView> {
     );
   }
 
-  // ---------- ticket ----------
+  // ---------- ticket: live status board, Flighty style ----------
+  String _humanLeft(Duration d) {
+    if (d.isNegative) return 'now';
+    if (d.inDays >= 2) return '${d.inDays}d ${d.inHours % 24}h';
+    if (d.inHours >= 1) return '${d.inHours}h ${two(d.inMinutes % 60)}m';
+    return '${d.inMinutes}m ${two(d.inSeconds % 60)}s';
+  }
+
   Widget _ticket(CardItem c) {
     final st = ShowTimes(c);
+    final k = ticketKindOf(c);
     final now = DateTime.now();
     final stage = st.stage(now);
-    const names = ['AWAITING DOORS', 'DOORS OPEN', 'SHOW ON', 'ENDED'];
-    String label;
+    final live = {
+      'movie': 'NOW SHOWING',
+      'concert': 'LIVE NOW',
+      'sport': 'IN PLAY',
+      'theatre': 'CURTAIN UP',
+      'event': 'ON NOW',
+      'park': 'PARK OPEN',
+    }[k.id]!;
+    final chips = ['UPCOMING', 'DOORS OPEN', live, 'ENDED'];
+    final chipCol = [
+      const Color(0xFF5B8DEF),
+      Pal.good,
+      c.main,
+      Pal.muted,
+    ][stage];
+    String lead;
     String big;
     if (st.start == null) {
-      label = 'NO DATE SET';
-      big = '--:--:--';
+      lead = 'No date yet';
+      big = 'Set a time';
     } else {
       switch (stage) {
         case 0:
-          label = 'DOORS OPEN IN';
-          final d = st.doors!.difference(now);
-          big = d.inHours >= 48 ? '${d.inDays} DAYS' : countdown(d);
+          lead = st.doorsBefore.inMinutes > 0 ? 'Doors open in' : 'Starts in';
+          big = _humanLeft((st.doorsBefore.inMinutes > 0 ? st.doors! : st.start!).difference(now));
           break;
         case 1:
-          label = 'STARTS IN';
-          big = countdown(st.start!.difference(now));
+          lead = 'Starts in';
+          big = _humanLeft(st.start!.difference(now));
           break;
         case 2:
-          label = 'ENDS IN';
-          big = countdown(st.end!.difference(now));
+          lead = 'Ends in';
+          big = _humanLeft(st.end!.difference(now));
           break;
         default:
-          label = 'ENDED';
-          big = 'DONE';
+          lead = 'Ended';
+          big = hm(st.end);
       }
     }
-    double partial = 0;
+    // progress across the whole evening: doors → start → end
+    var frac = 0.0;
+    var startAt = 0.0;
     if (st.start != null) {
-      DateTime? from, to;
-      if (stage == 0) {
-        from = st.doors!.subtract(const Duration(hours: 24));
-        to = st.doors;
-      } else if (stage == 1) {
-        from = st.doors;
-        to = st.start;
-      } else if (stage == 2) {
-        from = st.start;
-        to = st.end;
-      }
-      if (from != null && to != null) {
-        final total = to.difference(from).inSeconds;
-        if (total > 0) {
-          partial = (now.difference(from).inSeconds / total).clamp(0.0, 1.0);
-        }
+      final from = st.doors!, to = st.end!;
+      final total = to.difference(from).inSeconds;
+      if (total > 0) {
+        frac = (now.difference(from).inSeconds / total).clamp(0.0, 1.0);
+        startAt = (st.start!.difference(from).inSeconds / total).clamp(0.0, 1.0);
       }
     }
-    String hm(DateTime? d) => d == null ? '--:--' : '${two(d.hour)}:${two(d.minute)}';
-    Widget row(String k, String v) => Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Pal.line))),
-          child: Row(children: [
-            SizedBox(width: 90, child: Text(k, style: pixel(9, color: Pal.muted))),
-            Expanded(
-                child: Text(v,
-                    textAlign: TextAlign.right,
-                    style: ui(16, weight: FontWeight.w700, color: Colors.white))),
+    final leaveBy = st.doors?.subtract(const Duration(minutes: 30));
+    Widget time(String label, DateTime? t, CrossAxisAlignment al, {bool on = false}) => Column(
+          crossAxisAlignment: al,
+          children: [
+            Text(label, style: ui(12, weight: FontWeight.w600, color: Pal.muted)),
+            const SizedBox(height: 2),
+            Text(hm(t),
+                style: ui(26,
+                    weight: FontWeight.w800,
+                    color: on ? Colors.white : alpha(Colors.white, 0.75),
+                    spacing: -0.6)),
+          ],
+        );
+    Widget tile(String label, String value) => Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: Pal.surface2,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: ui(12, weight: FontWeight.w600, color: Pal.muted)),
+            const SizedBox(height: 4),
+            Text(value,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: ui(17, weight: FontWeight.w800, color: Colors.white, height: 1.15)),
           ]),
         );
-    return Panel(
-      tag: 'T-01',
-      title: 'STATUS BOARD',
-      border: alpha(c.main, 0.5),
-      trailing: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        child: Container(
-          key: ValueKey(stage),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: alpha(c.main, 0.15),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: alpha(c.main, 0.6)),
-          ),
-          child: Text(names[stage], style: pixel(9, color: c.main)),
-        ),
+    final seats = seatListOf(c);
+    final where = [c.s('screen'), c.s('zone'), c.s('stand'), c.s('level')]
+        .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+    final whereLabel = {
+      'movie': 'Screen',
+      'concert': 'Zone',
+      'sport': 'Stand',
+      'theatre': 'Level',
+      'event': 'Hall',
+      'park': 'Area',
+    }[k.id]!;
+    final tiles = <Widget>[
+      if (st.start != null) tile('Date', dateLabel(st.start!)),
+      if (c.s('venue').isNotEmpty) tile('Venue', c.s('venue')),
+      if (where.isNotEmpty) tile(whereLabel, where),
+      if (seats.isNotEmpty) tile(seats.length == 1 ? 'Seat' : 'Seats · ${seats.length}', seats.join('  ')),
+      if (c.s('gate').isNotEmpty) tile('Gate', c.s('gate')),
+      if (c.n('admit') > 0) tile('Admit', '${c.n('admit').toInt()}'),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Pal.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Pal.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(label, style: ui(16, color: Pal.muted)),
+        Row(children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: alpha(chipCol, 0.16),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (stage == 2)
+                _LiveDot(color: chipCol)
+              else
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(color: chipCol, shape: BoxShape.circle),
+                ),
+              const SizedBox(width: 6),
+              Text(chips[stage],
+                  style: ui(12, weight: FontWeight.w800, color: chipCol, spacing: 0.4)),
+            ]),
+          ),
+          const Spacer(),
+          Icon(k.icon, size: 18, color: Pal.muted),
+          const SizedBox(width: 6),
+          Text(k.label[0] + k.label.substring(1).toLowerCase(),
+              style: ui(13, weight: FontWeight.w600, color: Pal.muted)),
+        ]),
+        const SizedBox(height: 16),
+        Text(lead, style: ui(17, weight: FontWeight.w600, color: Pal.muted)),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(big, style: mono(80, color: Colors.white)),
+          child: Text(big,
+              style: ui(52, weight: FontWeight.w800, color: Colors.white, spacing: -2, height: 1.05)),
         ),
-        const SizedBox(height: 16),
-        PixelTrack(
-          nodes: [
-            const TrackNode(iconCards, 'BOOKED ✓'),
-            TrackNode(iconDoor, 'DOORS ${hm(st.doors)}'),
-            TrackNode(iconScreen, 'START ${hm(st.start)}'),
-            TrackNode(iconExit, 'ENDS ~${hm(st.end)}'),
-          ],
-          reached: stage,
-          partial: partial,
-          color: c.main,
-          motion: store.flag('motion'),
+        if (stage == 0 && leaveBy != null && leaveBy.isAfter(now)) ...[
+          const SizedBox(height: 4),
+          Text('Leave by ${hm(leaveBy)} to get there for doors',
+              style: ui(14, weight: FontWeight.w600, color: c.main)),
+        ],
+        const SizedBox(height: 22),
+        Row(children: [
+          Expanded(child: time('Doors', st.doors, CrossAxisAlignment.start, on: stage >= 1)),
+          Expanded(child: time('Starts', st.start, CrossAxisAlignment.center, on: stage >= 2)),
+          Expanded(child: time('Ends ~', st.end, CrossAxisAlignment.end, on: stage >= 3)),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 26,
+          child: LayoutBuilder(builder: (context, box) {
+            final w = box.maxWidth;
+            return Stack(clipBehavior: Clip.none, alignment: Alignment.centerLeft, children: [
+              Container(
+                height: 6,
+                decoration: BoxDecoration(
+                  color: Pal.line,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 600),
+                curve: Curves.easeOutCubic,
+                width: w * frac,
+                height: 6,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [alpha(c.main, 0.5), c.main]),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              for (final f in [0.0, startAt, 1.0])
+                Positioned(
+                  left: (w * f - 5).clamp(0.0, w - 10),
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: frac >= f ? c.main : Pal.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: frac >= f ? c.main : Pal.muted, width: 2),
+                    ),
+                  ),
+                ),
+              if (st.start != null && stage < 3)
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 600),
+                  curve: Curves.easeOutCubic,
+                  left: (w * frac - 13).clamp(0.0, w - 26),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: c.main,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: alpha(c.main, 0.6), blurRadius: 12)],
+                    ),
+                    child: Icon(k.icon, size: 15, color: onColor(c.main)),
+                  ),
+                ),
+            ]);
+          }),
         ),
-        if (stage == 2) ...[
+        if (stage == 2 && _dimmed) ...[
           const SizedBox(height: 12),
-          Text('SCREEN DIMMED SO YOU DON\'T BLIND THE ROW BEHIND YOU',
-              style: pixel(8, color: Pal.muted)),
+          Text('Screen dimmed so you don\'t light up the row behind you',
+              style: ui(13, color: Pal.muted)),
         ],
-        const SizedBox(height: 14),
-        if (st.start != null) row('WHEN', dateTimeLabel(st.start!)),
-        if (c.s('venue').isNotEmpty) row('VENUE', c.s('venue')),
-        if (c.s('seats').isNotEmpty) row('SEATS', c.s('seats')),
-        if (parseSeats(c.s('seats')).isNotEmpty) ...[
-          const SizedBox(height: 16),
-          SeatMap(seats: c.s('seats'), color: c.main),
+        if (tiles.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 2.1,
+            children: tiles,
+          ),
         ],
+        const SizedBox(height: 16),
+        VenueMap(card: c, color: c.main),
       ]),
     );
   }
@@ -1248,6 +1381,51 @@ class _CardViewState extends State<CardView> {
       tag: 'R-01',
       title: 'RAW DATA',
       child: Text(enc, style: mono(18, color: Pal.muted, height: 1.2)),
+    );
+  }
+}
+
+class _LiveDot extends StatefulWidget {
+  const _LiveDot({required this.color});
+  final Color color;
+
+  @override
+  State<_LiveDot> createState() => _LiveDotState();
+}
+
+class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 12,
+      height: 12,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => Stack(alignment: Alignment.center, children: [
+          Container(
+            width: 7 + 6 * _c.value,
+            height: 7 + 6 * _c.value,
+            decoration: BoxDecoration(
+              color: alpha(widget.color, 0.5 * (1 - _c.value)),
+              shape: BoxShape.circle,
+            ),
+          ),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -1384,119 +1562,6 @@ Future<String?> textDialog(BuildContext context, String title, String hint,
     ),
   );
   return v;
-}
-
-
-// ---------- seat map (drawn on the phone from the seats you typed) ----------
-
-/// Reads 'M-12 · M-13', 'M12, M13' or 'M-12 to M-14' into (row, seat) pairs.
-List<MapEntry<int, int>> parseSeats(String s) {
-  final re = RegExp(r'([A-Za-z])\s*-?\s*(\d{1,3})');
-  final found = re
-      .allMatches(s)
-      .map((m) => MapEntry(m.group(1)!.toUpperCase().codeUnitAt(0) - 65,
-          int.parse(m.group(2)!)))
-      .toList();
-  final out = <MapEntry<int, int>>[];
-  if (found.length == 2 &&
-      RegExp(r'\bto\b|–|—', caseSensitive: false).hasMatch(s) &&
-      found[0].key == found[1].key &&
-      found[1].value > found[0].value &&
-      found[1].value - found[0].value < 20) {
-    for (var n = found[0].value; n <= found[1].value; n++) {
-      out.add(MapEntry(found[0].key, n));
-    }
-    return out;
-  }
-  return found;
-}
-
-class SeatMap extends StatelessWidget {
-  const SeatMap({super.key, required this.seats, required this.color});
-  final String seats;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final mine = parseSeats(seats);
-    if (mine.isEmpty) return const SizedBox.shrink();
-    final rows = mine.map((e) => e.key);
-    final nums = mine.map((e) => e.value);
-    final maxRow = rows.reduce((a, b) => a > b ? a : b);
-    final minRow = rows.reduce((a, b) => a < b ? a : b);
-    final firstRow = (maxRow - 7).clamp(0, minRow);
-    final lastRow = maxRow + 2;
-    final maxSeat = nums.reduce((a, b) => a > b ? a : b);
-    final cols = (maxSeat + 3).clamp(12, 24);
-    final shift = maxSeat + 3 > 24 ? maxSeat + 3 - 24 : 0;
-    final aisles = {cols ~/ 4, cols - cols ~/ 4};
-    bool isMine(int r, int n) => mine.any((e) => e.key == r && e.value == n);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('YOUR SEATS', style: pixel(9, color: Pal.muted)),
-        const SizedBox(height: 10),
-        CustomPaint(
-          size: const Size(double.infinity, 18),
-          painter: _ScreenArc(color),
-        ),
-        Text('SCREEN', textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
-        const SizedBox(height: 10),
-        for (var r = firstRow; r <= lastRow; r++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(children: [
-              SizedBox(
-                width: 16,
-                child: Text(String.fromCharCode(65 + r),
-                    style: mono(16, color: rows.contains(r) ? Colors.white : Pal.faint)),
-              ),
-              for (var i = 1; i <= cols; i++) ...[
-                if (aisles.contains(i - 1)) const SizedBox(width: 8),
-                Expanded(
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: Container(
-                      margin: const EdgeInsets.all(1.2),
-                      decoration: BoxDecoration(
-                        color: isMine(r, i + shift) ? color : Pal.surface2,
-                        borderRadius: BorderRadius.circular(2),
-                        boxShadow: isMine(r, i + shift)
-                            ? [BoxShadow(color: alpha(color, 0.6), blurRadius: 8)]
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ]),
-          ),
-        const SizedBox(height: 6),
-        Text('A ROUGH MAP DRAWN FROM YOUR SEAT NUMBERS, NOT THE REAL HALL',
-            style: pixel(7, color: Pal.faint)),
-      ],
-    );
-  }
-}
-
-class _ScreenArc extends CustomPainter {
-  _ScreenArc(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-    final path = Path()
-      ..moveTo(size.width * 0.08, size.height)
-      ..quadraticBezierTo(size.width / 2, -size.height * 0.6, size.width * 0.92, size.height);
-    canvas.drawPath(path, p);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScreenArc old) => old.color != color;
 }
 
 
