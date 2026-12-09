@@ -96,6 +96,8 @@ class _UltraShellState extends State<UltraShell> {
                 Container(height: 2, color: _w, margin: const EdgeInsets.symmetric(vertical: 10)),
                 TextField(
                   controller: _q,
+                  // "Open in search": 1-bit opens with the keyboard already up
+                  autofocus: store.flag('openSearch'),
                   onChanged: (_) => setState(() {}),
                   cursorColor: _w,
                   style: _t(26),
