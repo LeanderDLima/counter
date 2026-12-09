@@ -18,6 +18,7 @@ import 'pixel.dart';
 import 'seats.dart';
 import 'extras.dart';
 import 'faces.dart';
+import 'fullscreen.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -275,8 +276,8 @@ class _CardViewState extends State<CardView> {
                   Row(children: [
                     Expanded(
                         child: SoftButton(
-                            label: _big ? 'Smaller' : 'Bigger',
-                            onPressed: () => setState(() => _big = !_big))),
+                            label: 'Full screen',
+                            onPressed: () => openFullCode(context, store, c))),
                     const SizedBox(width: 8),
                     Expanded(
                         child: SoftButton(
@@ -348,7 +349,7 @@ class _CardViewState extends State<CardView> {
                     Text(c.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: nameStyle(c, 40, fg)),
+                        style: nameStyle(c, 40, nameInk(c))),
                     const SizedBox(height: 6),
                     Text(summaryOf(c),
                         maxLines: 1,
@@ -835,9 +836,8 @@ class _CardViewState extends State<CardView> {
 
   // ---------- ticket stub (like the design) ----------
   Widget _stub(CardItem c) {
-    final fg = onColor(c.main);
+    final fg = faceInk(c);
     final w = c.date('when');
-    final logo = c.s('logo');
     final admit = c.n('admit').toInt();
     final ink = codeInkOf(c), paper = codePaperOf(c);
     final square = isSquare(c.format);
@@ -866,13 +866,10 @@ class _CardViewState extends State<CardView> {
           height: 170,
           child: ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            child: LiveGradient(
-              a: c.main,
-              b: c.second,
-              pattern: c.s('pattern', 'dots'),
-              dither: store.flag('dither'),
-              animate: store.flag('motion'),
-              borderRadius: 0,
+            child: CardSurface(
+              card: c,
+              store: store,
+              radius: 0,
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -883,37 +880,19 @@ class _CardViewState extends State<CardView> {
                         Tag('${store.tagOf(c)} · ${ticketKindOf(c).label}${admit > 0 ? ' · ADMIT $admit' : ''}',
                             color: alpha(Colors.black, 0.35), fg: Colors.white),
                         const Spacer(),
-                        Text(c.name.toUpperCase(),
+                        Text(c.name,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: mono(38, color: fg, height: 0.95)),
+                            style: nameStyle(c, 32, nameInk(c))),
                         const SizedBox(height: 6),
                         Text('AUTO-ARCHIVES AFTER THE SHOW', style: pixel(7, color: fg)),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Container(
-                    width: 86,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: alpha(Colors.black, 0.25),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: alpha(Colors.white, 0.3)),
-                    ),
-                    child: logo.isNotEmpty
-                        ? Image.file(File(logo),
-                            fit: BoxFit.cover,
-                            cacheWidth: 48,
-                            filterQuality: FilterQuality.none,
-                            errorBuilder: (a, b, d) => const SizedBox.shrink())
-                        : Center(
-                            child: Column(mainAxisSize: MainAxisSize.min, children: [
-                              PixelArt(ticketArt(c), size: 48, ink: fg, accent: fg),
-                              const SizedBox(height: 4),
-                              Text('LOGO', style: pixel(7, color: fg)),
-                            ]),
-                          ),
+                  Align(
+                    alignment: Alignment.topRight,
+                    child: ticketIcon(c, 72, fg),
                   ),
                 ]),
               ),

@@ -51,6 +51,12 @@ Color faceInk(CardItem c) {
   }
 }
 
+/// The colour of the card's name: your pick, or one that reads on the finish.
+Color nameInk(CardItem c) {
+  final v = c.data['nameColor'];
+  return v is int ? Color(v) : faceInk(c);
+}
+
 /// The painted surface of a card, in its finish. Wraps LiveGradient for the
 /// default finish so the existing drift and dither keep working.
 class CardSurface extends StatelessWidget {

@@ -88,6 +88,8 @@ class _AddCardPageState extends State<AddCardPage> {
   String _finish = 'gradient';
   String _font = 'modern';
   String _corners = 'round';
+  int? _nameColor;
+  bool _nameWheel = false;
   String _iconMode = 'type'; // type | draw | picture
   List<String> _iconRows = List.filled(12, '............');
   List<int>? _pix;
@@ -120,6 +122,8 @@ class _AddCardPageState extends State<AddCardPage> {
       _finish = e.s('finish', 'gradient');
       _font = e.s('font', 'modern');
       _corners = e.s('corners', 'round');
+      final nc = e.data['nameColor'];
+      if (nc is int) _nameColor = nc;
       _stampDesign = e.n('stampDesign', 1).toInt();
       _logo = e.s('logo');
       final ci = e.data['codeInk'];
@@ -391,6 +395,11 @@ class _AddCardPageState extends State<AddCardPage> {
     data['finish'] = _finish;
     data['font'] = _font;
     data['corners'] = _corners;
+    if (_nameColor == null) {
+      data.remove('nameColor');
+    } else {
+      data['nameColor'] = _nameColor;
+    }
     data.remove('icon');
     data.remove('pix');
     if (_iconMode == 'draw' && _iconRows.any((r) => r.contains('#'))) {
@@ -434,6 +443,11 @@ class _AddCardPageState extends State<AddCardPage> {
     data['finish'] = _finish;
     data['font'] = _font;
     data['corners'] = _corners;
+    if (_nameColor == null) {
+      data.remove('nameColor');
+    } else {
+      data['nameColor'] = _nameColor;
+    }
     _dates.forEach((k, v) {
       if (v != null) data[k] = v.millisecondsSinceEpoch;
     });
@@ -607,7 +621,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   Text(c.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: nameStyle(c, 28, fg)),
+                      style: nameStyle(c, 28, nameInk(c))),
                   Text(summaryOf(c),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -976,7 +990,6 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('price', 'PAID ($currencyLabel)', hint: 'optional', number: true),
           _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. P2 blue zone, metro red line'),
           _field('bookedBy', 'BOOKED BY', hint: 'e.g. Leander'),
-          _logoPicker(),
         ]);
         break;
     }
@@ -1100,6 +1113,89 @@ class _AddCardPageState extends State<AddCardPage> {
         _choice('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v)),
         _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
         _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
+        Text('NAME COLOUR', style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final o in <List<Object?>>[
+            ['AUTO', null],
+            ['WHITE', 0xFFFFFFFF],
+            ['BLACK', 0xFF000000],
+            ['CARD', _main.toARGB32()],
+            ['CARD 2', (_second ?? partnerOf(_main)).toARGB32()],
+          ])
+            GestureDetector(
+              onTap: () => setState(() {
+                _nameColor = o[1] as int?;
+                _nameWheel = false;
+              }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+                decoration: BoxDecoration(
+                  color: Pal.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: _nameColor == o[1] && !_nameWheel ? Pal.ink : Pal.line,
+                      width: _nameColor == o[1] && !_nameWheel ? 2 : 1),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: o[1] == null ? Pal.surface2 : Color(o[1] as int),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Pal.line),
+                    ),
+                    child: o[1] == null ? Text('A', style: pixel(8, color: Pal.ink)) : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(o[0] as String, style: pixel(9)),
+                ]),
+              ),
+            ),
+          GestureDetector(
+            onTap: () => setState(() {
+              _nameColor ??= 0xFFFFFFFF;
+              _nameWheel = !_nameWheel;
+            }),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+              decoration: BoxDecoration(
+                color: Pal.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _nameWheel ? Pal.ink : Pal.line, width: _nameWheel ? 2 : 1),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: SweepGradient(colors: [
+                      Colors.red, Colors.yellow, Colors.green, Colors.cyan,
+                      Colors.blue, Colors.purple, Colors.red,
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('CUSTOM', style: pixel(9)),
+              ]),
+            ),
+          ),
+        ]),
+        if (_nameWheel) ...[
+          const SizedBox(height: 12),
+          ColorWheel(
+            key: const ValueKey('name-wheel'),
+            value: Color(_nameColor ?? 0xFFFFFFFF),
+            size: 150,
+            compact: true,
+            onChanged: (c) => setState(() => _nameColor = c.toARGB32()),
+          ),
+        ],
+        const SizedBox(height: 18),
         const SizedBox(height: 8),
         _codeStyle(_main, second),
         const SizedBox(height: 22),

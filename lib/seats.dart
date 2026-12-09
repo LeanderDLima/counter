@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'pixel.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -801,3 +802,10 @@ const kindArt = <String, List<String>>{
 };
 
 List<String> ticketArt(CardItem c) => kindArt[ticketKindOf(c).id] ?? kindArt['movie']!;
+
+/// Your own icon (drawn or from a picture) if the ticket has one, otherwise
+/// the pixel art for its kind.
+Widget ticketIcon(CardItem c, double size, Color ink) {
+  if (customIconOf(c) != null || pictureOf(c) != null) return CardChip.of(c, size: size);
+  return PixelArt(ticketArt(c), size: size, ink: ink, accent: ink);
+}

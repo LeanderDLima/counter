@@ -796,7 +796,7 @@ class _UpNext extends StatelessWidget {
                   ],
                 ),
               ),
-              PixelArt(ticketArt(c), size: 70, ink: fg, accent: fg),
+              ticketIcon(c, 70, fg),
             ]),
           ),
         ),

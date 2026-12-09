@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'add_card.dart';
 import 'card_view.dart';
 import 'pixel.dart';
+import 'faces.dart';
 import 'seats.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -198,14 +199,13 @@ class _Stub extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Tag('${store.tagOf(c)} · TICKET',
+                      Tag('${store.tagOf(c)} · ${ticketKindOf(c).label}',
                           color: alpha(Colors.black, 0.35), fg: Colors.white),
                       const Spacer(),
                       Text(c.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: ui(24,
-                              weight: FontWeight.w800, color: fg, height: 1.05)),
+                          style: nameStyle(c, 24, nameInk(c))),
                       const SizedBox(height: 4),
                       Text(
                           [
@@ -218,7 +218,7 @@ class _Stub extends StatelessWidget {
                     ],
                   ),
                 ),
-                PixelArt(ticketArt(c), size: 64, ink: fg, accent: fg),
+                ticketIcon(c, 64, fg),
               ]),
             ),
           ),
@@ -302,7 +302,7 @@ class _MiniStub extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      PixelArt(ticketArt(c), size: 26, ink: fg, accent: fg),
+                      ticketIcon(c, 26, fg),
                       const Spacer(),
                       Text(c.name.toUpperCase(),
                           maxLines: 2,
