@@ -14,10 +14,20 @@ adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 
 adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
 
+# battery saver on: COUNTER calms its animations, so the software GPU keeps up
+adb shell settings put global low_power 1 || true
 adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1
 sleep 14
 
-shot() { sleep "${2:-4}"; adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+shot() {
+  sleep "${2:-4}"
+  for try in 1 2 3; do
+    timeout 25 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
+    [ -s "$OUT/$1.png" ] && { echo "shot $1"; return; }
+    echo "retry $1"; adb wait-for-device; sleep 3
+  done
+  rm -f "$OUT/$1.png"
+}
 open() { adb shell am start -a android.intent.action.VIEW -d "$1" $APP > /dev/null; }
 back() { adb shell input keyevent 4; sleep 2; }
 

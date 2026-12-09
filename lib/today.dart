@@ -162,9 +162,9 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     });
     final gift = store.activeCards.where((c) => c.type == 'gift').fold<double>(0, (a, c) => a + c.n('balance'));
     final wallet = <_Line>[
-      if (pts > 0) _Line('Points are worth', aed(pts)),
-      if (gift > 0) _Line('Gift card balances', aed(gift)),
-      _Line('Cards on this phone', '${store.cards.length}'),
+      if (pts > 0) _Line('Points worth', aed(pts)),
+      if (gift > 0) _Line('Gift balances', aed(gift)),
+      _Line('Cards', '${store.cards.length}'),
     ];
     out['WALLET'] = wallet;
     return out;
@@ -249,13 +249,14 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Flexible(
+                  flex: 12,
                   child: Text(l.left.toUpperCase(),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: m(l.strong ? 26 : 22)),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: m(l.strong ? 22 : 19)),
                 ),
-                const Expanded(child: _Dots()),
-                Text(l.right.toUpperCase(), style: m(l.strong ? 26 : 22)),
+                const Expanded(flex: 1, child: _Dots()),
+                Text(l.right.toUpperCase(), style: m(l.strong ? 22 : 19)),
               ]),
-              if (l.sub != null) Text('  ${l.sub!.toUpperCase()}', style: m(19, color: _faded)),
+              if (l.sub != null) Text('  ${l.sub!.toUpperCase()}', style: m(17, color: _faded)),
             ]),
           ),
         );
@@ -338,7 +339,7 @@ class _DotsPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()..color = _faded;
-    for (var x = 6.0; x < size.width - 6; x += 7) {
+    for (var x = 4.0; x < size.width - 4; x += 7) {
       canvas.drawRect(Rect.fromLTWH(x, size.height - 4, 2.5, 2.5), p);
     }
   }

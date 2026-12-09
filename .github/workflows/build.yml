@@ -126,7 +126,9 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          ram-size: 4096M
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
           script: bash tool/screens.sh
 
       - uses: actions/upload-artifact@v4
