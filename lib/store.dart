@@ -161,12 +161,12 @@ const defaultSettings = <String, Object>{
   'tilt': true,
   'memberEdition': 'foil',
   'panic': 'off', // off | triple_any | triple_top | facedown
-  'shake': 'off', // off | park | search | ticket | top | panic
+  'shake': 'off', // off | today | search | ticket | top | panic
   'saver': 'auto', // battery saver: auto (follows the phone) | on | off
   'hz120': false, // force the fastest refresh rate (warmer phone)
   'ultra': false, // ultra minimal: black and white, retro, just the essentials
   // power user
-  'startTab': 'cards', // cards | tickets | search
+  'startTab': 'today', // today | cards | tickets | search
   'clock24': true,
   'currency': 'AED',
   'archiveHours': 6, // tickets file themselves away this long after the start

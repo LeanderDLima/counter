@@ -271,18 +271,5 @@ Future<void> seedDemo(Store s) async {
     avatar: 2,
     pattern: 'dots',
   );
-  // a car parked an hour ago, for the PARK tab
-  await s.setParking({
-    'level': 'P2',
-    'zone': 'Blue',
-    'spot': '47',
-    'mall': 'Mall of the Emirates',
-    'entrance': 'VOX cinemas lift',
-    'lat': 25.1181,
-    'lng': 55.2001,
-    'at': ms(now.subtract(const Duration(hours: 1))),
-    'rate': 10,
-    'free': 4,
-  });
   await s.completeOnboarding();
 }

@@ -25,7 +25,6 @@ dependencies:
   archive: ^4.7.1
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
-  geolocator: ^14.2.0
   pdf: ^3.11.3
 
 dev_dependencies:

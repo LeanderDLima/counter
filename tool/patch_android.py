@@ -40,8 +40,7 @@ def patch_manifest():
     perms += (
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
-        '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n'
-        '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
+
     )
     if "android.permission.CAMERA" not in s:
         s = s.replace("<application", perms + "    <application", 1)

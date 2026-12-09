@@ -5,10 +5,7 @@ APP=com.leander.counter.dev
 OUT=site/shots/raw
 mkdir -p "$OUT"
 adb install -r COUNTER-DEV-x64.apk
-adb shell pm grant $APP android.permission.ACCESS_FINE_LOCATION || true
-adb shell pm grant $APP android.permission.ACCESS_COARSE_LOCATION || true
 adb shell pm grant $APP android.permission.POST_NOTIFICATIONS || true
-adb emu geo fix 55.2003 25.1179 || true
 # clean status bar for product shots
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
@@ -24,12 +21,13 @@ shot() { sleep "${2:-4}"; adb exec-out screencap -p > "$OUT/$1.png"; echo "shot 
 open() { adb shell am start -a android.intent.action.VIEW -d "$1" $APP > /dev/null; }
 back() { adb shell input keyevent 4; sleep 2; }
 
-shot home 2
-open "counterdev://tab/1"; shot tickets
-open "counterdev://tab/2"; shot park 6
+shot today 3
+adb shell input swipe 540 1900 540 700 500; shot today2 2
+open "counterdev://tab/1"; shot home 3
+open "counterdev://tab/2"; shot tickets
 open "counterdev://tab/3"; shot stats
 open "counterdev://tab/4"; shot settings
-open "counterdev://tab/0"; sleep 2
+open "counterdev://tab/1"; sleep 2
 open "counterdev://card/demo-movie"; shot ticket 5
 adb shell input swipe 540 1800 540 600 400; shot ticket2 2
 back

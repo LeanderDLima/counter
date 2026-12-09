@@ -10,7 +10,7 @@ import 'demo.dart';
 import 'extras.dart';
 import 'faces.dart';
 import 'gestures.dart';
-import 'park.dart';
+import 'today.dart';
 import 'perf.dart';
 import 'platform.dart';
 import 'card_view.dart';
@@ -74,16 +74,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _shake(String action) {
     if (!mounted || _locked) return;
     switch (action) {
-      case 'park':
+      case 'today':
         Navigator.of(context).popUntil((r) => r.isFirst);
-        setState(() => _tab = 2);
+        setState(() => _tab = 0);
         break;
       case 'search':
         search();
-        break;
-      case 'tab':
-        final t = int.tryParse(u.pathSegments.isEmpty ? '' : u.pathSegments.first);
-        if (t != null && t >= 0 && t <= 4) setState(() => _tab = t);
         break;
       case 'ticket':
         if (store.upcomingTickets.isNotEmpty) openCard(context, store, store.upcomingTickets.first);
@@ -142,6 +138,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (u == null) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     switch (u.host) {
+      case 'tab':
+        final t = int.tryParse(u.pathSegments.isEmpty ? '' : u.pathSegments.first);
+        if (t != null && t >= 0 && t <= 4) setState(() => _tab = t);
+        break;
       case 'file':
         final bytes = await Launch.i.takeFile();
         if (bytes != null && mounted) await importCounterBytes(context, store, bytes);
@@ -173,7 +173,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _locked = store.flag('lock');
-    if (store.opt('startTab') == 'tickets') _tab = 1;
+    _tab = const {'today': 0, 'cards': 1, 'tickets': 2}[store.opt('startTab')] ?? 0;
     store.markOpened();
     _links = Launch.i.links.listen(_link);
     _motion = MotionGestures(store: store, onPanic: _panic, onShake: _shake)..sync();
@@ -234,9 +234,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pages = [
+      TodayPage(store: store, onSearch: search, onAdd: () => openAddCard(context, store)),
       CardsPage(store: store, act: _act, onSearch: search, onVault: openVault),
       TicketsPage(store: store),
-      ParkPage(store: store, active: _tab == 2),
       StatsPage(store: store),
       SettingsPage(store: store, act: _act),
     ];
@@ -315,9 +315,9 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const items = [
+      ['TODAY', iconToday],
       ['CARDS', iconCards],
       ['TICKETS', null],
-      ['PARK', iconPark],
       ['STATS', iconStats],
       ['SETTINGS', iconSettings],
     ];
@@ -515,7 +515,7 @@ class _CardsPageState extends State<CardsPage> {
     m.showSnackBar(SnackBar(
       duration: const Duration(seconds: 3),
       content: Text('COUNTED · ${c.name.toUpperCase()}'),
-      action: SnackBarAction(label: 'UNDO', onPressed: () => store.unmarkUsed(c)),
+      action: SnackBarAction(label: 'UNDO', textColor: c.main, onPressed: () => store.unmarkUsed(c)),
     ));
   }
 
@@ -1236,7 +1236,7 @@ void deleteWithUndo(BuildContext context, Store store, CardItem c) {
   m.showSnackBar(SnackBar(
     duration: const Duration(seconds: 6),
     content: Text('${c.name.toUpperCase()} DELETED'),
-    action: SnackBarAction(label: 'UNDO', onPressed: () => store.undoDelete()),
+    action: SnackBarAction(label: 'UNDO', textColor: Pal.warn, onPressed: () => store.undoDelete()),
   ));
 }
 

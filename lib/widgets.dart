@@ -1576,18 +1576,18 @@ class _TiltCardState extends State<TiltCard> {
   void _listen() {
     if (!widget.enabled) return;
     try {
-      _sub = accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval)
+      _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
           .listen((e) {
         _bx ??= e.x;
         _by ??= e.y;
         final tx = ((e.x - _bx!) / 9.8).clamp(-1.0, 1.0);
         final ty = ((e.y - _by!) / 9.8).clamp(-1.0, 1.0);
         // low-pass so it glides instead of jittering
-        final nx = _x + (tx - _x) * 0.18;
-        final ny = _y + (ty - _y) * 0.18;
+        final nx = _x + (tx - _x) * 0.22;
+        final ny = _y + (ty - _y) * 0.22;
         if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
         if (Perf.saver.value) return;
-        if ((nx - _x).abs() > 0.004 || (ny - _y).abs() > 0.004) {
+        if ((nx - _x).abs() > 0.0015 || (ny - _y).abs() > 0.0015) {
           if (mounted) setState(() {
             _x = nx;
             _y = ny;

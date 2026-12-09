@@ -246,10 +246,10 @@ class SettingsPage extends StatelessWidget {
                         v.toString()),
                 _cycle('shake', Icons.vibration_rounded, blue, 'Shake to open',
                     'Shake the phone to jump straight to something',
-                    const ['off', 'park', 'search', 'ticket', 'top', 'panic'],
+                    const ['off', 'today', 'search', 'ticket', 'top', 'panic'],
                     (v) => const {
                           'off': 'OFF',
-                          'park': 'MY CAR',
+                          'today': 'TODAY',
                           'search': 'SEARCH',
                           'ticket': 'NEXT TICKET',
                           'top': 'TOP CARD',

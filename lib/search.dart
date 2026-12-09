@@ -108,8 +108,9 @@ class _SearchPageState extends State<SearchPage>
       for (final t in cardTypes)
         _Cmd('New ${t.label.toLowerCase()} card', '/new ${t.id}',
             () => widget.act.addCard(type: t.id)),
-      _Cmd('Tickets', '/tickets', () => widget.act.goTab(1)),
-      _Cmd('Park · find my car', '/park', () => widget.act.goTab(2)),
+      _Cmd('Today', '/today', () => widget.act.goTab(0)),
+      _Cmd('Cards', '/cards', () => widget.act.goTab(1)),
+      _Cmd('Tickets', '/tickets', () => widget.act.goTab(2)),
       _Cmd('Stats', '/stats', () => widget.act.goTab(3)),
       _Cmd('Settings', '/settings', () => widget.act.goTab(4)),
       _Cmd('Copy everything as CSV', '/export', widget.act.copyCsv),
