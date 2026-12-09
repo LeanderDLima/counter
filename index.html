@@ -117,13 +117,19 @@ footer .sp { margin-left: auto; }
 .slot { height: 14px; background: #1b1a20; border-radius: 8px; box-shadow: inset 0 3px 6px #000; position: relative; z-index: 2; }
 .rcpt { position: relative; margin: -6px 12px 0; background: #FBF3E4; color: #16141A; font-family: VT, monospace; font-size: 22px; line-height: 1.12;
   padding: 26px 22px 34px; clip-path: polygon(0 0,100% 0,100% calc(100% - 8px),95% 100%,90% calc(100% - 8px),85% 100%,80% calc(100% - 8px),75% 100%,70% calc(100% - 8px),65% 100%,60% calc(100% - 8px),55% 100%,50% calc(100% - 8px),45% 100%,40% calc(100% - 8px),35% 100%,30% calc(100% - 8px),25% 100%,20% calc(100% - 8px),15% 100%,10% calc(100% - 8px),5% 100%,0 calc(100% - 8px));
-  transform-origin: top; animation: print 2.2s steps(22) .3s both; }
+  transform-origin: top; clip-path: inset(0 0 100% 0); }
+.rcpt.go { clip-path: none; animation: print 2.2s steps(22) .1s both; }
 @keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-40px); } to { transform: none; } }
 .rcpt .c { text-align: center; } .rcpt .t { font-family: Silk, monospace; font-size: 12px; letter-spacing: .08em; margin: 4px 0 2px; }
 .rcpt .f { color: #7A746B; } .rcpt .r { display: flex; gap: 6px; } .rcpt .r i { flex: 1; border-bottom: 3px dotted #B9B1A4; margin-bottom: 6px; }
 .rcpt .hr { border-top: 2px dashed #B9B1A4; margin: 10px 0; } .rcpt .red { color: #C8323A; }
 .rcpt .bc { height: 54px; margin-top: 8px; background: repeating-linear-gradient(90deg,#16141A 0 2px,transparent 2px 4px,#16141A 4px 7px,transparent 7px 9px,#16141A 9px 10px,transparent 10px 13px); }
 
+/* about */
+.about { font-size: clamp(30px, 4.4vw, 54px); line-height: 1.08; letter-spacing: -.035em; font-weight: 500; margin: 0 0 30px; max-width: 1100px; }
+.about span { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chips span { font-family: Silk, monospace; font-size: 11px; letter-spacing: .08em; color: var(--muted); border: 1px solid var(--line); padding: 8px 12px; border-radius: 99px; }
 /* how it works */
 .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin-top: 10px; }
 .how div { border-top: 1px solid var(--line); padding-top: 22px; font-size: 19px; color: var(--muted); line-height: 1.4; }
@@ -173,7 +179,7 @@ footer .sp { margin-left: auto; }
 .secret .rays { transform-origin: 50% 40%; animation: spin 8s linear infinite, fadein .4s 1s both; } @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 960px) { .how, .play { grid-template-columns: 1fr; } .tcard { width: 260px; height: 165px; } }
-@media (prefers-reduced-motion: reduce) { .rcpt { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rcpt, .rcpt.go { animation: none; clip-path: none; } }
 
 
 .mon { padding: 26px; }
@@ -224,7 +230,7 @@ footer .sp { margin-left: auto; }
   <div class="f">NO. <span id="rNo">20261209</span> · OFFLINE</div>
   <div class="hr"></div>
   <div class="t">TICKETS TODAY</div>
-  <div class="r"><span>MOVIE NIGHT</span><i></i><span>20:30</span></div>
+  <div class="r"><span>MOVIE NIGHT</span><i></i><span id="rShow">20:30</span></div>
   <div class="f">&nbsp;M-12 M-13 · <span class="red" id="rIn">IN 10:49</span></div>
   <div class="hr"></div>
   <div class="t">THIS WEEK</div>
@@ -241,6 +247,13 @@ footer .sp { margin-left: auto; }
 </div></div></div>
 
 </div>
+
+
+<section id="about"><div class="wrap">
+  <div class="kicker reveal">What is COUNTER?</div>
+  <p class="about reveal">A wallet for everything you show at a counter. <span>Loyalty and points cards, coffee stamps, gym memberships, gift cards, library cards and tickets, in one app on your phone. No account, no sign-up, and no internet: your cards never leave the phone.</span></p>
+  <div class="chips reveal"><span>Points</span><span>Stamps</span><span>Memberships</span><span>Gift cards</span><span>IDs</span><span>Movies</span><span>Concerts</span><span>Matches</span><span>Theatre</span></div>
+</div></section>
 
 
 <section id="how"><div class="wrap">
@@ -385,21 +398,30 @@ footer .sp { margin-left: auto; }
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
 document.querySelectorAll('.reveal, .tile, .frow').forEach(el => { el.classList.add('reveal'); io.observe(el); });
 
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+scrollTo(0, 0);
 // live receipt: the visitor's own date and time
 (() => {
   const D = ['SUN','MON','TUE','WED','THU','FRI','SAT'], M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
   const two = n => String(n).padStart(2, '0');
-  const tick = () => {
-    const n = new Date(), show = new Date(n); show.setHours(20, 30, 0, 0);
-    if (show < n) show.setDate(show.getDate() + 1);
-    const s = Math.floor((show - n) / 1000);
+  let tick = () => {
+    const n = new Date();
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
     set('rDay', `${D[n.getDay()]} ${n.getDate()} ${M[n.getMonth()]} ${n.getFullYear()}`);
     set('rTime', `${two(n.getHours())}:${two(n.getMinutes())}`);
     set('rNo', `${n.getFullYear()}${two(n.getMonth() + 1)}${two(n.getDate())}`);
-    set('rIn', `IN ${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`);
   };
-  tick(); setInterval(tick, 1000);
+  // the movie is always about 2.5 hours away, on a quarter hour
+  const show = new Date(Date.now() + 150 * 60000); show.setMinutes(Math.ceil(show.getMinutes() / 15) * 15, 0, 0);
+  const tick0 = tick;
+  tick = undefined;
+  const run = () => { tick0(); const el = document.getElementById('rShow'); if (el) el.textContent = two(show.getHours()) + ':' + two(show.getMinutes());
+    const s = Math.max(0, Math.floor((show - new Date()) / 1000)); const r = document.getElementById('rIn');
+    if (r) r.textContent = `IN ${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+  run(); setInterval(run, 1000);
+  // print only once it's on screen
+  const rc = document.querySelector('.rcpt');
+  if (rc) new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { rc.classList.add('go'); o.disconnect(); } }, { threshold: .02 }).observe(rc);
 })();
 
 // tiny sound, made here, no files
