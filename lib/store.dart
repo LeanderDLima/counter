@@ -143,7 +143,8 @@ class CardItem {
 /// Settings with their defaults.
 const defaultSettings = <String, Object>{
   'layout': 'data', // data | minimal | grid | stack
-  'openSearch': false, // open the app straight into search
+  'openSearch': true, // open the app straight into search, keyboard up
+  'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'brightness': true,
   'awake': true,
   'haptics': true,
@@ -295,6 +296,11 @@ class Store extends ChangeNotifier {
         m.forEach((k, v) {
           if (v is Object && defaultSettings.containsKey(k)) s.settings[k] = v;
         });
+        // 1.0 build 26: search-first becomes the default for everyone, once
+        if (s.settings['searchFirstOnce'] != true) {
+          s.settings['openSearch'] = true;
+          s.settings['searchFirstOnce'] = true;
+        }
       } catch (_) {}
     }
     try {

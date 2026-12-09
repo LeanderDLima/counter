@@ -1,6 +1,7 @@
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'pixel.dart';
 import 'sounds.dart';
@@ -27,6 +28,8 @@ class SearchActions {
 
 /// Opens search over whatever is on screen: heavy blur, a drifting gradient
 /// in your colour, results that rise in one after another.
+bool get searchShowing => _SearchPageState.showing;
+
 Future<void> openSearch(BuildContext context, Store store, SearchActions act,
     {String? type}) {
   final motion = store.flag('motion');
@@ -57,7 +60,8 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static bool showing = false; // so coming back to the app doesn't stack a second search
   final _q = TextEditingController();
   final _focus = FocusNode();
   String? _type;
@@ -69,13 +73,33 @@ class _SearchPageState extends State<SearchPage>
   void initState() {
     super.initState();
     _type = widget.initialType;
+    showing = true;
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // back in the app with search still open: keyboard straight back up, fresh query
+    if (state == AppLifecycleState.resumed && mounted) {
+      _q.clear();
+      setState(() {});
+      Future<void>.delayed(const Duration(milliseconds: 120), () {
+        if (mounted) {
+          _focus.unfocus();
+          _focus.requestFocus();
+          SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    showing = false;
+    WidgetsBinding.instance.removeObserver(this);
     _drift.dispose();
     _q.dispose();
     _focus.dispose();

@@ -226,6 +226,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         setState(() => _locked = true);
       }
       store.markOpened();
+      // "Open in search": every time you come back, not just the first launch.
+      // Only from the home screen, so a card you left open stays put.
+      if (!_locked && store.flag('openSearch') && store.cards.isNotEmpty && !searchShowing &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
+        search();
+      }
     }
   }
 
