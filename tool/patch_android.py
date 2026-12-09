@@ -94,6 +94,9 @@ def patch_gradle():
         s = open(path, encoding="utf-8").read()
         s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
         s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+        # newer androidx and notification libraries compile against API 37
+        s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 37")
+        s = s.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 37")
         # local notifications need core library desugaring
         if "CoreLibraryDesugaring" not in s:
             if name.endswith(".kts"):
