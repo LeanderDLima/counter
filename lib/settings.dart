@@ -355,6 +355,7 @@ class SettingsPage extends StatelessWidget {
                   if (ok == true) await store.eraseEverything();
                 }),
               ]),
+              const SizedBox(height: 14),
               _group([
                 _row(Icons.auto_awesome_rounded, store.tint, 'What\'s new',
                     'The latest changes in COUNTER',
