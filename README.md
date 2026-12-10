@@ -27,7 +27,7 @@ no way to reach the network, and the build fails if that permission ever sneaks 
 ## What it looks like
 
 <p align="center">
-  <img src="docs/app-today.png" width="240" alt="Today: a daily receipt with tickets, streaks and the card you'll probably need">
+  <img src="docs/app-today.png" width="240" alt="Today: a daily receipt with tickets, what's due, streaks and wallet totals">
   &nbsp;
   <img src="docs/app-stamps-card.png" width="240" alt="A Starbucks stamp card with its QR code">
 </p>
@@ -39,7 +39,9 @@ no way to reach the network, and the build fails if that permission ever sneaks 
 </p>
 
 <p align="center">
-  <img src="docs/monitor.png" width="420" alt="Network monitor: 0 bytes uploaded, the app's permissions">
+  <img src="docs/app-1bit.png" width="240" alt="1-bit mode: black and white, just your cards and a search line">
+  &nbsp;
+  <img src="docs/monitor.png" width="300" alt="Network monitor: 0 bytes uploaded, the app's permissions">
 </p>
 
 ## What it does
