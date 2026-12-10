@@ -13,6 +13,7 @@ building anything big.
 
 - F-Droid submission (needs the signing secrets first)
 - iOS version (needs Apple's $99/year developer account for TestFlight or the App Store)
+- Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
 ## Next release (after build 25)
 
