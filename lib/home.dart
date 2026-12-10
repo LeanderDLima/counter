@@ -633,10 +633,6 @@ class _CardsPageState extends State<CardsPage> {
         final types = cardTypes
             .where((t) => t.id != 'ticket' && store.activeCards.any((c) => c.type == t.id))
             .toList();
-        final next = store.upcomingTickets.where((t) {
-          final w = t.date('when');
-          return w != null && w.difference(DateTime.now()).inDays < 7;
-        }).toList();
         return SafeArea(
           bottom: false,
           child: CustomScrollView(
@@ -713,10 +709,6 @@ class _CardsPageState extends State<CardsPage> {
                           ],
                         ),
                       ),
-                    ],
-                    if (next.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _UpNext(store: store, c: next.first),
                     ],
                     const SizedBox(height: 14),
                   ]),
@@ -945,62 +937,6 @@ class _SearchBar extends StatelessWidget {
                 child: Text('/', style: mono(18, color: Pal.muted)),
               ),
           ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _UpNext extends StatelessWidget {
-  const _UpNext({required this.store, required this.c});
-  final Store store;
-  final CardItem c;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = c.date('when')!;
-    final d = w.difference(DateTime.now());
-    final fg = onColor(c.main);
-    return Pressable(
-      onTap: () => openCard(context, store, c),
-      child: SizedBox(
-        height: 150,
-        child: LiveGradient(
-          a: c.main,
-          b: c.second,
-          pattern: c.s('pattern', 'dots'),
-          dither: store.flag('dither'),
-          animate: store.flag('motion'),
-          borderRadius: 26,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Tag(d.inHours < 24 ? 'UP NEXT · TODAY' : 'UP NEXT',
-                        color: alpha(Colors.black, 0.35), fg: Colors.white),
-                    const Spacer(),
-                    Text(c.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ui(24, weight: FontWeight.w800, color: fg)),
-                    Text(
-                        [dateTimeLabel(w), if (c.s('seats').isNotEmpty) c.s('seats')]
-                            .join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: pixel(8, color: fg)),
-                    const SizedBox(height: 6),
-                    Text(d.inHours >= 48 ? 'IN ${d.inDays} DAYS' : 'IN ${countdown(d)}',
-                        style: mono(36, color: fg)),
-                  ],
-                ),
-              ),
-              ticketIcon(c, 70, fg),
-            ]),
-          ),
         ),
       ),
     );
