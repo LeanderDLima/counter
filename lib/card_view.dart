@@ -994,7 +994,8 @@ class _CardViewState extends State<CardView> {
           Text('NOTHING DUE', style: mono(40, color: Pal.muted))
         else ...[
           _big2(inDays(daysUntil(due)), label.isEmpty ? 'DUE' : label.toUpperCase(),
-              color: daysUntil(due) <= 3 ? Pal.warn : Colors.white),
+              // the card's own colour; the warning strip above already says it's soon
+              color: daysUntil(due) <= 3 ? readable(c.main) : Colors.white),
           Text(dateLabel(due), style: pixel(10, color: Pal.muted)),
           const SizedBox(height: 16),
           () {
@@ -1008,7 +1009,7 @@ class _CardViewState extends State<CardView> {
                 TrackNode(iconExit, 'DUE'),
               ],
               reached: reached,
-              color: d <= 3 ? Pal.warn : c.main,
+              color: readable(c.main),
               motion: store.flag('motion'),
             );
           }(),

@@ -64,6 +64,7 @@ building anything big.
 - Finish and edition buttons are little cards wearing that finish or shine, so you see metal, glass, holo or gold before you pick. Locked editions show how many shows to go.
 - Live ticket notification fixed up for Android 16: COUNTER is now built for Android 16 and uses its official Live Update request, so it can appear in Samsung's Live notifications list. If live notifications are off for COUNTER, the ticket says so and takes you to the right settings page.
 - Choose what the live notification shows: countdown, progress bar, venue, seats, lock screen and the time in the status bar chip (tap the sliders icon next to the switch).
+- Due dates track uses the card's own colour instead of turning red (the warning strip still flags it).
 - 1-bit mode: search moved to the bottom, right above ADD and SCAN, and it rests on the keyboard while you type. No more blinking cursor.
 - Live ticket notification is a plain dark card, like a normal phone banner, with a cleaner, solid pixel C icon.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
