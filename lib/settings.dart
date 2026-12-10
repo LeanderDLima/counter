@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'backup.dart';
 import 'layouts.dart';
 import 'lock.dart';
+import 'platform.dart';
 import 'printout.dart';
 import 'reminders.dart';
 import 'pixel.dart';
@@ -143,31 +145,6 @@ class SettingsPage extends StatelessWidget {
               Text('Settings',
                   style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
               const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F1A14),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: alpha(Pal.good, 0.35)),
-                ),
-                child: Row(children: [
-                  _icon(Icons.shield_outlined, Pal.good),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Private by design',
-                            style: ui(16, weight: FontWeight.w800, color: Colors.white)),
-                        const SizedBox(height: 3),
-                        Text('INTERNET PERMISSION: NONE · 0 TRACKERS',
-                            style: pixel(8, color: Pal.good)),
-                      ],
-                    ),
-                  ),
-                ]),
-              ),
-
               _section('YOUR MEMBER CARD'),
               MemberCard(
                 p: MemberProfile(
@@ -365,12 +342,82 @@ class SettingsPage extends StatelessWidget {
                   if (ok == true) await store.eraseEverything();
                 }),
               ]),
+              _section('PRIVATE BY DESIGN'),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F1A14),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: alpha(Pal.good, 0.35)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    _icon(Icons.shield_outlined, Pal.good),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text('Your cards never leave this phone.',
+                          style: ui(17, weight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
+                  for (final (head, line) in const [
+                    ('NO INTERNET PERMISSION', 'Android won\'t let COUNTER go online. Every build checks it.'),
+                    ('NO ACCOUNT', 'Nothing to sign up for. No email, no phone number.'),
+                    ('NO TRACKERS, NO ADS', 'No analytics, no crash reporting, nothing watching.'),
+                    ('ON-DEVICE SCANNING', 'Barcodes are read on the phone with open-source ZXing.'),
+                    ('YOUR BACKUPS', 'A .counter file only you hold, locked with a password if you like.'),
+                    ('OPEN SOURCE', 'GPL-3.0. Anyone can read every line.'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('\u2713 ', style: pixel(10, color: Pal.good)),
+                        Expanded(
+                          child: Text.rich(TextSpan(children: [
+                            TextSpan(text: '$head\n', style: pixel(9, color: Pal.good)),
+                            TextSpan(text: line, style: ui(14, color: Pal.muted)),
+                          ])),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              Pressable(
+                onTap: () async {
+                  final ok = await Launch.i.openUrl('https://github.com/LeanderDLima/counter');
+                  if (!ok && context.mounted) {
+                    await Clipboard.setData(const ClipboardData(text: 'https://github.com/LeanderDLima/counter'));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(const SnackBar(content: Text('LINK COPIED')));
+                    }
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(18)),
+                  child: Row(children: [
+                    _icon(Icons.code_rounded, Pal.ink),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Made by Leander', style: ui(16, weight: FontWeight.w700, color: Colors.white)),
+                        const SizedBox(height: 2),
+                        Text('github.com/LeanderDLima/counter · opens in your browser',
+                            style: ui(13, color: Pal.muted)),
+                      ]),
+                    ),
+                    const Icon(Icons.open_in_new_rounded, size: 18, color: Pal.faint),
+                  ]),
+                ),
+              ),
               const SizedBox(height: 28),
               Center(
                   child: PixelArt(avatars[store.avatar % avatars.length],
                       size: 28, ink: Pal.faint)),
               const SizedBox(height: 8),
-              Text('COUNTER 0.2 BETA · OPEN SOURCE · GPL-3.0',
+              Text('COUNTER 1.0 · OPEN SOURCE · GPL-3.0',
                   textAlign: TextAlign.center, style: pixel(9, color: Pal.faint)),
             ],
           ),

@@ -21,6 +21,15 @@ class Launch {
   }
   static final Launch i = Launch._();
 
+  /// Opens a web page in the phone's browser. COUNTER itself never goes online.
+  Future<bool> openUrl(String url) async {
+    try {
+      return await _ch.invokeMethod<bool>('open', {'url': url}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static const _ch = MethodChannel('counter/launch');
   final _ctl = StreamController<String>.broadcast();
 

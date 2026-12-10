@@ -281,6 +281,14 @@ class MainActivity : FlutterFragmentActivity() {{
                     result.success(null)
                 }}
                 "pin" -> result.success(pin(call.argument<String>("id"), call.argument<String>("name")))
+                "open" -> {{
+                    try {{
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url"))))
+                        result.success(true)
+                    }} catch (e: Exception) {{
+                        result.success(false)
+                    }}
+                }}
                 "widget" -> {{
                     CounterWidget.refresh(this)
                     result.success(null)
