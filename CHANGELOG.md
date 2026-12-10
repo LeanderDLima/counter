@@ -48,6 +48,7 @@ building anything big.
 - Ticket timeline rebuilt: the whole night as steps down the page (leave, doors, the show, home), with the next one counting down and the line filling as time passes. Each kind gets its own steps: ads & trailers and film starts for movies, kick-off and half-time for sport, curtain up and the interval for theatre.
 - Live on your lock screen: a switch on the ticket puts a live notification up that counts down to the next step, with a progress bar for the night. On Android 16 it asks to be a Live Update (status bar chip and lock screen; Samsung's Now Bar where Samsung allows it). It moves on by itself and goes away after Home.
 - Stickers stay where you drop them: the PLACE THEM board is now laid out exactly like the card page (same padding, name size, number and icon), so nothing shifts after saving.
+- 1-bit: the big EXIT button at the bottom is now a small EXIT box at the top next to the clock, so the list gets the room.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

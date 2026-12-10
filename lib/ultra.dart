@@ -92,6 +92,19 @@ class _UltraShellState extends State<UltraShell> {
                   Text('COUNTER', style: _t(30)),
                   const Spacer(),
                   Text(clockLabel(now), style: _t(26, color: _g)),
+                  const SizedBox(width: 12),
+                  // a small way out, up top and out of the way of the list
+                  InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      store.put('ultra', false);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(border: Border.all(color: _w, width: 2)),
+                      child: Text('EXIT', style: _t(20)),
+                    ),
+                  ),
                 ]),
                 Container(height: 2, color: _w, margin: const EdgeInsets.symmetric(vertical: 10)),
                 TextField(
@@ -160,8 +173,6 @@ class _UltraShellState extends State<UltraShell> {
                   const SizedBox(width: 8),
                   Expanded(child: _btn('[ SCAN ]', () => openAddCard(context, store, scan: true))),
                 ]),
-                const SizedBox(height: 8),
-                _btn('[ EXIT 1-BIT ]', () => store.put('ultra', false)),
               ]),
             ),
           ),
