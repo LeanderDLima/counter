@@ -303,10 +303,15 @@ double defaultTurn(String key) =>
   return (1.0, defaultTurn(key));
 }
 
-Widget withFx(Widget child, (double, double) f) => Transform.rotate(
+Widget withFx(Widget child, (double, double) f, {double k = 1}) => Transform.rotate(
       angle: f.$2 * math.pi / 180,
-      child: Transform.scale(scale: f.$1, child: child),
+      child: Transform.scale(scale: f.$1 * k, child: child),
     );
+
+/// Stickers grow and shrink with the card they're on, so a sticker looks the
+/// same on the big card, a ticket, the editor and a small list tile. 207 is
+/// the height of a card on the card page.
+double decorScale(double height) => (height / 207).clamp(0.45, 1.3);
 
 /// A mini card you can drag the seal and stickers around on. Tap one to
 /// pick it, then change its size and turn underneath.
@@ -320,7 +325,11 @@ class ArrangeBoard extends StatefulWidget {
     this.fx = const {},
     this.selected,
     this.onSelect,
+    this.aspect = 1.586,
   });
+
+  /// Width over height of the real thing: a card, or a ticket's top.
+  final double aspect;
 
   /// The card face behind everything.
   final Widget background;
@@ -348,9 +357,10 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
     final keys = widget.items.keys.toList();
     if (widget.selected != null && keys.remove(widget.selected)) keys.add(widget.selected!);
     return AspectRatio(
-      aspectRatio: 1.586,
+      aspectRatio: widget.aspect,
       child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth, h = box.maxHeight;
+        final k = decorScale(h);
         return ClipRRect(
           borderRadius: BorderRadius.circular(18),
           child: Stack(children: [
@@ -403,6 +413,7 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
                             child: widget.items[key],
                           ),
                           fx,
+                          k: k,
                         ),
                       ),
                     ),

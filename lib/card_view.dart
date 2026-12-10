@@ -1086,6 +1086,8 @@ class _CardViewState extends State<CardView> {
               card: c,
               store: store,
               radius: 0,
+              // the gold rim follows the ticket's rounded top
+              corners: const BorderRadius.vertical(top: Radius.circular(26)),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

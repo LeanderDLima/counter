@@ -70,7 +70,9 @@ class CardSurface extends StatelessWidget {
     this.child,
     this.animate,
     this.decor = true,
+    this.corners,
   });
+  final BorderRadius? corners;
   final CardItem card;
   final Store store;
   final double radius;
@@ -82,7 +84,7 @@ class CardSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      EditionLayer(card: card, radius: radius, decor: decor, child: _surface(context));
+      EditionLayer(card: card, radius: radius, corners: corners, decor: decor, child: _surface(context));
 
   Widget _surface(BuildContext context) {
     final c = card;

@@ -681,7 +681,7 @@ class _AddCardPageState extends State<AddCardPage> {
             if (_step > 0) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: _miniFace(_preview()),
+                child: _shapedPreview(_preview()),
               ),
             ],
             Expanded(
@@ -787,18 +787,32 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
-  Widget _miniFace(CardItem c) {
+  /// Width over height of the real thing: a card, or a ticket's top.
+  double _aspectOf(CardItem c) =>
+      c.type == 'ticket' ? (MediaQuery.of(context).size.width - 32) / 170 : 1.586;
+
+  /// The preview in the same shape as the real card, so stickers land where
+  /// they will on the card page.
+  Widget _shapedPreview(CardItem c) => Center(
+        child: SizedBox(
+          height: c.type == 'ticket' ? 112 : 140,
+          child: AspectRatio(aspectRatio: _aspectOf(c), child: _miniFace(c, fill: true)),
+        ),
+      );
+
+  Widget _miniFace(CardItem c, {bool fill = false}) {
     final fg = faceInk(c);
     final t = typeOf(c.type);
     return SizedBox(
-      height: 104,
+      height: fill ? null : 104,
       child: CardSurface(
         card: c,
         store: store,
         radius: cornerOf(c, 22),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Row(children: [
+          // icon top right and name bottom left, like the real card
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -809,7 +823,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   Text(c.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: nameStyle(c, 28, nameInk(c))),
+                      style: nameStyle(c, fill ? 22 : 28, nameInk(c))),
                   Text(summaryOf(c),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -818,9 +832,9 @@ class _AddCardPageState extends State<AddCardPage> {
               ),
             ),
             customIconOf(c) != null || pictureOf(c) != null
-                ? CardChip.of(c, size: 56)
+                ? CardChip.of(c, size: fill ? 44 : 56)
                 : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art,
-                    size: 56, ink: fg, accent: fg),
+                    size: fill ? 44 : 56, ink: fg, accent: fg),
           ]),
         ),
       ),
@@ -1758,6 +1772,7 @@ class _AddCardPageState extends State<AddCardPage> {
           Text('PLACE THEM · DRAG ANYWHERE', style: pixel(11, color: Pal.muted)),
           const SizedBox(height: 10),
           ArrangeBoard(
+            aspect: _aspectOf(_preview()),
             background: _boardFace(_preview()),
             place: _place,
             fx: _fx,

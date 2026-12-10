@@ -39,6 +39,11 @@ building anything big.
 - Earn editions: foil opens after 3 shows at the counter, then holo (10), polychrome (20), gold (35), negative (50) and glitch (75). Locked ones show how many to go. Cards that already have one keep it. Turn off in Settings → Cards.
 - Monthly statement: last month as a long receipt (times shown, most used, busiest day, gift card spend, nights out). On Today in the first week of the month, always in Stats, or /statement.
 - A secret. ↑↑↓↓←→←→BA.
+- The preview while editing is the same shape as the real card (or ticket), and stickers grow and shrink with the card, so they sit in the same spot everywhere.
+- Gold edition on tickets: the gold rim follows the ticket's rounded top instead of being cut off at the corners.
+- Number under the code: BIG (for cashiers) or SMALL, in Settings → At the counter.
+- Details: values all start on the same line; long ones like a venue wrap neatly.
+- Home screen widget shows the barcode. Pick its card from the card's menu.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

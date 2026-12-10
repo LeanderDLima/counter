@@ -93,7 +93,11 @@ List<int> stickersOf(CardItem c) {
 
 /// Wraps a card surface with its edition, seal and stickers.
 class EditionLayer extends StatefulWidget {
-  const EditionLayer({super.key, required this.card, required this.radius, required this.child, this.decor = true});
+  const EditionLayer(
+      {super.key, required this.card, required this.radius, required this.child, this.decor = true, this.corners});
+
+  /// Corners when they aren't all the same (a ticket's top, rounded only on top).
+  final BorderRadius? corners;
   final CardItem card;
   final double radius;
   final Widget child;
@@ -194,7 +198,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
             sheen = DecoratedBox(
               decoration: BoxDecoration(
                 backgroundBlendMode: BlendMode.softLight,
-                borderRadius: BorderRadius.circular(widget.radius),
+                borderRadius: (widget.corners ?? BorderRadius.circular(widget.radius)),
                 border: Border.all(color: const Color(0xFFF2C14E), width: 3),
                 gradient: LinearGradient(
                   begin: Alignment(-1.0 + shift, -1),
@@ -213,7 +217,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
             break;
         }
         return ClipRRect(
-          borderRadius: BorderRadius.circular(widget.radius),
+          borderRadius: (widget.corners ?? BorderRadius.circular(widget.radius)),
           child: Stack(fit: StackFit.passthrough, children: [
             body,
             if (sheen != null) Positioned.fill(child: IgnorePointer(child: sheen)),
@@ -225,7 +229,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
                   Widget at(String key, Widget child) {
                     final f = placeOf(c, key) ?? defaultPlace(key);
                     return Positioned(left: f.dx * w - 20, top: f.dy * h - 20,
-                        child: SizedBox(width: 40, height: 40, child: Center(child: withFx(child, fxOf(c, key)))));
+                        child: SizedBox(width: 40, height: 40, child: Center(child: withFx(child, fxOf(c, key), k: decorScale(h)))));
                   }
                   return Stack(children: [
                     for (var i = 0; i < stickers.length; i++)
