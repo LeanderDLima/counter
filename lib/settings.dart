@@ -197,33 +197,17 @@ class SettingsPage extends StatelessWidget {
                     'The app opens straight into search with the keyboard up'),
               ]),
 
-              _section('HOME & TABS'),
+              _section('LOOK & FEEL'),
               _group([
-                _cycle('startTab', Icons.home_outlined, Pal.ink, 'Opens on',
-                    'The tab you land on. Open in search still pops search on top',
-                    const ['today', 'cards', 'tickets'], (v) => v.toString().toUpperCase()),
-                _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
-                _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
-                _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
-                    'The little clock and OFFLINE line at the top'),
-                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
-                _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
-                    'Swipe a card right to open, left for more'),
-              ]),
-
-              _section('TODAY RECEIPT'),
-              _group([
-                _toggle('todayDue', Icons.event_outlined, Pal.ink, 'Due and expiring', 'Points, renewals, books due this week'),
-                _toggle('todayWeek', Icons.date_range_outlined, Pal.ink, 'This week', 'Gym visits, stamps, points to go'),
-                _toggle('todayWallet', Icons.account_balance_wallet_outlined, Pal.ink, 'Wallet totals',
-                    'What your points and gift cards are worth'),
-                _toggle('todayNeed', Icons.qr_code_2_rounded, Pal.ink, 'You\'ll probably need',
-                    'The card you usually use around now, with its barcode'),
-                _cycle('paper', Icons.receipt_long_outlined, Pal.ink, 'Paper', 'The colour of the receipt',
-                    const ['cream', 'white', 'pink', 'mint'], (v) => v.toString().toUpperCase()),
-                _cycle('weekStart', Icons.calendar_view_week_outlined, Pal.ink, 'Week starts on',
-                    'For gym streaks and "this week"', const ['mon', 'sun'],
-                    (v) => v == 'sun' ? 'SUNDAY' : 'MONDAY'),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ColorWheel(
+                    value: store.accent,
+                    size: 150,
+                    compact: true,
+                    onChanged: store.setAccent,
+                  ),
+                ),
               ]),
 
               _section('CARDS'),
@@ -232,8 +216,6 @@ class SettingsPage extends StatelessWidget {
                     'Opening a card counts a visit. Undo is always there'),
                 _toggle('unlockEditions', Icons.lock_open_rounded, Pal.ink, 'Earn editions',
                     'Foil, holo, gold and the rest open as you show cards. Off: all open now'),
-                _toggle('simpleStart', Icons.spa_outlined, Pal.ink, 'Simple at first',
-                    'Until you have three cards, the extra looks wait behind MORE LOOKS'),
                 _toggle('gloss', Icons.auto_awesome_outlined, Pal.ink, 'Glossy plastic',
                     'A soft shine across every card'),
                 _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
@@ -313,81 +295,6 @@ class SettingsPage extends StatelessWidget {
                     (v) => v == 0 ? 'RIGHT AWAY' : '$v MIN'),
               ]),
 
-              _section('LOOK & FEEL'),
-              _group([
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: ColorWheel(
-                    value: store.accent,
-                    size: 150,
-                    compact: true,
-                    onChanged: store.setAccent,
-                  ),
-                ),
-              ]),
-
-              _section('REGION'),
-              _group([
-                _toggle('clock24', Icons.access_time_rounded, violet, '24-hour clock', '18:30 instead of 6:30 PM'),
-                _row(Icons.payments_outlined, violet, 'Currency',
-                    'For points value, gift balances and prices. Any currency works',
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12), border: Border.all(color: Pal.line)),
-                      child: Text(store.opt('currency'), style: pixel(10)),
-                    ),
-                    onTap: () => pickCurrency(context, store)),
-              ]),
-
-              _section('SOUND & EASE'),
-              _group([
-                _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
-                    'Tiny beeps for taps, stamps and chests'),
-                _cycle('soundSet', Icons.music_note_outlined, violet, 'Sound style', 'How the beeps sound',
-                    const ['square', 'soft', 'blip'], (v) => v.toString().toUpperCase()),
-                _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
-                    const [20, 40, 60, 80, 100], (v) => '$v%'),
-                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
-                _toggle('contrast', Icons.contrast_rounded, violet, 'High contrast', 'No blur, dither or tilt. Sharper edges'),
-                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
-              ]),
-
-              _section('POWER USER'),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                child: Text('Fine-tune what Visuals sets for you, plus extras for tinkerers.',
-                    style: ui(13, color: Pal.muted)),
-              ),
-              _group([
-                _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
-                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
-                    (v) => v.toString().toUpperCase()),
-                _toggle('hz120', Icons.speed_rounded, teal, 'Force 120 Hz',
-                    'Smoothest, but warmer. Off lets your phone choose'),
-                _toggle('motion', Icons.animation_rounded, teal, 'Animations',
-                    'Drifting gradients, springs and transitions'),
-                _toggle('blur', Icons.blur_on_rounded, teal, 'Blur',
-                    'Behind search, and on cards that are not open'),
-                _toggle('dither', Icons.grain_rounded, teal, 'Pixel dither',
-                    'A fine pixel grid over every gradient'),
-                _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
-                    'Cards lean and shine as you move your phone'),
-                _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
-                    'Type / in search to run actions'),
-                _toggle('raw', Icons.data_object_rounded, teal, 'Show exact numbers',
-                    'Exact values, timestamps and IDs on every card'),
-                _toggle('measure', Icons.timer_outlined, teal, 'Speed check',
-                    ttb == null
-                        ? 'Times app open to barcode. Never leaves the phone'
-                        : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
-                _row(Icons.list_alt_rounded, teal, 'Usage log',
-                    'Every time a card was shown, kept on this phone',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => UsageLogPage(store: store)))),
-              ]),
-
               _section('DATA'),
               _group([
                 _row(Icons.inventory_2_outlined, green, 'Archived cards',
@@ -457,6 +364,100 @@ class SettingsPage extends StatelessWidget {
                     'Watch the first-launch intro again. Your cards stay put',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: store.replayOnboarding),
+              ]),
+              // everything a normal day doesn't need, one tap away
+              MoreSettings(children: [
+              _section('HOME & TABS'),
+              _group([
+                _cycle('startTab', Icons.home_outlined, Pal.ink, 'Opens on',
+                    'The tab you land on. Open in search still pops search on top',
+                    const ['today', 'cards', 'tickets'], (v) => v.toString().toUpperCase()),
+                _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
+                _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
+                _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
+                    'The little clock and OFFLINE line at the top'),
+                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
+                _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
+                    'Swipe a card right to open, left for more'),
+              ]),
+
+              _section('TODAY RECEIPT'),
+              _group([
+                _toggle('todayDue', Icons.event_outlined, Pal.ink, 'Due and expiring', 'Points, renewals, books due this week'),
+                _toggle('todayWeek', Icons.date_range_outlined, Pal.ink, 'This week', 'Gym visits, stamps, points to go'),
+                _toggle('todayWallet', Icons.account_balance_wallet_outlined, Pal.ink, 'Wallet totals',
+                    'What your points and gift cards are worth'),
+                _toggle('todayNeed', Icons.qr_code_2_rounded, Pal.ink, 'You\'ll probably need',
+                    'The card you usually use around now, with its barcode'),
+                _cycle('paper', Icons.receipt_long_outlined, Pal.ink, 'Paper', 'The colour of the receipt',
+                    const ['cream', 'white', 'pink', 'mint'], (v) => v.toString().toUpperCase()),
+                _cycle('weekStart', Icons.calendar_view_week_outlined, Pal.ink, 'Week starts on',
+                    'For gym streaks and "this week"', const ['mon', 'sun'],
+                    (v) => v == 'sun' ? 'SUNDAY' : 'MONDAY'),
+              ]),
+
+              _section('REGION'),
+              _group([
+                _toggle('clock24', Icons.access_time_rounded, violet, '24-hour clock', '18:30 instead of 6:30 PM'),
+                _row(Icons.payments_outlined, violet, 'Currency',
+                    'For points value, gift balances and prices. Any currency works',
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12), border: Border.all(color: Pal.line)),
+                      child: Text(store.opt('currency'), style: pixel(10)),
+                    ),
+                    onTap: () => pickCurrency(context, store)),
+              ]),
+
+              _section('SOUND & EASE'),
+              _group([
+                _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
+                    'Tiny beeps for taps, stamps and chests'),
+                _cycle('soundSet', Icons.music_note_outlined, violet, 'Sound style', 'How the beeps sound',
+                    const ['square', 'soft', 'blip'], (v) => v.toString().toUpperCase()),
+                _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
+                    const [20, 40, 60, 80, 100], (v) => '$v%'),
+                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
+                _toggle('contrast', Icons.contrast_rounded, violet, 'High contrast', 'No blur, dither or tilt. Sharper edges'),
+                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
+              ]),
+
+              _section('POWER USER'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                child: Text('Fine-tune what Visuals sets for you, plus extras for tinkerers.',
+                    style: ui(13, color: Pal.muted)),
+              ),
+              _group([
+                _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
+                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
+                    (v) => v.toString().toUpperCase()),
+                _toggle('hz120', Icons.speed_rounded, teal, 'Force 120 Hz',
+                    'Smoothest, but warmer. Off lets your phone choose'),
+                _toggle('motion', Icons.animation_rounded, teal, 'Animations',
+                    'Drifting gradients, springs and transitions'),
+                _toggle('blur', Icons.blur_on_rounded, teal, 'Blur',
+                    'Behind search, and on cards that are not open'),
+                _toggle('dither', Icons.grain_rounded, teal, 'Pixel dither',
+                    'A fine pixel grid over every gradient'),
+                _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
+                    'Cards lean and shine as you move your phone'),
+                _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
+                    'Type / in search to run actions'),
+                _toggle('raw', Icons.data_object_rounded, teal, 'Show exact numbers',
+                    'Exact values, timestamps and IDs on every card'),
+                _toggle('measure', Icons.timer_outlined, teal, 'Speed check',
+                    ttb == null
+                        ? 'Times app open to barcode. Never leaves the phone'
+                        : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
+                _row(Icons.list_alt_rounded, teal, 'Usage log',
+                    'Every time a card was shown, kept on this phone',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => UsageLogPage(store: store)))),
+              ]),
+
               ]),
               const SizedBox(height: 8),
               _section('PRIVATE BY DESIGN'),
@@ -967,4 +968,62 @@ Future<void> pickCurrency(BuildContext context, Store store) {
       ]),
     ),
   );
+}
+
+
+/// "More settings": the less-used sections, folded away until you want them.
+class MoreSettings extends StatefulWidget {
+  const MoreSettings({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  State<MoreSettings> createState() => _MoreSettingsState();
+}
+
+class _MoreSettingsState extends State<MoreSettings> {
+  static bool _open = false; // stays open while the app is open
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = Theme.of(context).colorScheme.primary;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 26),
+      GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _open = !_open);
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Pal.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Pal.line),
+          ),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: alpha(tint, 0.14), borderRadius: BorderRadius.circular(12)),
+              child: Icon(Icons.tune_rounded, size: 20, color: tint),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('More settings', style: ui(16, weight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(height: 2),
+                Text('Tabs, Today receipt, region, sound and power user', style: ui(13, color: Pal.muted)),
+              ]),
+            ),
+            AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: const Icon(Icons.expand_more_rounded, color: Pal.muted),
+            ),
+          ]),
+        ),
+      ),
+      if (_open) ...widget.children,
+    ]);
+  }
 }

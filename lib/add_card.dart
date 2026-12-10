@@ -121,8 +121,19 @@ class _AddCardPageState extends State<AddCardPage> {
   /// Until someone has a few cards, the LOOK step shows colour and pattern
   /// only, with everything else behind MORE LOOKS.
   bool _allLooks = false;
-  bool get _simpleLook =>
-      !_allLooks && !_editing && store.all.length < 3 && store.flag('simpleStart');
+  bool get _simpleLook => !_allLooks;
+
+  /// One line saying what's set behind MORE LOOKS, so nothing feels hidden.
+  String get _lookSummary {
+    final bits = <String>[
+      if (_finish != 'gradient') _finish,
+      if (_edition != 'base') _edition,
+      if (_seal != 'none') '$_seal seal',
+      if (_stickers.length + _mine.length > 0) '${_stickers.length + _mine.length} sticker${_stickers.length + _mine.length == 1 ? '' : 's'}',
+      if (_font != 'modern') '$_font font',
+    ];
+    return bits.isEmpty ? 'Finish, font, shine, wax seal, stickers and your own icon.' : bits.join(' · ').toUpperCase();
+  }
   final Set<String> _keep = {}; // parts the dice leaves alone
   late bool _more = widget.editing != null; // editing shows everything
   StreamSubscription<AccelerometerEvent>? _shakeSub;
@@ -1736,8 +1747,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('MORE LOOKS', style: pixel(11, color: Colors.white)),
                     const SizedBox(height: 4),
-                    Text('Finish, font, shine, wax seal, stickers and your own icon.',
-                        style: ui(13, color: Pal.muted, height: 1.3)),
+                    Text(_lookSummary, style: ui(13, color: Pal.muted, height: 1.3)),
                   ]),
                 ),
                 const Icon(Icons.expand_more_rounded, color: Pal.muted),
@@ -1745,7 +1755,7 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           )
         else ...[
-        _choice('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v)),
+        _swatches('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v), (c, v) => c.data['finish'] = v),
         _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
         _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
         _editionPicker(),
@@ -2147,25 +2157,23 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
-  /// Editions you've earned, and the rest with how many shows they need.
-  Widget _editionPicker() {
-    final total = totalShows(store);
+  /// Choices shown as little cards wearing each option, so you see the
+  /// metal, the glass or the holo before you pick it.
+  Widget _swatches(String title, List<String> values, String current, ValueChanged<String> set,
+      void Function(CardItem c, String v) apply,
+      {Map<String, int> locked = const {}}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('EDITION · THE SHINE', style: pixel(11, color: Pal.muted)),
-          const Spacer(),
-          if (store.flag('unlockEditions'))
-            Text('$total SHOWN', style: pixel(9, color: Pal.faint)),
-        ]),
+        Text(title, style: pixel(11, color: Pal.muted)),
         const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final v in cardEditions)
+        Wrap(spacing: 10, runSpacing: 12, children: [
+          for (final v in values)
             Builder(builder: (context) {
-              // a card that already has an edition keeps it, earned or not
-              final left = v == _edition ? 0 : showsToUnlock(store, v);
-              final on = v == _edition;
+              final on = v == current;
+              final left = locked[v] ?? 0;
+              final p = _preview()..data.remove('bg');
+              apply(p, v);
               return GestureDetector(
                 onTap: () {
                   if (left > 0) {
@@ -2178,30 +2186,61 @@ class _AddCardPageState extends State<AddCardPage> {
                     return;
                   }
                   haptic(store.flag('haptics'));
-                  setState(() => _edition = v);
+                  set(v);
                 },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: on ? _main : Pal.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: on ? _main : Pal.line),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: on ? Colors.white : Colors.transparent, width: 2),
+                    ),
+                    child: SizedBox(
+                      width: 86,
+                      height: 86 / 1.586,
+                      child: Stack(children: [
+                        Positioned.fill(
+                          child: CardSurface(card: p, store: store, radius: 9, decor: false, animate: false),
+                        ),
+                        if (left > 0)
+                          Positioned.fill(
+                            child: Container(
+                              decoration: BoxDecoration(color: alpha(Colors.black, 0.6), borderRadius: BorderRadius.circular(9)),
+                              alignment: Alignment.center,
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.lock_rounded, size: 14, color: Pal.muted),
+                                Text('$left TO GO', style: pixel(7, color: Pal.muted)),
+                              ]),
+                            ),
+                          ),
+                      ]),
+                    ),
                   ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (left > 0) ...[
-                      const Icon(Icons.lock_rounded, size: 12, color: Pal.faint),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(left > 0 ? '${v.toUpperCase()} · $left' : v.toUpperCase(),
-                        style: pixel(9, color: on ? onColor(_main) : (left > 0 ? Pal.faint : Pal.ink))),
-                  ]),
-                ),
+                  const SizedBox(height: 4),
+                  Text(v.toUpperCase(), style: pixel(8, color: on ? Colors.white : Pal.muted)),
+                ]),
               );
             }),
         ]),
       ]),
     );
+  }
+
+  /// Editions you've earned, and the rest with how many shows they need.
+  Widget _editionPicker() {
+    final total = totalShows(store);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _swatches(
+        store.flag('unlockEditions') ? 'EDITION · THE SHINE · $total SHOWN' : 'EDITION · THE SHINE',
+        cardEditions,
+        _edition,
+        (v) => setState(() => _edition = v),
+        (c, v) => c.data['edition'] = v,
+        // a card that already has an edition keeps it, earned or not
+        locked: {for (final e in cardEditions) if (e != _edition) e: showsToUnlock(store, e)},
+      ),
+    ]);
   }
 
   Widget _choice(String title, List<String> values, String current, ValueChanged<String> set) {
