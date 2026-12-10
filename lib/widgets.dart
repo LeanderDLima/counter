@@ -5,6 +5,7 @@ import 'dart:ui' as dui;
 
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
@@ -1583,7 +1584,31 @@ class TiltCard extends StatefulWidget {
   State<TiltCard> createState() => _TiltCardState();
 }
 
-class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
+class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  // where the sensor says the card should be; a ticker glides _x/_y there
+  // every frame while it moves, then stops so a still phone costs nothing
+  double _tx = 0, _ty = 0;
+  Duration _last = Duration.zero;
+  late final Ticker _glide = createTicker(_frame);
+
+  void _frame(Duration t) {
+    final dt = _last == Duration.zero ? 0.016 : (t - _last).inMicroseconds / 1e6;
+    _last = t;
+    final k = 1 - math.exp(-dt * 16); // quick but soft: most of the way in ~0.1s
+    final nx = _x + (_tx - _x) * k, ny = _y + (_ty - _y) * k;
+    final settled = (_tx - nx).abs() < 0.002 && (_ty - ny).abs() < 0.002;
+    if (mounted) {
+      setState(() {
+        _x = settled ? _tx : nx;
+        _y = settled ? _ty : ny;
+      });
+    }
+    if (settled) {
+      _glide.stop();
+      _last = Duration.zero;
+    }
+  }
+
   StreamSubscription<AccelerometerEvent>? _sub;
   double _x = 0, _y = 0; // smoothed
   double? _bx, _by; // baseline, how you were holding it when it opened
@@ -1636,20 +1661,17 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
           .listen((e) {
         _bx ??= e.x;
         _by ??= e.y;
-        final tx = ((e.x - _bx!) / 9.8).clamp(-1.0, 1.0);
-        final ty = ((e.y - _by!) / 9.8).clamp(-1.0, 1.0);
-        // low-pass so it glides instead of jittering
-        final nx = _x + (tx - _x) * 0.22;
-        final ny = _y + (ty - _y) * 0.22;
+        // a little more gain, so small turns of the wrist show
+        final tx = ((e.x - _bx!) / 9.8 * 1.35).clamp(-1.0, 1.0);
+        final ty = ((e.y - _by!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
         if (Perf.saver.value) return;
-        // skip changes too small to see: fewer redraws, a cooler phone
-        final step = Perf.idle.value ? 0.02 : 0.004;
-        if ((nx - _x).abs() > step || (ny - _y).abs() > step) {
-          if (mounted) setState(() {
-            _x = nx;
-            _y = ny;
-          });
+        // ignore sensor noise; a real move starts the glide
+        final dead = Perf.idle.value ? 0.02 : 0.006;
+        if ((tx - _tx).abs() > dead || (ty - _ty).abs() > dead) {
+          _tx = tx;
+          _ty = ty;
+          if (!_glide.isActive) _glide.start();
         }
       }, onError: (_) {});
     } catch (_) {}
@@ -1659,6 +1681,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
+    _glide.dispose();
     super.dispose();
   }
 

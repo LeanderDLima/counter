@@ -53,6 +53,10 @@ building anything big.
 - Your accent colour now themes the app itself: every Settings icon, section markers, the selected tab, filter chips, switches and the Stats period picker (cards keep their own colours). Too-dark accents are lifted automatically to a readable shade of the same colour, and switch knobs pick black or white to suit.
 - Settings has more room to breathe: bigger icons, more space per row and between sections.
 - Cards is just cards now: the "Up next" ticket no longer sits on top. Tickets live in Tickets, and Today still prints the day's tickets.
+- Your own picture on a card's front: upload any photo, drag and pinch it into the card's shape (with a thirds guide), then keep it smooth or turn it into pixels (96, 64, 32 or 16 across). Editions, seals and stickers still sit on top. Pictures stay out of share QR codes.
+- Tilt feels more responsive: the card glides to where the phone is every frame instead of jumping in steps, follows smaller turns of the wrist, and stops drawing the moment the phone is still.
+- Onboarding redone in the website's pixel look: the logo builds itself pixel by pixel, three little feature tiles, rounded pixel buttons and fields on black with a faint dot grid. At the end your member card starts as chunky 8-bit pixels and sharpens into the real card as the app takes over.
+- Closing a new card you've started asks before throwing away what you typed.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

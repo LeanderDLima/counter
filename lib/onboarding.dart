@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'pixel.dart';
@@ -92,11 +93,16 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       sigStyle: _sigStyle,
     );
     setState(() => _morph = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1300));
+    // long enough to watch the card sharpen from 8-bit into the real thing
+    await Future<void>.delayed(const Duration(milliseconds: 2600));
     if (mounted) widget.onDone(addFirst);
   }
 
-  TextStyle t(double size, {Color? color}) => mono(size, color: color ?? _c);
+  static const _ink = Color(0xFFECE8DF);
+  static const _tile = Color(0xFF121115);
+  static const _edge = Color(0xFF2A2733);
+
+  TextStyle t(double size, {Color? color}) => mono(size, color: color ?? _ink);
 
   MemberProfile get _profile => MemberProfile(
         color: _c,
@@ -151,18 +157,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               opacity: _morph ? 0 : 1,
               duration: const Duration(milliseconds: 600),
               child: IgnorePointer(
-                child: Stack(children: [
-                  Positioned.fill(child: _RetroBackdrop(color: _c, step: _step)),
-                  const Positioned.fill(child: Scanlines(opacity: 0.28)),
-                  Positioned.fill(
-                    child: SafeArea(
-                      child: Container(
-                        margin: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                            border: Border.all(color: alpha(_c, 0.7), width: 1.5)),
-                      ),
-                    ),
-                  ),
+                child: Stack(children: const [
+                  Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _Dots()))),
+                  Positioned.fill(child: Scanlines(opacity: 0.12)),
                 ]),
               ),
             ),
@@ -208,24 +205,22 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
 
   Widget _statusBar() {
     return Row(children: [
-      Container(
-        color: _c,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Text('COUNTER OS', style: t(22, color: onColor(_c))),
-      ),
+      const SizedBox(width: 26, height: 26, child: CustomPaint(painter: LogoPainter(1))),
+      const SizedBox(width: 8),
+      Text('COUNTER', style: t(26)),
       const SizedBox(width: 10),
-      Text('${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}', style: t(22)),
+      Text('${two(_now.hour)}:${two(_now.minute)}', style: t(22, color: Pal.muted)),
       const Spacer(),
       if (_step > 0 && _step < _last)
         GestureDetector(
           onTap: () => _go(_last),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: Text('SKIP >>', style: t(22)),
+            child: Text('SKIP', style: pixel(10, color: Pal.muted)),
           ),
         )
       else
-        Text('● OFFLINE', style: t(22)),
+        Text('OFFLINE', style: pixel(10, color: const Color(0xFF7ED6A5))),
     ]);
   }
 
@@ -237,7 +232,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           onTap: () => _go(_step - 1),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
-            child: Text('< BACK', style: t(22)),
+            child: Text('BACK', style: pixel(10, color: Pal.muted)),
           ),
         ),
         Expanded(
@@ -247,16 +242,16 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               (i) => Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
-                  height: 10,
-                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                  color: i < _step ? _c : alpha(_c, 0.18),
+                  height: 8,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  color: i < _step ? _c : _edge,
                 ),
               ),
             ),
           ),
         ),
         const SizedBox(width: 12),
-        Text('${two(_step)}/${two(_last - 1)}', style: t(22)),
+        Text('${two(_step)}/${two(_last - 1)}', style: t(22, color: Pal.muted)),
       ]),
     );
   }
@@ -265,24 +260,25 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 60,
+        height: 58,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: filled ? _c : Colors.transparent,
-          border: Border.all(color: _c, width: 2),
+          color: filled ? _ink : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: filled ? _ink : _edge, width: 1.5),
         ),
-        child: Text('[ $label ]', style: t(30, color: filled ? onColor(_c) : _c)),
+        child: Text(label, style: pixel(12, color: filled ? Colors.black : _ink)),
       ),
     );
   }
 
   Widget _tag(String id, String label) => Row(children: [
         Container(
-            color: _c,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(id, style: t(22, color: onColor(_c)))),
-        const SizedBox(width: 8),
-        Expanded(child: Text(label, style: t(22))),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+            decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(5)),
+            child: Text(id, style: pixel(9, color: Colors.black))),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label, style: pixel(10, color: Pal.muted))),
       ]);
 
   InputDecoration _input(String label) => InputDecoration(
@@ -290,14 +286,14 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         labelStyle: t(22, color: alpha(_c, 0.7)),
         floatingLabelStyle: t(22),
         filled: true,
-        fillColor: Colors.black,
+        fillColor: _tile,
         counterText: '',
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.zero, borderSide: BorderSide(color: alpha(_c, 0.6))),
+            borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _edge)),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.zero, borderSide: BorderSide(color: alpha(_c, 0.6))),
+            borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _edge)),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.zero, borderSide: BorderSide(color: _c, width: 2)),
+            borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _c, width: 2)),
       );
 
   Widget _body() {
@@ -322,34 +318,60 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   }
 
   // ---------- 0: boot ----------
+  // The logo builds itself pixel by pixel, the name types out, then three
+  // little tiles show what COUNTER does, in the website's pixel style.
   Widget _boot() {
-    const lines = [
-      'COUNTER OS V0.2 BETA',
-      '(C) 2026 · OPEN SOURCE · GPL-3',
-      '> MEMORY CHECK ........... OK',
-      '> CHECKING NETWORK ....... NONE',
-      '> TRACKERS ............... 0',
-      '> ACCOUNTS ............... 0',
-      '> CARDS ON THIS PHONE .... 0',
-      '> READY.',
+    const tiles = [
+      (_artReceipt, 'TODAY', 'A little receipt\nevery morning.'),
+      (_artStamps, 'STAMPS', 'Cards that count\nto the free one.'),
+      (_artLock, 'PRIVATE', 'Nothing ever\nleaves the phone.'),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 16),
-        for (var i = 0; i < lines.length; i++)
-          TypeText(lines[i], style: t(i < 2 ? 20 : 24, color: i < 2 ? alpha(_c, 0.6) : null), delay: 200 + i * 360),
-        const Spacer(),
-        TypeText('COUNTER', style: t(88, color: _c), delay: 3300, speed: 90),
-        TypeText('EVERY CARD YOU CARRY.\nNOTHING ELSE.',
-            style: t(34, color: Pal.ink), delay: 4100),
-        const SizedBox(height: 26),
-        _Blink(delay: 5000, child: _button('PRESS START', () => _go(1))),
-        const SizedBox(height: 10),
-        Center(child: Text('FREE · OPEN SOURCE · NO INTERNET', style: t(20, color: alpha(_c, 0.7)))),
-        const SizedBox(height: 10),
-      ],
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 18),
+      Center(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 1500),
+          curve: Curves.easeInOut,
+          builder: (context, v, _) => SizedBox(width: 112, height: 112, child: CustomPaint(painter: LogoPainter(v))),
+        ),
+      ),
+      const SizedBox(height: 18),
+      Center(child: TypeText('COUNTER', style: t(72), delay: 1500, speed: 80)),
+      Center(
+        child: TypeText('EVERY CARD YOU CARRY. NOTHING ELSE.',
+            style: pixel(10, color: Pal.muted), delay: 2200, speed: 22),
+      ),
+      const SizedBox(height: 24),
+      Expanded(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _Blink(
+                delay: 3000 + i * 260,
+                blink: false,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+                  decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(18)),
+                  child: Column(children: [
+                    PixelArt(tiles[i].$1, size: 58, ink: _ink, accent: const Color(0xFFE5484D)),
+                    const SizedBox(height: 10),
+                    Text(tiles[i].$2, style: pixel(9, color: _ink)),
+                    const SizedBox(height: 4),
+                    Text(tiles[i].$3, textAlign: TextAlign.center, style: ui(11.5, color: Pal.muted, height: 1.3)),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
+      _Blink(delay: 4000, child: _button('PRESS START', () => _go(1))),
+      const SizedBox(height: 10),
+      Center(child: Text('FREE · OPEN SOURCE · NO INTERNET', style: pixel(8, color: Pal.faint))),
+      const SizedBox(height: 6),
+    ]);
   }
 
   // ---------- 1: question ----------
@@ -379,9 +401,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               constraints: const BoxConstraints(minHeight: 60),
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(border: Border.all(color: alpha(_c, 0.5))),
+              decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(16), border: Border.all(color: _edge)),
               child: Row(children: [
-                Text('> ', style: t(30)),
+                Text('> ', style: t(30, color: _c)),
                 Expanded(child: Text(answers[i][1], style: t(30, color: Pal.ink))),
               ]),
             ),
@@ -721,7 +743,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                   Text('Welcome in.',
                       style: ui(40, weight: FontWeight.w800, color: Colors.white, spacing: -1.2)),
                   const SizedBox(height: 16),
-                  MemberCard(p: _profile),
+                  Depixel(child: MemberCard(p: _profile)),
                 ]),
               )
             : KeyedSubtree(
@@ -1008,4 +1030,173 @@ class _RailPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RailPainter old) => old.c != c;
+}
+
+
+// ---------------------------------------------------------------------------
+// Pixel pieces for the onboarding
+// ---------------------------------------------------------------------------
+
+const _artReceipt = [
+  '............',
+  '.##########.',
+  '.#........#.',
+  '.#.aaaa.a.#.',
+  '.#........#.',
+  '.#.####.#.#.',
+  '.#.###..#.#.',
+  '.#........#.',
+  '.#.#.##.#.#.',
+  '.#.#.##.#.#.',
+  '.#.#.#..#.#.',
+  '.#.#.#.##.#.',
+  '.#........#.',
+  '.#.#.#.#.##.',
+  '.##.#.#.#.#.',
+  '............',
+];
+const _artStamps = [
+  '................',
+  '.##############.',
+  '.#............#.',
+  '.#.##.##.##...#.',
+  '.#.##.##.##...#.',
+  '.#............#.',
+  '.#.##.##.aa...#.',
+  '.#.##.##.aa...#.',
+  '.#............#.',
+  '.##############.',
+  '................',
+];
+const _artLock = [
+  '....####....',
+  '...#....#...',
+  '..#......#..',
+  '..#......#..',
+  '..#......#..',
+  '.##########.',
+  '.#........#.',
+  '.#...aa...#.',
+  '.#...aa...#.',
+  '.#....a...#.',
+  '.#........#.',
+  '.##########.',
+];
+
+/// The COUNTER app icon: a red tile with the pixel C. [reveal] 0..1 builds
+/// the C one pixel at a time, in a fixed scattered order.
+class LogoPainter extends CustomPainter {
+  const LogoPainter(this.reveal);
+  final double reveal;
+
+  static const _px = [
+    [4, 1], [5, 1], [6, 1], [7, 1], [2, 2], [3, 2], [8, 2], [9, 2], [2, 3], [9, 3], [1, 4], [1, 5],
+    [1, 6], [1, 7], [2, 8], [9, 8], [2, 9], [3, 9], [8, 9], [9, 9], [4, 10], [5, 10], [6, 10], [7, 10],
+  ];
+  static const _order = [7, 19, 2, 13, 22, 0, 10, 16, 5, 21, 3, 12, 18, 8, 1, 23, 14, 6, 20, 11, 4, 17, 9, 15];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 16.8;
+    final tile = Curves.easeOut.transform((reveal * 3).clamp(0.0, 1.0));
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(0.7 + 0.3 * tile);
+    canvas.translate(-size.width / 2, -size.height / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(3.4 * k)),
+      Paint()..color = const Color(0xFFE5484D).withValues(alpha: tile),
+    );
+    final shown = (((reveal - 0.2) / 0.8).clamp(0.0, 1.0) * _px.length).round();
+    final white = Paint()..color = Colors.white;
+    for (var n = 0; n < shown; n++) {
+      final p = _px[_order[n]];
+      canvas.drawRect(Rect.fromLTWH((p[0] + 2.4) * k, (p[1] + 2.4) * k, k + 0.4, k + 0.4), white);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant LogoPainter old) => old.reveal != reveal;
+}
+
+/// A faint grid of dots behind everything, like graph paper.
+class _Dots extends CustomPainter {
+  const _Dots();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = const Color(0x0FECE8DF);
+    for (var y = 12.0; y < size.height; y += 22) {
+      for (var x = 12.0; x < size.width; x += 22) {
+        canvas.drawRect(Rect.fromLTWH(x, y, 2, 2), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Dots old) => false;
+}
+
+/// Shows its child as chunky 8-bit pixels that sharpen, step by step, into
+/// the real thing. It takes snapshots of the child at a few tiny sizes and
+/// blows them up without smoothing.
+class Depixel extends StatefulWidget {
+  const Depixel({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<Depixel> createState() => _DepixelState();
+}
+
+class _DepixelState extends State<Depixel> {
+  final _key = GlobalKey();
+  final List<dui.Image> _frames = [];
+  int _i = 0;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  Future<void> _run() async {
+    try {
+      final b = _key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (b == null) throw StateError('no boundary');
+      for (final r in const [0.035, 0.06, 0.1, 0.17, 0.3, 0.55]) {
+        _frames.add(await b.toImage(pixelRatio: r));
+      }
+      if (!mounted) return;
+      for (var i = 0; i < _frames.length; i++) {
+        setState(() => _i = i);
+        HapticFeedback.selectionClick();
+        await Future<void>.delayed(Duration(milliseconds: i == 0 ? 420 : 170));
+        if (!mounted) return;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _done = true);
+  }
+
+  @override
+  void dispose() {
+    for (final f in _frames) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(children: [
+      RepaintBoundary(key: _key, child: widget.child),
+      if (!_done)
+        Positioned.fill(
+          child: _frames.isEmpty
+              ? const ColoredBox(color: Colors.black)
+              : RawImage(image: _frames[_i], fit: BoxFit.fill, filterQuality: FilterQuality.none),
+        ),
+    ]);
+  }
 }

@@ -22,6 +22,7 @@ import 'scan.dart';
 import 'seats.dart';
 import 'backup.dart';
 import 'bulk.dart';
+import 'cardbg.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -112,6 +113,9 @@ class _AddCardPageState extends State<AddCardPage> {
   List<Map<String, dynamic>> _mine = [];
   final Map<String, Offset> _place = {};
   final Map<String, (double, double)> _fx = {};
+  // your own front picture: what's shown, the cropped original, and pixels across (0 = smooth)
+  String _bg = '', _bgSrc = '';
+  int _bgPx = 0;
   String? _picked; // the sticker being resized on the board
 
   /// Until someone has a few cards, the LOOK step shows colour and pattern
@@ -161,6 +165,9 @@ class _AddCardPageState extends State<AddCardPage> {
       _seal = e.s('seal', 'none');
       _stickers = stickersOf(e).toList();
       _sealEmblem = e.s('sealEmblem', 'c');
+      _bg = e.s('bg');
+      _bgSrc = e.s('bgSrc', _bg);
+      _bgPx = e.n('bgPx').toInt();
       _mine = mineOf(e).toList();
       for (final k in ['seal', 's0', 's1', 's2', 's3', 'm0', 'm1']) {
         final f = placeOf(e, k);
@@ -512,6 +519,13 @@ class _AddCardPageState extends State<AddCardPage> {
     data['mine'] = _mine;
     data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
     data['fx'] = {for (final e in _fx.entries) e.key: [e.value.$1, e.value.$2]};
+    if (_bg.isEmpty) {
+      data..remove('bg')..remove('bgSrc')..remove('bgPx');
+    } else {
+      data['bg'] = _bg;
+      data['bgSrc'] = _bgSrc;
+      data['bgPx'] = _bgPx;
+    }
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -575,6 +589,13 @@ class _AddCardPageState extends State<AddCardPage> {
     data['mine'] = _mine;
     data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
     data['fx'] = {for (final e in _fx.entries) e.key: [e.value.$1, e.value.$2]};
+    if (_bg.isEmpty) {
+      data..remove('bg')..remove('bgSrc')..remove('bgPx');
+    } else {
+      data['bg'] = _bg;
+      data['bgSrc'] = _bgSrc;
+      data['bgPx'] = _bgPx;
+    }
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -625,7 +646,24 @@ class _AddCardPageState extends State<AddCardPage> {
               child: Row(children: [
                 IconButton(
                   tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () async {
+                    // a new card with something typed in: check before throwing it away
+                    if (!_editing && (_name.text.trim().isNotEmpty || _code.text.trim().isNotEmpty)) {
+                      final leave = await showDialog<bool>(
+                        context: context,
+                        builder: (d) => AlertDialog(
+                          title: Text('LEAVE THIS CARD?', style: pixel(13)),
+                          content: Text('What you typed won\'t be saved.', style: ui(15, color: Pal.muted)),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('KEEP GOING')),
+                            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('LEAVE')),
+                          ],
+                        ),
+                      );
+                      if (leave != true || !context.mounted) return;
+                    }
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
                   icon: const Icon(Icons.close_rounded),
                 ),
                 Text(_editing ? 'EDIT CARD' : 'NEW CARD', style: pixel(13)),
@@ -1685,6 +1723,7 @@ class _AddCardPageState extends State<AddCardPage> {
           ],
         ),
         const SizedBox(height: 22),
+        _bgPicker(),
         // the first few cards keep this page short; the rest is one tap away
         if (_simpleLook)
           Pressable(
@@ -2026,6 +2065,84 @@ class _AddCardPageState extends State<AddCardPage> {
             ]),
           ]),
         ),
+      ]),
+    );
+  }
+
+  /// Your own picture on the front: upload, fit, and pick how pixelly.
+  Widget _bgPicker() {
+    Future<void> pick() async {
+      final got = await pickCardBackground(context);
+      if (got == null || !mounted) return;
+      setState(() {
+        _bgSrc = got;
+        _bg = _bgPx > 0 ? pixelateBackground(got, _bgPx) : got;
+      });
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('YOUR OWN PICTURE · FRONT', style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        if (_bg.isEmpty)
+          OutlinedButton.icon(
+            onPressed: pick,
+            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+            label: const Text('UPLOAD A PICTURE'),
+          )
+        else ...[
+          Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 110,
+                height: 110 / cardAspect,
+                child: Image.memory(base64Decode(_bg),
+                    fit: BoxFit.cover, filterQuality: _bgPx > 0 ? FilterQuality.none : FilterQuality.medium),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                OutlinedButton(onPressed: pick, child: const Text('CHANGE')),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _bg = '';
+                    _bgSrc = '';
+                  }),
+                  child: Text('REMOVE', style: pixel(10, color: Pal.muted)),
+                ),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text('PIXELS ACROSS', style: pixel(9, color: Pal.faint)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final n in const [0, 96, 64, 32, 16])
+              GestureDetector(
+                onTap: () {
+                  haptic(store.flag('haptics'));
+                  setState(() {
+                    _bgPx = n;
+                    _bg = n == 0 ? _bgSrc : pixelateBackground(_bgSrc, n);
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _bgPx == n ? _main : Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _bgPx == n ? _main : Pal.line),
+                  ),
+                  child: Text(n == 0 ? 'SMOOTH' : '$n×${(n / cardAspect).round()}',
+                      style: pixel(9, color: _bgPx == n ? onColor(_main) : Pal.ink)),
+                ),
+              ),
+          ]),
+        ],
       ]),
     );
   }
