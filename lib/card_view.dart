@@ -373,7 +373,23 @@ class _CardViewState extends State<CardView> {
         decor: false,
         child: Stack(children: [
           Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.55))),
-          Positioned(left: 0, right: 0, top: 16, height: 26, child: const ColoredBox(color: Color(0xFF0B0A0D))),
+          // the magnetic stripe, with a faint sheen
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 16,
+            height: 28,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF1A181E), Color(0xFF0B0A0D), Color(0xFF16141A)],
+                  stops: [0, 0.55, 1],
+                ),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 50, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -390,24 +406,44 @@ class _CardViewState extends State<CardView> {
                       maxLines: 2,
                       style: pixel(7, color: alpha(Colors.white, 0.75), height: 1.5)),
                 ),
-                if (store.signature.isNotEmpty)
-                  // the white signature panel from the back of a real card
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(3),
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFF4F1EA), Color(0xFFE6E1D6), Color(0xFFF4F1EA)],
-                        stops: [0, 0.5, 1],
+                const SizedBox(width: 10),
+                // the signature strip from the back of a real card, with its
+                // fine guilloche lines and a little hologram beside it
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text('AUTHORISED SIGNATURE', style: pixel(5, color: alpha(Colors.white, 0.6))),
+                  const SizedBox(height: 3),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      width: 104,
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
+                      child: CustomPaint(
+                        painter: _SigStripes(alpha(c.main, 0.22)),
+                        child: store.signature.isEmpty
+                            ? const SizedBox.expand()
+                            : CustomPaint(
+                                size: const Size(92, 28),
+                                painter: SignaturePainter(store.signature,
+                                    color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
+                                    style: store.sigStyle),
+                              ),
                       ),
                     ),
-                    child: CustomPaint(
-                      size: const Size(84, 84 * sigRows / sigCols),
-                      painter: SignaturePainter(store.signature,
-                          color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
-                          style: store.sigStyle),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        gradient: const SweepGradient(colors: [
+                          Color(0xFFB8E0FF), Color(0xFFF7C8F0), Color(0xFFFFF1B8), Color(0xFFC8FFD9), Color(0xFFB8E0FF),
+                        ]),
+                      ),
+                      child: Center(child: Text('C', style: pixel(9, color: alpha(Colors.black, 0.35)))),
                     ),
-                  ),
+                  ]),
+                ]),
               ]),
             ]),
           ),
@@ -1980,4 +2016,27 @@ class _BurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BurstPainter old) => old.t != t;
+}
+
+
+/// Fine diagonal lines on a card's signature strip.
+class _SigStripes extends CustomPainter {
+  _SigStripes(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 0.8;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (var x = -size.height; x < size.width; x += 4) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SigStripes old) => old.color != color;
 }

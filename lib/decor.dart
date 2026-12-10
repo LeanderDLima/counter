@@ -256,26 +256,50 @@ Offset? placeOf(CardItem c, String key) {
   return null;
 }
 
-/// Default spots, so a card looks right before anyone drags anything.
+/// Default spots, so a card looks right before anyone drags anything. They
+/// keep clear of the tag (top left), the icon (top right) and the name and
+/// the line under it (bottom left), and scatter a little so it looks stuck
+/// on by hand.
 Offset defaultPlace(String key) {
   switch (key) {
-    // bottom-right corner, clear of the name and the line under it
     case 'seal':
-      return const Offset(0.92, 0.8);
+      return const Offset(0.92, 0.82);
     case 's0':
-      return const Offset(0.8, 0.8);
+      return const Offset(0.8, 0.85);
     case 's1':
-      return const Offset(0.69, 0.84);
+      return const Offset(0.7, 0.79);
     case 's2':
-      return const Offset(0.58, 0.8);
+      return const Offset(0.56, 0.28);
+    case 's3':
+      return const Offset(0.66, 0.44);
     case 'm0':
-      return const Offset(0.86, 0.3);
+      return const Offset(0.45, 0.5);
     default:
-      return const Offset(0.72, 0.3);
+      return const Offset(0.33, 0.44);
   }
 }
 
-/// A mini card you can drag the seal and stickers around on.
+/// How each thing leans before anyone changes it, in degrees.
+double defaultTurn(String key) =>
+    const {'s0': -9.0, 's1': 0.0, 's2': 9.0, 's3': -5.0, 'm0': -6.0, 'm1': 7.0}[key] ?? 0;
+
+/// Size and turn of one sticker or the seal: (scale, degrees).
+(double, double) fxOf(CardItem c, String key) {
+  final m = c.data['fx'];
+  if (m is Map) {
+    final v = m[key];
+    if (v is List && v.length == 2) return ((v[0] as num).toDouble(), (v[1] as num).toDouble());
+  }
+  return (1.0, defaultTurn(key));
+}
+
+Widget withFx(Widget child, (double, double) f) => Transform.rotate(
+      angle: f.$2 * math.pi / 180,
+      child: Transform.scale(scale: f.$1, child: child),
+    );
+
+/// A mini card you can drag the seal and stickers around on. Tap one to
+/// pick it, then change its size and turn underneath.
 class ArrangeBoard extends StatefulWidget {
   const ArrangeBoard({
     super.key,
@@ -283,6 +307,9 @@ class ArrangeBoard extends StatefulWidget {
     required this.items,
     required this.place,
     required this.onMoved,
+    this.fx = const {},
+    this.selected,
+    this.onSelect,
   });
 
   /// The card face behind everything.
@@ -293,6 +320,11 @@ class ArrangeBoard extends StatefulWidget {
   final Map<String, Offset> place;
   final void Function(String key, Offset fraction) onMoved;
 
+  /// key -> (scale, degrees).
+  final Map<String, (double, double)> fx;
+  final String? selected;
+  final ValueChanged<String>? onSelect;
+
   @override
   State<ArrangeBoard> createState() => _ArrangeBoardState();
 }
@@ -302,6 +334,9 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
 
   @override
   Widget build(BuildContext context) {
+    // the picked one is drawn last, on top
+    final keys = widget.items.keys.toList();
+    if (widget.selected != null && keys.remove(widget.selected)) keys.add(widget.selected!);
     return AspectRatio(
       aspectRatio: 1.586,
       child: LayoutBuilder(builder: (context, box) {
@@ -310,33 +345,56 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
           borderRadius: BorderRadius.circular(18),
           child: Stack(children: [
             Positioned.fill(child: widget.background),
-            for (final e in widget.items.entries)
+            for (final key in keys)
               Builder(builder: (context) {
-                final f = widget.place[e.key] ?? defaultPlace(e.key);
+                final f = widget.place[key] ?? defaultPlace(key);
+                final fx = widget.fx[key] ?? (1.0, defaultTurn(key));
+                final picked = widget.selected == key;
                 return Positioned(
                   left: f.dx * w - 20,
                   top: f.dy * h - 20,
                   child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.onSelect?.call(key);
+                    },
                     onPanStart: (_) {
                       HapticFeedback.selectionClick();
-                      setState(() => _held = e.key);
+                      widget.onSelect?.call(key);
+                      setState(() => _held = key);
                     },
                     onPanUpdate: (d) {
-                      final now = widget.place[e.key] ?? defaultPlace(e.key);
+                      final now = widget.place[key] ?? defaultPlace(key);
                       final next = Offset(
                         (now.dx + d.delta.dx / w).clamp(0.04, 0.96),
                         (now.dy + d.delta.dy / h).clamp(0.06, 0.94),
                       );
-                      widget.onMoved(e.key, next);
+                      widget.onMoved(key, next);
                     },
                     onPanEnd: (_) {
                       HapticFeedback.lightImpact();
                       setState(() => _held = null);
                     },
                     child: AnimatedScale(
-                      scale: _held == e.key ? 1.2 : 1,
+                      scale: _held == key ? 1.15 : 1,
                       duration: const Duration(milliseconds: 120),
-                      child: SizedBox(width: 40, height: 40, child: Center(child: e.value)),
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: withFx(
+                          Container(
+                            alignment: Alignment.center,
+                            decoration: picked
+                                ? BoxDecoration(
+                                    border: Border.all(color: Colors.white, width: 1.5),
+                                    borderRadius: BorderRadius.circular(6),
+                                  )
+                                : null,
+                            child: widget.items[key],
+                          ),
+                          fx,
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -346,6 +404,180 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
       }),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Draw a sticker in colour: still chunky pixels, a small fixed palette.
+
+const stickerPalette = <int>[
+  0xFF16141A, 0xFFFFFFFF, 0xFF9A96A3, 0xFFE5484D, 0xFFF29A3C, 0xFFF2C14E, //
+  0xFF5FB85A, 0xFF7ED6E8, 0xFF3C9AF0, 0xFF9E6BE6, 0xFFD95FC8, 0xFF8A5A3C,
+];
+
+class ColorPixelEditor extends StatefulWidget {
+  const ColorPixelEditor({super.key, required this.onChanged, this.n = 16, this.accent});
+  final int n;
+  final ValueChanged<List<int>> onChanged;
+
+  /// The card's own colour, offered first.
+  final Color? accent;
+
+  @override
+  State<ColorPixelEditor> createState() => _ColorPixelEditorState();
+}
+
+class _ColorPixelEditorState extends State<ColorPixelEditor> {
+  late final List<int> _g = List<int>.filled(widget.n * widget.n, 0);
+  late final List<int> _palette = [
+    if (widget.accent != null && !stickerPalette.contains(widget.accent!.toARGB32())) widget.accent!.toARGB32(),
+    ...stickerPalette,
+  ];
+  late int _ink = _palette.first;
+  String _tool = 'paint'; // paint, erase, fill
+  bool _mirror = false;
+  final List<List<int>> _undo = [];
+
+  int get n => widget.n;
+
+  void _emit() => widget.onChanged(List<int>.of(_g));
+
+  void _snapshot() {
+    _undo.add(List<int>.of(_g));
+    if (_undo.length > 40) _undo.removeAt(0);
+  }
+
+  void _set(int x, int y, int v) {
+    _g[y * n + x] = v;
+    if (_mirror) _g[y * n + (n - 1 - x)] = v;
+  }
+
+  void _fill(int x, int y) {
+    final from = _g[y * n + x], to = _ink;
+    if (from == to) return;
+    final stack = [(x, y)];
+    while (stack.isNotEmpty) {
+      final (a, b) = stack.removeLast();
+      if (a < 0 || b < 0 || a >= n || b >= n || _g[b * n + a] != from) continue;
+      _g[b * n + a] = to;
+      stack
+        ..add((a + 1, b))
+        ..add((a - 1, b))
+        ..add((a, b + 1))
+        ..add((a, b - 1));
+    }
+  }
+
+  void _at(Offset p, double w, {bool start = false}) {
+    final cell = w / n;
+    final x = (p.dx / cell).floor(), y = (p.dy / cell).floor();
+    if (x < 0 || y < 0 || x >= n || y >= n) return;
+    if (start) _snapshot();
+    if (_tool == 'fill') {
+      if (start) setState(() => _fill(x, y));
+    } else {
+      setState(() => _set(x, y, _tool == 'erase' ? 0 : _ink));
+    }
+    _emit();
+  }
+
+  Widget _chip(String label, bool on, VoidCallback tap) => GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          tap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: on ? Colors.white : Pal.surface2,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(label, style: pixel(9, color: on ? Pal.bg : Colors.white)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LayoutBuilder(builder: (context, box) {
+        final w = math.min(box.maxWidth, 320.0);
+        return Center(
+          child: GestureDetector(
+            onPanDown: (d) => _at(d.localPosition, w, start: true),
+            onPanUpdate: (d) => _at(d.localPosition, w),
+            child: CustomPaint(size: Size.square(w), painter: _ColorGridPainter(List<int>.of(_g), n)),
+          ),
+        );
+      }),
+      const SizedBox(height: 14),
+      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+        for (final col in _palette)
+          GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _ink = col;
+                if (_tool == 'erase') _tool = 'paint';
+              });
+            },
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: Color(col),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                    color: _ink == col && _tool != 'erase' ? Colors.white : Pal.line,
+                    width: _ink == col && _tool != 'erase' ? 3 : 1),
+              ),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+        _chip('PAINT', _tool == 'paint', () => setState(() => _tool = 'paint')),
+        _chip('FILL', _tool == 'fill', () => setState(() => _tool = 'fill')),
+        _chip('ERASE', _tool == 'erase', () => setState(() => _tool = 'erase')),
+        _chip('MIRROR', _mirror, () => setState(() => _mirror = !_mirror)),
+        _chip('UNDO', false, () {
+          if (_undo.isEmpty) return;
+          setState(() {
+            final last = _undo.removeLast();
+            for (var i = 0; i < _g.length; i++) {
+              _g[i] = last[i];
+            }
+          });
+          _emit();
+        }),
+        _chip('CLEAR', false, () {
+          _snapshot();
+          setState(() => _g.fillRange(0, _g.length, 0));
+          _emit();
+        }),
+      ]),
+    ]);
+  }
+}
+
+class _ColorGridPainter extends CustomPainter {
+  _ColorGridPainter(this.g, this.n);
+  final List<int> g;
+  final int n;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / n;
+    final a = Paint()..color = const Color(0xFFEDEBE6), b = Paint()..color = const Color(0xFFDCD9D2);
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        final v = g[y * n + x];
+        final r = Rect.fromLTWH(x * cell, y * cell, cell + 0.4, cell + 0.4);
+        canvas.drawRect(r, v == 0 ? ((x + y).isEven ? a : b) : (Paint()..color = Color(v)));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ColorGridPainter old) => true;
 }
 
 /// Built-in sticker art, for the board and the card.

@@ -65,7 +65,7 @@ class TiltScope extends InheritedWidget {
 List<int> stickersOf(CardItem c) {
   final l = c.data['stickers'];
   if (l is! List) return const [];
-  return l.whereType<num>().map((e) => e.toInt()).take(3).toList();
+  return l.whereType<num>().map((e) => e.toInt()).take(4).toList();
 }
 
 /// Wraps a card surface with its edition, seal and stickers.
@@ -202,14 +202,13 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
                   Widget at(String key, Widget child) {
                     final f = placeOf(c, key) ?? defaultPlace(key);
                     return Positioned(left: f.dx * w - 20, top: f.dy * h - 20,
-                        child: SizedBox(width: 40, height: 40, child: Center(child: child)));
+                        child: SizedBox(width: 40, height: 40, child: Center(child: withFx(child, fxOf(c, key)))));
                   }
                   return Stack(children: [
                     for (var i = 0; i < stickers.length; i++)
-                      at('s$i', Transform.rotate(angle: (i - 1) * 0.16,
-                          child: PostageStamp(design: stampOf(stickers[i]), size: 34))),
+                      at('s$i', PostageStamp(design: stampOf(stickers[i]), size: 34)),
                     for (var i = 0; i < mine.length; i++)
-                      at('m$i', Transform.rotate(angle: i.isEven ? -0.1 : 0.12, child: MySticker(data: mine[i], size: 32))),
+                      at('m$i', MySticker(data: mine[i], size: 32)),
                     if (widget.decor && seal != 'none')
                       at('seal', WaxSeal(color: sealColor(seal), emblem: c.s('sealEmblem', 'c'), size: 30)),
                   ]);

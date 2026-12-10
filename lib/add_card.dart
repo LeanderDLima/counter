@@ -111,6 +111,8 @@ class _AddCardPageState extends State<AddCardPage> {
   String _sealEmblem = 'c';
   List<Map<String, dynamic>> _mine = [];
   final Map<String, Offset> _place = {};
+  final Map<String, (double, double)> _fx = {};
+  String? _picked; // the sticker being resized on the board
   final Set<String> _keep = {}; // parts the dice leaves alone
   late bool _more = widget.editing != null; // editing shows everything
   StreamSubscription<AccelerometerEvent>? _shakeSub;
@@ -155,9 +157,11 @@ class _AddCardPageState extends State<AddCardPage> {
       _stickers = stickersOf(e).toList();
       _sealEmblem = e.s('sealEmblem', 'c');
       _mine = mineOf(e).toList();
-      for (final k in ['seal', 's0', 's1', 's2', 'm0', 'm1']) {
+      for (final k in ['seal', 's0', 's1', 's2', 's3', 'm0', 'm1']) {
         final f = placeOf(e, k);
         if (f != null) _place[k] = f;
+        final fx = e.data['fx'];
+        if (fx is Map && fx[k] != null) _fx[k] = fxOf(e, k);
       }
       final nc = e.data['nameColor'];
       if (nc is int) _nameColor = nc;
@@ -502,6 +506,7 @@ class _AddCardPageState extends State<AddCardPage> {
     data['sealEmblem'] = _sealEmblem;
     data['mine'] = _mine;
     data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
+    data['fx'] = {for (final e in _fx.entries) e.key: [e.value.$1, e.value.$2]};
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -564,6 +569,7 @@ class _AddCardPageState extends State<AddCardPage> {
     data['sealEmblem'] = _sealEmblem;
     data['mine'] = _mine;
     data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
+    data['fx'] = {for (final e in _fx.entries) e.key: [e.value.$1, e.value.$2]};
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -723,6 +729,53 @@ class _AddCardPageState extends State<AddCardPage> {
               ),
           ]),
         ),
+      ),
+    );
+  }
+
+  List<String> _boardKeys() => [
+        if (_seal != 'none') 'seal',
+        for (var i = 0; i < _stickers.length; i++) 's$i',
+        for (var i = 0; i < _mine.length; i++) 'm$i',
+      ];
+
+  Widget _fxSlider(String label, double v, double min, double max, ValueChanged<double> on) => Row(children: [
+        SizedBox(width: 48, child: Text(label, style: pixel(9, color: Pal.muted))),
+        Expanded(
+          child: Slider(value: v.clamp(min, max), min: min, max: max, activeColor: _main, onChanged: on),
+        ),
+      ]);
+
+  /// The real card layout (tag, icon, name) without the stickers, so you place
+  /// them around what's actually there.
+  Widget _boardFace(CardItem c) {
+    final fg = faceInk(c);
+    final t = typeOf(c.type);
+    return CardSurface(
+      card: c,
+      store: store,
+      radius: 18,
+      decor: false,
+      animate: false,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Stack(children: [
+          Align(alignment: Alignment.topLeft, child: Tag(t.label, color: alpha(Colors.black, 0.35), fg: Colors.white)),
+          Align(
+            alignment: Alignment.topRight,
+            child: customIconOf(c) != null || pictureOf(c) != null
+                ? CardChip.of(c, size: 56)
+                : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art, size: 56, ink: fg, accent: fg),
+          ),
+          Align(
+            alignment: Alignment.bottomLeft,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c.name.isEmpty ? 'Your card' : c.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle(c, 26, nameInk(c))),
+              Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(8, color: fg)),
+            ]),
+          ),
+        ]),
       ),
     );
   }
@@ -1327,30 +1380,30 @@ class _AddCardPageState extends State<AddCardPage> {
   // ---------- step 3: look ----------
   // ---------- your own stickers ----------
   Future<void> _drawSticker() async {
-    var rows = List<String>.filled(12, '.' * 12);
+    var cols = List<int>.filled(16 * 16, 0);
     final ok = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Pal.surface,
       isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Draw a sticker', style: ui(20, weight: FontWeight.w800, color: Colors.white)),
-          const SizedBox(height: 4),
-          Text('Tap or drag to paint. Tap a painted square to erase.', style: ui(13, color: Pal.muted)),
-          const SizedBox(height: 14),
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(8),
-            child: PixelEditor(rows: rows, size: 12, color: _main, onChanged: (r) => rows = r),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('USE THIS STICKER')),
-        ]),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+          physics: const ClampingScrollPhysics(),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Draw a sticker', style: ui(20, weight: FontWeight.w800, color: Colors.white)),
+            const SizedBox(height: 4),
+            Text('Pick a colour and paint. FILL pours into a space, MIRROR paints both sides.',
+                style: ui(13, color: Pal.muted)),
+            const SizedBox(height: 14),
+            ColorPixelEditor(accent: _main, onChanged: (c) => cols = c),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('USE THIS STICKER')),
+          ]),
+        ),
       ),
     );
-    if (ok == true && rows.any((r) => r.contains('#'))) {
-      setState(() => _mine.add({'k': 'draw', 'rows': rows, 'ink': _main.toARGB32()}));
+    if (ok == true && cols.any((v) => v != 0)) {
+      setState(() => _mine.add({'k': 'px', 'n': 16, 'c': cols}));
     }
   }
 
@@ -1618,7 +1671,7 @@ class _AddCardPageState extends State<AddCardPage> {
           ]),
           const SizedBox(height: 16),
         ],
-        Text('STICKERS · UP TO 3', style: pixel(11, color: Pal.muted)),
+        Text('STICKERS · UP TO 4', style: pixel(11, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, children: [
           for (var i = 0; i < stampDesigns.length; i++)
@@ -1628,7 +1681,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 setState(() {
                   if (_stickers.contains(i)) {
                     _stickers.remove(i);
-                  } else if (_stickers.length < 3) {
+                  } else if (_stickers.length < 4) {
                     _stickers.add(i);
                   }
                 });
@@ -1657,6 +1710,7 @@ class _AddCardPageState extends State<AddCardPage> {
               onTap: () => setState(() {
                 _mine.removeAt(i);
                 _place.remove('m$i');
+                _fx.remove('m$i');
               }),
               child: Stack(clipBehavior: Clip.none, children: [
                 MySticker(data: _mine[i], size: 44),
@@ -1673,23 +1727,11 @@ class _AddCardPageState extends State<AddCardPage> {
           Text('PLACE THEM · DRAG ANYWHERE', style: pixel(11, color: Pal.muted)),
           const SizedBox(height: 10),
           ArrangeBoard(
-            background: LiveGradient(
-              a: _main,
-              b: _second ?? partnerOf(_main),
-              pattern: _pattern,
-              animate: false,
-              dither: false,
-              borderRadius: 18,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: Text(_name.text.isEmpty ? 'YOUR CARD' : _name.text,
-                      style: ui(18, weight: FontWeight.w800, color: onColor(_main))),
-                ),
-              ),
-            ),
+            background: _boardFace(_preview()),
             place: _place,
+            fx: _fx,
+            selected: _picked,
+            onSelect: (k) => setState(() => _picked = k),
             items: {
               if (_seal != 'none') 'seal': WaxSeal(color: sealColor(_seal), emblem: _sealEmblem, size: 30),
               for (var i = 0; i < _stickers.length; i++) 's$i': builtInSticker(_stickers[i]),
@@ -1697,10 +1739,23 @@ class _AddCardPageState extends State<AddCardPage> {
             },
             onMoved: (k, f) => setState(() => _place[k] = f),
           ),
+          const SizedBox(height: 8),
+          if (_picked == null || !_boardKeys().contains(_picked))
+            Text('TAP ONE TO CHANGE ITS SIZE OR TURN IT', style: pixel(9, color: Pal.muted))
+          else ...[
+            _fxSlider('SIZE', (_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$1, 0.6, 1.8,
+                (v) => setState(() => _fx[_picked!] = (v, (_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$2))),
+            _fxSlider('TURN', (_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$2, -45, 45,
+                (v) => setState(() => _fx[_picked!] = ((_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$1, v))),
+          ],
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: () => setState(_place.clear),
+              onPressed: () => setState(() {
+                _place.clear();
+                _fx.clear();
+                _picked = null;
+              }),
               child: Text('RESET SPOTS', style: pixel(10, color: Pal.muted)),
             ),
           ),
