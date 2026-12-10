@@ -26,6 +26,8 @@ building anything big.
 
 ## Next release (after build 25)
 
+- Smoother tilt: the card is drawn once and reused while it moves, so only foil and holo effects redraw. Tickets and edition cards were the laggiest.
+
 **Adding cards**
 - Barcode reading moved to open-source ZXing. No Google code left in the app.
 - "From a screenshot" is the first option, with extra clean-up passes for blurry or angled screenshots.

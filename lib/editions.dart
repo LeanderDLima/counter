@@ -140,7 +140,8 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
       animation: _t,
       builder: (context, _) {
         final v = _t.value;
-        Widget body = widget.child;
+        // cache the card underneath so the moving sheen doesn't redraw it every frame
+        Widget body = RepaintBoundary(child: widget.child);
         if (ed == 'negative') {
           body = ColorFiltered(
             colorFilter: const ColorFilter.matrix([

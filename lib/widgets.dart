@@ -1660,7 +1660,9 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
       child: Stack(clipBehavior: Clip.none, children: [
         if (edge != null)
           for (var i = 3; i >= 1; i--) slab(i),
-        TiltScope(x: _x, y: _y, child: widget.child),
+        // the card itself is drawn once and reused while it tilts; only
+        // effects that follow the tilt (foil, holo) redraw
+        TiltScope(x: _x, y: _y, child: RepaintBoundary(child: widget.child)),
         Positioned.fill(
           child: IgnorePointer(
             child: ClipRRect(
