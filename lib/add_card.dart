@@ -1691,7 +1691,7 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
             place: _place,
             items: {
-              if (_seal != 'none') 'seal': WaxSeal(color: sealColor(_seal), emblem: _sealEmblem, size: 36),
+              if (_seal != 'none') 'seal': WaxSeal(color: sealColor(_seal), emblem: _sealEmblem, size: 30),
               for (var i = 0; i < _stickers.length; i++) 's$i': builtInSticker(_stickers[i]),
               for (var i = 0; i < _mine.length; i++) 'm$i': MySticker(data: _mine[i], size: 32),
             },

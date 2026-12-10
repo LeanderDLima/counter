@@ -28,6 +28,7 @@ building anything big.
 
 - Smoother tilt: the card is drawn once and reused while it moves, so only foil and holo effects redraw. Tickets and edition cards were the laggiest.
 - Editions (foil, holo, gold, polychrome, glitch) no longer animate on their own. The shine stays put and only moves when you tilt the phone.
+- The wax seal is smaller and now sits in the bottom-right corner by default, so it no longer covers the name or the line under it. You can still drag it anywhere under PLACE THEM.
 
 **Adding cards**
 - Barcode reading moved to open-source ZXing. No Google code left in the app.

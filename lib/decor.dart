@@ -259,14 +259,15 @@ Offset? placeOf(CardItem c, String key) {
 /// Default spots, so a card looks right before anyone drags anything.
 Offset defaultPlace(String key) {
   switch (key) {
+    // bottom-right corner, clear of the name and the line under it
     case 'seal':
-      return const Offset(0.1, 0.82);
+      return const Offset(0.92, 0.8);
     case 's0':
-      return const Offset(0.9, 0.78);
+      return const Offset(0.8, 0.8);
     case 's1':
-      return const Offset(0.78, 0.84);
+      return const Offset(0.69, 0.84);
     case 's2':
-      return const Offset(0.66, 0.78);
+      return const Offset(0.58, 0.8);
     case 'm0':
       return const Offset(0.86, 0.3);
     default:

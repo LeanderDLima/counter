@@ -211,7 +211,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
                     for (var i = 0; i < mine.length; i++)
                       at('m$i', Transform.rotate(angle: i.isEven ? -0.1 : 0.12, child: MySticker(data: mine[i], size: 32))),
                     if (widget.decor && seal != 'none')
-                      at('seal', WaxSeal(color: sealColor(seal), emblem: c.s('sealEmblem', 'c'), size: 36)),
+                      at('seal', WaxSeal(color: sealColor(seal), emblem: c.s('sealEmblem', 'c'), size: 30)),
                   ]);
                 }),
               ),
