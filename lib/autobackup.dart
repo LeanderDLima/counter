@@ -104,7 +104,7 @@ Future<void> maybeNudgeBackup(BuildContext context, Store store) async {
           const SizedBox(height: 16),
           BigButton(
             label: 'Back up every week',
-            color: store.accent,
+            color: store.tint,
             onPressed: () {
               Navigator.pop(s);
               setUpAutoBackup(context, store);

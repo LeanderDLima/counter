@@ -169,7 +169,7 @@ class _SearchPageState extends State<SearchPage>
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
-    final acc = store.accent;
+    final acc = store.tint;
     final q = _q.text.trim().toLowerCase();
     final isCmd = q.startsWith('/') && store.flag('commands');
     final pool = store.cards.where((c) => _type == null || c.type == _type);

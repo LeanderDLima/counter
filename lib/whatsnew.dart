@@ -27,7 +27,7 @@ Future<void> showWhatsNew(BuildContext context, Store store) {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('WHAT\'S NEW · BUILD $whatsNewVersion', style: pixel(10, color: store.accent)),
+          Text('WHAT\'S NEW · BUILD $whatsNewVersion', style: pixel(10, color: store.tint)),
           const SizedBox(height: 6),
           Text('Fresh in COUNTER', style: ui(26, weight: FontWeight.w800, color: Colors.white, spacing: -0.6)),
           const SizedBox(height: 16),
@@ -40,8 +40,8 @@ Future<void> showWhatsNew(BuildContext context, Store store) {
                     Container(
                       width: 38,
                       height: 38,
-                      decoration: BoxDecoration(color: alpha(store.accent, 0.16), borderRadius: BorderRadius.circular(12)),
-                      child: Icon(icon, size: 20, color: store.accent),
+                      decoration: BoxDecoration(color: alpha(store.tint, 0.16), borderRadius: BorderRadius.circular(12)),
+                      child: Icon(icon, size: 20, color: store.tint),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -57,7 +57,7 @@ Future<void> showWhatsNew(BuildContext context, Store store) {
           ),
           const SizedBox(height: 6),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: store.accent, padding: const EdgeInsets.symmetric(vertical: 15)),
+            style: FilledButton.styleFrom(backgroundColor: store.tint, padding: const EdgeInsets.symmetric(vertical: 15)),
             onPressed: () => Navigator.pop(ctx),
             child: Text('NICE', style: pixel(12, color: Colors.black)),
           ),

@@ -44,7 +44,7 @@ class CounterApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'COUNTER',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(store.accent),
+        theme: buildTheme(store.tint),
         builder: (context, child) {
           final mq = MediaQuery.of(context);
           return MediaQuery(

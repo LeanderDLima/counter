@@ -373,7 +373,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 style: ui(15, color: Pal.muted)),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
-              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('SAVE ANYWAY', style: pixel(11, color: store.accent))),
+              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('SAVE ANYWAY', style: pixel(11, color: store.tint))),
             ],
           ),
         );
@@ -610,7 +610,7 @@ class _AddCardPageState extends State<AddCardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final acc = store.accent;
+    final acc = store.tint;
     return PopScope(
       canPop: _step == 0 || (_editing && _step == 1),
       onPopInvokedWithResult: (didPop, _) {
@@ -925,7 +925,7 @@ class _AddCardPageState extends State<AddCardPage> {
           if (g != null)
             TextButton(
               onPressed: _useGuess,
-              child: Text('${typeOf(g.type).label} →', style: pixel(11, color: store.accent)),
+              child: Text('${typeOf(g.type).label} →', style: pixel(11, color: store.tint)),
             ),
         ]),
       ]),
@@ -968,10 +968,10 @@ class _AddCardPageState extends State<AddCardPage> {
               decoration: BoxDecoration(
                 color: Pal.panel,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: alpha(store.accent, 0.5)),
+                border: Border.all(color: alpha(store.tint, 0.5)),
               ),
               child: Row(children: [
-                Icon(Icons.collections_rounded, color: store.accent, size: 20),
+                Icon(Icons.collections_rounded, color: store.tint, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text.rich(TextSpan(children: [
@@ -997,7 +997,7 @@ class _AddCardPageState extends State<AddCardPage> {
               _TypeTile(
                 t: cardTypes[i],
                 selected: _type == cardTypes[i].id,
-                accent: store.accent,
+                accent: store.tint,
                 index: i,
                 motion: store.flag('motion'),
                 onTap: () => _pickType(cardTypes[i].id),
@@ -1564,7 +1564,7 @@ class _AddCardPageState extends State<AddCardPage> {
             onTap: _roll,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(color: store.accent, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: store.tint, borderRadius: BorderRadius.circular(14)),
               child: Row(children: [
                 const Icon(Icons.casino_rounded, color: Colors.black, size: 20),
                 const SizedBox(width: 6),

@@ -68,7 +68,7 @@ class _LockScreenState extends State<LockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.store.accent;
+    final c = widget.store.tint;
     return Material(
       color: Colors.black,
       child: Stack(children: [

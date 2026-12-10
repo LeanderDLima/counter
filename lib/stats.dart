@@ -165,7 +165,7 @@ class _StatsPageState extends State<StatsPage> {
                                 padding: EdgeInsets.symmetric(horizontal: buckets > 20 ? 0.8 : 1.5),
                                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                                   if (buckets <= 14 && counts[i] > 0) Text('${counts[i]}', style: mono(15)),
-                                  _pixelColumn(counts[i] / maxC, i == buckets - 1 ? store.accent : Pal.ink),
+                                  _pixelColumn(counts[i] / maxC, i == buckets - 1 ? store.tint : Pal.ink),
                                   const SizedBox(height: 4),
                                   Text(
                                       weekly
@@ -375,10 +375,10 @@ class _StatsPageState extends State<StatsPage> {
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: _range == r ? Pal.ink : Colors.transparent,
+                    color: _range == r ? store.tint : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text(r == 0 ? 'ALL' : '${r}D', style: pixel(9, color: _range == r ? Colors.black : Pal.ink)),
+                  child: Text(r == 0 ? 'ALL' : '${r}D', style: pixel(9, color: _range == r ? onColor(store.tint) : Pal.ink)),
                 ),
               ),
             ),
@@ -477,7 +477,7 @@ class _StatsPageState extends State<StatsPage> {
                   const SizedBox(height: 3),
                   Container(
                     height: 54 * wd[i] / maxD + 2,
-                    color: i == top ? store.accent : Pal.ink.withValues(alpha: 0.75),
+                    color: i == top ? store.tint : Pal.ink.withValues(alpha: 0.75),
                   ),
                   const SizedBox(height: 4),
                   Text(daysShort[i][0], style: pixel(7, color: Pal.faint)),
@@ -494,7 +494,7 @@ class _StatsPageState extends State<StatsPage> {
               margin: EdgeInsets.only(right: i < 3 ? 6 : 0),
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                color: i == topPart ? alpha(store.accent, 0.18) : Pal.surface2,
+                color: i == topPart ? alpha(store.tint, 0.18) : Pal.surface2,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(children: [

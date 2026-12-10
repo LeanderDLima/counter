@@ -130,7 +130,7 @@ class Launch {
               ? 'ADD YOUR FIRST CARD'
               : '${next != null ? 'UP NEXT · ' : ''}${summaryOf(c)}');
       await p.setString('widget_id', c?.id ?? '');
-      await p.setInt('widget_color', c?.color ?? s.accent.toARGB32());
+      await p.setInt('widget_color', c?.color ?? s.tint.toARGB32());
       // the barcode itself, drawn here and saved as a picture the widget shows
       final png = c == null || c.code.trim().isEmpty ? null : await barcodePng(c.code, c.format);
       final dir = await getApplicationSupportDirectory();

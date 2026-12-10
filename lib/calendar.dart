@@ -157,7 +157,7 @@ class _CalendarStripState extends State<CalendarStrip> {
                               height: 42,
                               margin: const EdgeInsets.all(2),
                               decoration: BoxDecoration(
-                                color: isSel ? store.accent : (evs.isNotEmpty ? Pal.surface2 : Colors.transparent),
+                                color: isSel ? store.tint : (evs.isNotEmpty ? Pal.surface2 : Colors.transparent),
                                 borderRadius: BorderRadius.circular(10),
                                 border: isToday ? Border.all(color: Colors.white, width: 1.5) : null,
                               ),
@@ -165,7 +165,7 @@ class _CalendarStripState extends State<CalendarStrip> {
                                 Text('$n',
                                     style: mono(20,
                                         color: isSel
-                                            ? onColor(store.accent)
+                                            ? onColor(store.tint)
                                             : (date.isBefore(DateTime(today.year, today.month, today.day))
                                                 ? Pal.faint
                                                 : Colors.white))),
@@ -176,7 +176,7 @@ class _CalendarStripState extends State<CalendarStrip> {
                                       width: 5,
                                       height: 5,
                                       margin: const EdgeInsets.symmetric(horizontal: 1),
-                                      color: isSel ? onColor(store.accent) : e.color,
+                                      color: isSel ? onColor(store.tint) : e.color,
                                     ),
                                 ]),
                               ]),

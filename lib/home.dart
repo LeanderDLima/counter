@@ -344,7 +344,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ]),
         bottomNavigationBar: _TabBar(
           index: _tab,
-          accent: store.accent,
+          accent: store.tint,
           hidden: _hiddenTabs,
           onTap: (i) {
             haptic(store.flag('haptics'));
@@ -422,15 +422,16 @@ class _TabBar extends StatelessWidget {
                             width: i == index ? 58 : 34,
                             height: 30,
                             decoration: BoxDecoration(
-                              color: i == index ? Pal.ink : Colors.transparent,
+                              // the selected tab wears your accent
+                              color: i == index ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               borderRadius: BorderRadius.circular(15),
                             ),
                             alignment: Alignment.center,
                             child: PixelArt(
                               (items[i][1] as List<String>?) ?? cardTypes[5].icon,
                               size: 18,
-                              ink: i == index ? Colors.black : Pal.muted,
-                              accent: i == index ? Colors.black : Pal.muted,
+                              ink: i == index ? Theme.of(context).colorScheme.onPrimary : Pal.muted,
+                              accent: i == index ? Theme.of(context).colorScheme.onPrimary : Pal.muted,
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -488,7 +489,7 @@ class _StatusStripState extends State<StatusStrip> {
     final s = widget.store;
     final n = s.activeCards.length;
     return Row(children: [
-      Tag(kDev ? 'COUNTER DEV' : 'COUNTER', color: s.accent),
+      Tag(kDev ? 'COUNTER DEV' : 'COUNTER', color: s.tint),
       const SizedBox(width: 8),
       Text('${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}',
           style: mono(20, color: Pal.ink)),
@@ -866,14 +867,14 @@ class _CardsPageState extends State<CardsPage> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on ? store.accent : Colors.transparent,
+            color: on ? store.tint : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: on ? store.accent : Pal.line),
+            border: Border.all(color: on ? store.tint : Pal.line),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.folder_outlined, size: 14, color: on ? onColor(store.accent) : Pal.muted),
+            Icon(Icons.folder_outlined, size: 14, color: on ? onColor(store.tint) : Pal.muted),
             const SizedBox(width: 5),
-            Text(f.toUpperCase(), style: pixel(9, color: on ? onColor(store.accent) : Pal.ink)),
+            Text(f.toUpperCase(), style: pixel(9, color: on ? onColor(store.tint) : Pal.ink)),
           ]),
         ),
       ),
@@ -899,11 +900,11 @@ class _CardsPageState extends State<CardsPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on ? Pal.ink : Colors.transparent,
+            color: on ? Theme.of(context).colorScheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: on ? Pal.ink : Pal.line),
+            border: Border.all(color: on ? Theme.of(context).colorScheme.primary : Pal.line),
           ),
-          child: Text(label, style: pixel(9, color: on ? Colors.black : Pal.ink)),
+          child: Text(label, style: pixel(9, color: on ? Theme.of(context).colorScheme.onPrimary : Pal.ink)),
         ),
       ),
     );
@@ -1306,7 +1307,7 @@ class _Empty extends StatelessWidget {
           icon: Icons.image_outlined,
           title: 'From a screenshot',
           note: 'Screenshot the barcode in the store\'s app, an email or a ticket, then pick it here.',
-          color: store.accent,
+          color: store.tint,
           big: true,
           onTap: () => openAddCard(context, store, fromImage: true),
         ),
@@ -1383,7 +1384,7 @@ class _Empty extends StatelessWidget {
                         ),
                         child: Center(
                           child: PixelArt(t.art,
-                              size: 88, ink: Pal.ink, accent: store.accent),
+                              size: 88, ink: Pal.ink, accent: store.tint),
                         ),
                       ),
                     ),

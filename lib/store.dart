@@ -273,6 +273,9 @@ class Store extends ChangeNotifier {
   }
   bool onboarded = false;
   Color accent = const Color(0xFFE5484D);
+
+  /// The accent as the app uses it: [accent] made readable on black.
+  Color get tint => readable(accent);
   String memberName = '';
   Set<int> signature = {};
   int memberSince = 0;

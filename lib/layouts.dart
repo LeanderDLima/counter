@@ -51,7 +51,7 @@ class LayoutPicker extends StatelessWidget {
                     color: Pal.panel,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                        color: cur == id ? store.accent : Pal.surface2, width: cur == id ? 2 : 1),
+                        color: cur == id ? store.tint : Pal.surface2, width: cur == id ? 2 : 1),
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
@@ -68,7 +68,7 @@ class LayoutPicker extends StatelessWidget {
                       Expanded(
                           child: Text(name,
                               style: ui(15, weight: FontWeight.w700, color: Colors.white))),
-                      if (cur == id) Icon(Icons.check_circle, size: 18, color: store.accent),
+                      if (cur == id) Icon(Icons.check_circle, size: 18, color: store.tint),
                     ]),
                     const SizedBox(height: 2),
                     Text(line, maxLines: 2, style: ui(12, color: Pal.muted, height: 1.25)),
@@ -209,7 +209,7 @@ class VisualsPicker extends StatelessWidget {
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
-                color: cur == id ? store.accent : Colors.transparent,
+                color: cur == id ? store.tint : Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,

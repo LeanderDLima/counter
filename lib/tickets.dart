@@ -92,7 +92,7 @@ class _TicketsPageState extends State<TicketsPage> {
                     GestureDetector(
                       onTap: () => store.put('scrapbook', !store.flag('scrapbook')),
                       child: Text(store.flag('scrapbook') ? 'LIST' : 'SCRAPBOOK',
-                          style: pixel(9, color: store.accent)),
+                          style: pixel(9, color: store.tint)),
                     ),
                   ]),
                   const SizedBox(height: 10),
@@ -149,7 +149,7 @@ class _TicketsPageState extends State<TicketsPage> {
   Widget _empty(BuildContext context, Store store) {
     return Column(children: [
       const SizedBox(height: 30),
-      PixelArt(kindArt["movie"]!, size: 140, ink: Pal.ink, accent: store.accent),
+      PixelArt(kindArt["movie"]!, size: 140, ink: Pal.ink, accent: store.tint),
       const SizedBox(height: 16),
       Text('No tickets yet',
           style: ui(24, weight: FontWeight.w800, color: Colors.white)),
@@ -160,7 +160,7 @@ class _TicketsPageState extends State<TicketsPage> {
       const SizedBox(height: 20),
       BigButton(
           label: 'Add a ticket',
-          color: store.accent,
+          color: store.tint,
           onPressed: () => openAddCard(context, store, type: 'ticket')),
     ]);
   }

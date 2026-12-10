@@ -120,7 +120,7 @@ class _BulkPageState extends State<_BulkPage> {
           LinearProgressIndicator(
             value: total == 0 ? 1 : _read / total,
             minHeight: 3,
-            color: widget.store.accent,
+            color: widget.store.tint,
             backgroundColor: Pal.surface,
           ),
           const SizedBox(height: 16),
@@ -183,7 +183,7 @@ class _BulkPageState extends State<_BulkPage> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton(
             style: FilledButton.styleFrom(
-                backgroundColor: widget.store.accent,
+                backgroundColor: widget.store.tint,
                 padding: const EdgeInsets.symmetric(vertical: 16)),
             onPressed: reading || found == 0 ? null : _saveAll,
             child: Text(found == 0 ? 'NOTHING TO ADD' : 'ADD $found CARDS',

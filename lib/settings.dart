@@ -23,9 +23,14 @@ class SettingsPage extends StatelessWidget {
   final Store store;
   final SearchActions act;
 
+  // more air between sections, and the section name in your accent
   Widget _section(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(6, 26, 6, 10),
-        child: Text(t, style: pixel(10, color: Pal.muted)),
+        padding: const EdgeInsets.fromLTRB(6, 34, 6, 12),
+        child: Row(children: [
+          Container(width: 6, height: 6, color: store.tint),
+          const SizedBox(width: 8),
+          Text(t, style: pixel(10, color: Pal.muted)),
+        ]),
       );
 
   Widget _group(List<Widget> rows) => Container(
@@ -39,19 +44,20 @@ class SettingsPage extends StatelessWidget {
           child: Column(children: [
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0)
-                const Divider(height: 1, thickness: 1, color: Pal.line, indent: 62),
+                const Divider(height: 1, thickness: 1, color: Pal.line, indent: 70),
               rows[i],
             ],
           ]),
         ),
       );
 
+  // every settings icon follows your accent (made readable if it's too dark)
   Widget _icon(IconData i, Color c) => Container(
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-            color: alpha(c, 0.14), borderRadius: BorderRadius.circular(10)),
-        child: Icon(i, size: 19, color: c),
+            color: alpha(store.tint, 0.14), borderRadius: BorderRadius.circular(12)),
+        child: Icon(i, size: 20, color: store.tint),
       );
 
   Widget _row(IconData icon, Color col, String title, String sub,
@@ -59,10 +65,10 @@ class SettingsPage extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         child: Row(children: [
           _icon(icon, col),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,7 +157,7 @@ class SettingsPage extends StatelessWidget {
               _section('YOUR MEMBER CARD'),
               MemberCard(
                 p: MemberProfile(
-                  color: store.accent,
+                  color: store.tint,
                   name: store.memberName,
                   signature: store.signature,
                   since: store.memberSince == 0
@@ -441,11 +447,11 @@ class SettingsPage extends StatelessWidget {
                 }),
               ]),
               _group([
-                _row(Icons.auto_awesome_rounded, store.accent, 'What\'s new',
+                _row(Icons.auto_awesome_rounded, store.tint, 'What\'s new',
                     'The latest changes in COUNTER',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: () => showWhatsNew(context, store)),
-                _toggle('whatsNew', Icons.notifications_active_outlined, store.accent, 'Show after updates',
+                _toggle('whatsNew', Icons.notifications_active_outlined, store.tint, 'Show after updates',
                     'Pop up What\'s new the first time you open a new version'),
               ]),
               const SizedBox(height: 8),
@@ -566,7 +572,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _save() async {
     final s = widget.store;
     await s.saveProfile(
-      accent: s.accent,
+      accent: s.tint,
       name: _name.text,
       signature: _sig,
       dob: _dob,
@@ -586,7 +592,7 @@ class _ProfilePageState extends State<ProfilePage> {
       appBar: AppBar(
         title: const Text('MEMBER CARD'),
         actions: [
-          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: s.accent))),
+          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: s.tint))),
         ],
       ),
       body: ListView(
@@ -594,7 +600,7 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           MemberCard(
             p: MemberProfile(
-              color: s.accent,
+              color: s.tint,
               name: _name.text,
               signature: _sig,
               since: s.memberSince == 0
@@ -655,10 +661,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   height: 64,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _avatar == i ? alpha(s.accent, 0.2) : Pal.surface,
+                    color: _avatar == i ? alpha(s.tint, 0.2) : Pal.surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                        color: _avatar == i ? s.accent : Pal.line, width: _avatar == i ? 2 : 1),
+                        color: _avatar == i ? s.tint : Pal.line, width: _avatar == i ? 2 : 1),
                   ),
                   child: PixelArt(avatars[i], size: 40, ink: Pal.ink),
                 ),
@@ -680,8 +686,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         color: _pattern == p ? Colors.white : Colors.transparent, width: 2),
                   ),
                   child: LiveGradient(
-                    a: s.accent,
-                    b: partnerOf(s.accent),
+                    a: s.tint,
+                    b: partnerOf(s.tint),
                     pattern: p,
                     animate: false,
                     borderRadius: 12,
@@ -689,7 +695,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       alignment: Alignment.bottomLeft,
                       child: Padding(
                         padding: const EdgeInsets.all(6),
-                        child: Text(p.toUpperCase(), style: pixel(8, color: onColor(s.accent))),
+                        child: Text(p.toUpperCase(), style: pixel(8, color: onColor(s.tint))),
                       ),
                     ),
                   ),
@@ -718,7 +724,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onColor: (c) => setState(() => _sigColor = c),
           ),
           const SizedBox(height: 24),
-          BigButton(label: 'Save', color: s.accent, onPressed: _save),
+          BigButton(label: 'Save', color: s.tint, onPressed: _save),
         ],
       ),
     );
@@ -877,7 +883,7 @@ class ArchivedPage extends StatelessWidget {
                   Expanded(child: Text(c.name, style: ui(16, color: Colors.white))),
                   TextButton(
                     onPressed: () => store.setArchived(c, false),
-                    child: Text('BRING BACK', style: pixel(10, color: store.accent)),
+                    child: Text('BRING BACK', style: pixel(10, color: store.tint)),
                   ),
                 ]),
               );

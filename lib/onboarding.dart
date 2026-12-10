@@ -27,7 +27,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   static const _last = 7;
   int _step = 0;
   String _ans = 'five';
-  late Color _c = widget.store.accent;
+  late Color _c = widget.store.tint;
   final _name = TextEditingController();
   final _city = TextEditingController();
   DateTime? _dob;

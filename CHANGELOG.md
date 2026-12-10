@@ -50,6 +50,8 @@ building anything big.
 - Stickers stay where you drop them: the PLACE THEM board is now laid out exactly like the card page (same padding, name size, number and icon), so nothing shifts after saving.
 - 1-bit: the big EXIT button at the bottom is now a small EXIT box at the top next to the clock, so the list gets the room.
 - Stats rebuilt: one period picker (7D, 30D, 90D, ALL) drives the page, and numbers compare themselves with the period before (▲ 23%). Shows, active days %, streak and best streak, % of your wallet used; a share-of-shows bar by card type; most used as % of shows; when you show cards (busiest day, morning/afternoon/evening/night %); wallet worth split into points and gift cards; sleeping cards you haven't shown in 60 days. Time to barcode keeps the top spot, now with % under 2s, a line of your last times and whether you're getting faster.
+- Your accent colour now themes the app itself: every Settings icon, section markers, the selected tab, filter chips, switches and the Stats period picker (cards keep their own colours). Too-dark accents are lifted automatically to a readable shade of the same colour, and switch knobs pick black or white to suit.
+- Settings has more room to breathe: bigger icons, more space per row and between sections.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 
