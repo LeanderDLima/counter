@@ -29,7 +29,7 @@ no way to reach the network, and the build fails if that permission ever sneaks 
 <p align="center">
   <img src="docs/app-today.png" width="31%" alt="Today: a daily receipt with tickets, what's due, streaks and wallet totals">
   <img src="docs/app-stamps-card.png" width="31%" alt="A Starbucks stamp card with its QR code">
-  <img src="docs/app-1bit.png" width="31%" alt="1-bit mode: black and white, just your cards and a search line">
+  <img src="docs/app-wallet.jpg" width="31%" alt="Cards in the wallet view: the next ticket on top, then every card stacked">
 </p>
 
 ## What it does
