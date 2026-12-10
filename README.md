@@ -27,9 +27,13 @@ no way to reach the network, and the build fails if that permission ever sneaks 
 ## What it looks like
 
 <p align="center">
-  <img src="docs/app-today.png" width="260" alt="The Today tab in COUNTER: a daily receipt">
+  <img src="docs/app-today.png" width="280" alt="The Today tab in COUNTER: a daily receipt">
   &nbsp;&nbsp;
-  <img src="docs/monitor.png" width="330" alt="Network monitor: 0 bytes uploaded, the app's permissions">
+  <img src="docs/app-card.png" width="280" alt="A points card in COUNTER: the barcode, its value in AED and the reward ladder">
+</p>
+
+<p align="center">
+  <img src="docs/monitor.png" width="420" alt="Network monitor: 0 bytes uploaded, the app's permissions">
 </p>
 
 <p align="center"><img src="docs/features.png" width="100%" alt="COUNTER features"></p>
