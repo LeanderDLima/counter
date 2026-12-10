@@ -118,26 +118,6 @@ class _UltraShellState extends State<UltraShell> {
                   ),
                 ]),
                 Container(height: 2, color: _w, margin: const EdgeInsets.symmetric(vertical: 10)),
-                TextField(
-                  controller: _q,
-                  // "Open in search": 1-bit opens with the keyboard already up
-                  autofocus: store.flag('openSearch'),
-                  onChanged: (_) => setState(() {}),
-                  cursorColor: _w,
-                  style: _t(26),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    filled: false,
-                    prefixText: '> ',
-                    prefixStyle: _t(26),
-                    hintText: 'search_',
-                    hintStyle: _t(26, color: _g),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 Expanded(
                   child: list.isEmpty
                       ? Center(child: Text('NOTHING HERE. [ + ADD ]', style: _t(22, color: _g)))
@@ -178,12 +158,38 @@ class _UltraShellState extends State<UltraShell> {
                           },
                         ),
                 ),
-                const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: _btn('[ + ADD ]', () => openAddCard(context, store), solid: true)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _btn('[ SCAN ]', () => openAddCard(context, store, scan: true))),
-                ]),
+                // search sits at the bottom, under the thumb: tap and type
+                Container(height: 2, color: _w, margin: const EdgeInsets.only(top: 6)),
+                TextField(
+                  controller: _q,
+                  // "Open in search": 1-bit opens with the keyboard already up
+                  autofocus: store.flag('openSearch'),
+                  onChanged: (_) => setState(() {}),
+                  // no blinking cursor: it distracts, and on a 1 Hz screen it keeps forcing redraws
+                  showCursor: false,
+                  style: _t(26),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    filled: false,
+                    prefixText: '> ',
+                    prefixStyle: _t(26),
+                    hintText: 'search_',
+                    hintStyle: _t(26, color: _g),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+                // while typing, the keyboard takes the buttons' place so the bar rests on it
+                if (MediaQuery.of(context).viewInsets.bottom == 0) ...[
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(child: _btn('[ + ADD ]', () => openAddCard(context, store), solid: true)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _btn('[ SCAN ]', () => openAddCard(context, store, scan: true))),
+                  ]),
+                ],
               ]),
             ),
           ),
