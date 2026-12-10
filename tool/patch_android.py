@@ -382,10 +382,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.view.View
 import android.widget.RemoteViews
 
-/** Home screen widget: your next ticket, or your most used card. Tap to show it. */
+/** Home screen widget: the barcode of your pinned card, next ticket or most used card. */
 class CounterWidget : AppWidgetProvider() {{
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {{
         ids.forEach {{ draw(context, mgr, it) }}
@@ -412,6 +414,15 @@ class CounterWidget : AppWidgetProvider() {{
             v.setTextViewText(R.id.w_title, title)
             v.setTextViewText(R.id.w_line, line)
             v.setInt(R.id.w_bar, "setBackgroundColor", color)
+            // the barcode, drawn by the app as a picture
+            val path = p.getString("flutter.widget_code", "") ?: ""
+            val bmp = if (path.isEmpty()) null else try {{ BitmapFactory.decodeFile(path) }} catch (e: Exception) {{ null }}
+            if (bmp != null) {{
+                v.setImageViewBitmap(R.id.w_code, bmp)
+                v.setViewVisibility(R.id.w_code, View.VISIBLE)
+            }} else {{
+                v.setViewVisibility(R.id.w_code, View.GONE)
+            }}
             val link = if (cid.isEmpty()) "counter://search" else "counter://card/" + cid
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -429,48 +440,62 @@ RES = {
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:background="@drawable/counter_widget_bg"
     android:padding="12dp">
-    <FrameLayout
-        android:id="@+id/w_bar"
-        android:layout_width="6dp"
-        android:layout_height="match_parent"
-        android:background="#E5484D" />
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="vertical"
-        android:paddingStart="12dp">
-        <TextView
-            android:id="@+id/w_line"
-            android:layout_width="wrap_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/w_bar"
+            android:layout_width="6dp"
+            android:layout_height="match_parent"
+            android:background="#E5484D" />
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:textColor="#9C988F"
-            android:textSize="11sp" />
-        <TextView
-            android:id="@+id/w_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#ECE8DF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:text="TAP TO SHOW"
-            android:textColor="#6F6B66"
-            android:textSize="9sp" />
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="12dp">
+            <TextView
+                android:id="@+id/w_line"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:maxLines="1"
+                android:textColor="#9C988F"
+                android:textSize="11sp" />
+            <TextView
+                android:id="@+id/w_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#ECE8DF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
+    <ImageView
+        android:id="@+id/w_code"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:adjustViewBounds="true"
+        android:background="@drawable/counter_widget_code_bg"
+        android:contentDescription="Barcode"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
 </LinearLayout>
+""",
+    "drawable/counter_widget_code_bg.xml": """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+    <corners android:radius="12dp" />
+</shape>
 """,
     "drawable/counter_widget_bg.xml": """<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
@@ -490,9 +515,9 @@ RES = {
     "xml/counter_widget_info.xml": """<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
-    android:minHeight="60dp"
+    android:minHeight="110dp"
     android:targetCellWidth="4"
-    android:targetCellHeight="1"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/counter_widget"
     android:resizeMode="horizontal|vertical"
