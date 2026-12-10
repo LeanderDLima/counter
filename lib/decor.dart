@@ -15,6 +15,18 @@ import 'theme.dart';
 // Wax seals: pressed pixel wax with an emblem.
 
 const sealEmblems = <String, List<String>>{
+  'c': [ // the C from the COUNTER app icon
+    '..####..',
+    '##....##',
+    '#......#',
+    '#.......',
+    '#.......',
+    '#.......',
+    '#.......',
+    '#......#',
+    '##....##',
+    '..####..',
+  ],
   'star': [
     '....#....',
     '...#.#...',
@@ -46,16 +58,6 @@ const sealEmblems = <String, List<String>>{
     '#########',
     '.........',
   ],
-  'c': [
-    '...####...',
-    '..#....#..',
-    '.#........',
-    '.#........',
-    '.#........',
-    '.#........',
-    '..#....#..',
-    '...####...',
-  ],
   'bolt': [
     '.....###.',
     '....###..',
@@ -82,7 +84,7 @@ const sealEmblems = <String, List<String>>{
 
 /// A seal: a chunky pixel coin with an emblem pressed into it.
 class WaxSeal extends StatelessWidget {
-  const WaxSeal({super.key, required this.color, this.emblem = 'star', this.size = 34});
+  const WaxSeal({super.key, required this.color, this.emblem = 'c', this.size = 34});
   final Color color;
   final String emblem;
   final double size;
@@ -91,7 +93,7 @@ class WaxSeal extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         width: size,
         height: size,
-        child: CustomPaint(painter: _WaxPainter(color, sealEmblems[emblem] ?? sealEmblems['star']!)),
+        child: CustomPaint(painter: _WaxPainter(color, sealEmblems[emblem] ?? sealEmblems['c']!)),
       );
 }
 

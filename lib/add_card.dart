@@ -108,7 +108,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
-  String _sealEmblem = 'star';
+  String _sealEmblem = 'c';
   List<Map<String, dynamic>> _mine = [];
   final Map<String, Offset> _place = {};
   final Set<String> _keep = {}; // parts the dice leaves alone
@@ -153,7 +153,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _edition = e.s('edition', 'base');
       _seal = e.s('seal', 'none');
       _stickers = stickersOf(e).toList();
-      _sealEmblem = e.s('sealEmblem', 'star');
+      _sealEmblem = e.s('sealEmblem', 'c');
       _mine = mineOf(e).toList();
       for (final k in ['seal', 's0', 's1', 's2', 'm0', 'm1']) {
         final f = placeOf(e, k);
