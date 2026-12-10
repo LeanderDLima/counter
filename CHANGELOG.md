@@ -1,0 +1,63 @@
+# Changelog
+
+Newest first. Small improvements land on the `check` branch first and only reach
+Releases when Leander says so.
+
+## Waiting for Leander
+
+Ideas that need a decision before anyone builds them. Nightly runs add here instead of
+building anything big.
+
+- Unlockable editions (use cards to unlock foil, holo, gold…)
+- Monthly statement receipt
+- Tap phones to share a card (NFC)
+- Barcode home-screen widget
+- F-Droid submission (needs the signing secrets first)
+
+## Next release (after build 25)
+
+**Adding cards**
+- Barcode reading moved to open-source ZXing. No Google code left in the app.
+- "From a screenshot" is the first option, with extra clean-up passes for blurry or angled screenshots.
+- Share a screenshot from any app straight into COUNTER.
+- Add several cards at once from screenshots.
+- Quick add: type a store name and COUNTER picks the type and a colour.
+- Warning when the same barcode is already in your wallet.
+- Forms show the essentials first; the rest is under "More details".
+- Each card type shows examples ("e.g. LuLu, Share, Carrefour").
+
+**Cards**
+- Cards look like real cards: 85.6 × 54 mm shape, small corners, glossy plastic, a raised number, "member since", a signature panel on the back.
+- Wax seals redrawn as pressed pixel wax with the COUNTER C, in 6 colours (new: green, pink), plus 5 other emblems.
+- Your own stickers: draw one, or use a photo (pixelated or as it is).
+- Drag the seal and stickers anywhere on the card.
+- Roll a random look with the dice, or shake the phone. Lock the parts you like.
+- Foil shows swirling rings, holo shows prism triangles, both follow the tilt.
+- Archive cards instead of deleting them.
+
+**Today**
+- Tap the barcode on the receipt to show it full screen.
+- Dots on the receipt fill the gap and values line up on the right.
+- "DUE SOON" heading (the pixel font drew & like $).
+
+**Settings**
+- Layout picker with previews: Detailed list, Clean list, Tiles, Wallet.
+- One Visuals switch: Calm, Balanced, Full. The detailed switches live in Power user.
+- Ultra minimal is now called 1-bit, and opens with the keyboard up.
+- Opens in search by default, every time you come back to the app.
+- New switches: hide Today or Stats, pick what Today shows, receipt paper colour, week start, count when opened, glossy plastic, raised number, shake to roll, What's new.
+- Surfaced settings that existed but had no switch: start tab, status strip, card IDs, swipe, ask before deleting, ticket archive time, scrapbook, auto-lock time, 24-hour clock, sound style, volume, bigger text, high contrast, calm mode.
+- Any currency: tap a common one or type your own.
+- "Private by design" and "Made by Leander" moved to the end of Settings.
+- What's new appears once after an update.
+
+**Fixes**
+- Onboarding: patterns stay inside their tiles, with a live preview of your card.
+- Tilt sensor only runs while a card is on screen.
+- UNDO is readable on every snackbar.
+
+## 1.0 build 25 — 9 Dec 2026
+
+- Today tab with the daily receipt.
+- PARK tab and the location permission removed.
+- Smooth tilt again.
