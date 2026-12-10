@@ -246,6 +246,7 @@ class _CardViewState extends State<CardView> {
                         radius: 26,
                         edge: c.main,
                         depth: 6,
+                        clipper: const TicketClipper(notchY: 179),
                         child: _stub(c))
                   else ...[
                     GestureDetector(
@@ -286,6 +287,7 @@ class _CardViewState extends State<CardView> {
                       rotate: store.opt('rotate') == 'on',
                       ink: codeInkOf(c),
                       paper: codePaperOf(c),
+                      onNumberTap: () => showCashierNumber(context, c.code, codeInkOf(c), codePaperOf(c)),
                     ),
                     FieldsPanel(store: store, card: c, onlyBig: true),
                   ],

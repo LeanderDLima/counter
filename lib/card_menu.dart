@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -92,13 +93,15 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                   final on = c.data['archived'] != true;
                   await store.setArchived(c, on);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    final bar = ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      duration: const Duration(seconds: 5),
                       content: Text(on ? 'ARCHIVED · FIND IT IN SETTINGS' : 'BACK IN YOUR WALLET'),
                       action: on
                           ? SnackBarAction(
                               label: 'UNDO', textColor: c.main, onPressed: () => store.setArchived(c, false))
                           : null,
                     ));
+                    Timer(const Duration(seconds: 5), bar.close);
                   }
                 }), sub: 'Out of sight, not deleted'),
             item(Icons.delete_outline, 'Delete', () => go(() async {

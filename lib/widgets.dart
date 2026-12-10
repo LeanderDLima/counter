@@ -68,6 +68,19 @@ Barcode barcodeFor(String f) {
   }
 }
 
+/// A long number split into groups of four for reading out. Codes that
+/// already have spaces or letters mixed in are left as they are.
+String groupedCode(String code) {
+  final t = code.trim();
+  if (t.length < 8 || t.contains(' ') || !RegExp(r'^[0-9]+$').hasMatch(t)) return t;
+  final b = StringBuffer();
+  for (var i = 0; i < t.length; i++) {
+    if (i > 0 && i % 4 == 0) b.write(' ');
+    b.write(t[i]);
+  }
+  return b.toString();
+}
+
 /// Always black on white: scanners need the contrast.
 class BarcodeView extends StatefulWidget {
   const BarcodeView({
@@ -81,7 +94,11 @@ class BarcodeView extends StatefulWidget {
     this.rotate = false,
     this.ink = Colors.black,
     this.paper = Colors.white,
+    this.onNumberTap,
   });
+
+  /// Tap the number (when it isn't hidden): used for the big cashier number.
+  final VoidCallback? onNumberTap;
 
   final String code;
   final String format;
@@ -155,16 +172,18 @@ class _BarcodeViewState extends State<BarcodeView> {
           Center(child: code),
           const SizedBox(height: 10),
           GestureDetector(
-            onTap: widget.hideNumber
-                ? () => setState(() => _reveal = !_reveal)
-                : null,
+            onTap: widget.hideNumber && !_reveal
+                ? () => setState(() => _reveal = true)
+                : widget.onNumberTap ?? (widget.hideNumber ? () => setState(() => _reveal = false) : null),
             child: ImageFiltered(
               enabled: hidden,
               imageFilter: dui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-              child: Text(widget.code,
+              // in a clear typewriter face, in groups of four, so a cashier
+              // can read it off and type it in
+              child: Text(groupedCode(widget.code),
                   textAlign: TextAlign.center,
-                  style: pixel(widget.numberSize,
-                      color: widget.ink, spacing: 2)),
+                  style: mono(widget.numberSize * 1.7,
+                      color: widget.ink, spacing: 1.5, height: 1.0)),
             ),
           ),
         ],
@@ -1539,7 +1558,11 @@ Color codePaperOf(CardItem c) {
 
 class TiltCard extends StatefulWidget {
   const TiltCard(
-      {super.key, required this.child, this.enabled = true, this.radius = 24, this.edge, this.depth = 8});
+      {super.key, required this.child, this.enabled = true, this.radius = 24, this.edge, this.depth = 8, this.clipper});
+
+  /// The card's real outline when it isn't a plain rounded rectangle (a
+  /// ticket with punched holes), so the thick edge and shine follow it.
+  final CustomClipper<Path>? clipper;
   final Widget child;
   final bool enabled;
   final double radius;
@@ -1629,6 +1652,11 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// Cut to the card's outline: punched holes stay holes.
+  Widget _shape(Widget child) => widget.clipper != null
+      ? ClipPath(clipper: widget.clipper, child: child)
+      : ClipRRect(borderRadius: BorderRadius.circular(widget.radius), child: child);
+
   @override
   Widget build(BuildContext context) {
     final edge = widget.edge;
@@ -1636,12 +1664,12 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
     Widget slab(int i) => Positioned.fill(
           child: Transform.translate(
             offset: Offset(-_x * d * i / 3, d * i / 3 * (1 - _y * 0.6)),
-            child: DecoratedBox(
+            child: _shape(DecoratedBox(
               decoration: BoxDecoration(
                 color: Color.lerp(edge, Colors.black, 0.25 + i * 0.12),
                 borderRadius: BorderRadius.circular(widget.radius),
               ),
-            ),
+            )),
           ),
         );
     if (!widget.enabled) {
@@ -1665,18 +1693,15 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
         TiltScope(x: _x, y: _y, child: RepaintBoundary(child: widget.child)),
         Positioned.fill(
           child: IgnorePointer(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(widget.radius),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment((-_x * 2).clamp(-1.2, 1.2), (_y * 2 - 0.4).clamp(-1.2, 1.2)),
-                    radius: 0.9,
-                    colors: [alpha(Colors.white, 0.28), alpha(Colors.white, 0)],
-                  ),
+            child: _shape(DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment((-_x * 2).clamp(-1.2, 1.2), (_y * 2 - 0.4).clamp(-1.2, 1.2)),
+                  radius: 0.9,
+                  colors: [alpha(Colors.white, 0.28), alpha(Colors.white, 0)],
                 ),
               ),
-            ),
+            )),
           ),
         ),
       ]),

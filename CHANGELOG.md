@@ -26,6 +26,18 @@ building anything big.
 
 ## Next release (after build 25)
 
+- Stickers: up to 4, each with its own size and turn (tap one on the board). They start in spots that keep clear of the name, tag and icon, and the board now shows your real card behind them.
+- Draw a sticker in colour: 16×16 pixels, 12 colours plus the card's own, with fill, mirror, erase and undo.
+- The back of the card looks like a real one: magnetic stripe, signature strip with fine lines, a little hologram.
+- Cashier number: the code under every barcode is in a clearer font, in groups of four. Tap it for a full-screen number the cashier can type in.
+- First-card screen: three big ways to add (screenshot first), plus a tip for people moving from Google or Samsung Wallet.
+- Simple at first: until you have three cards, the extra looks wait behind MORE LOOKS (Settings → Cards to turn off).
+- Automatic backups: a .counter file every week into a folder you pick, newest five kept. And one reminder after a month without any backup.
+- Undo bars now go away on their own after 5 seconds.
+- Edit card: one Save button instead of two on the last step.
+- Tickets: the punched holes stay holes when the ticket tilts (the thick edge and shine no longer fill them).
+- Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
+
 - Smoother tilt: the card is drawn once and reused while it moves, so only foil and holo effects redraw. Tickets and edition cards were the laggiest.
 - Editions (foil, holo, gold, polychrome, glitch) no longer animate on their own. The shine stays put and only moves when you tilt the phone.
 - The wax seal is smaller and now sits in the bottom-right corner by default, so it no longer covers the name or the line under it. You can still drag it anywhere under PLACE THEM.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'autobackup.dart';
 import 'backup.dart';
 import 'layouts.dart';
 import 'lock.dart';
@@ -222,6 +223,8 @@ class SettingsPage extends StatelessWidget {
               _group([
                 _toggle('countOnOpen', Icons.exposure_plus_1_rounded, Pal.ink, 'Count when opened',
                     'Opening a card counts a visit. Undo is always there'),
+                _toggle('simpleStart', Icons.spa_outlined, Pal.ink, 'Simple at first',
+                    'Until you have three cards, the extra looks wait behind MORE LOOKS'),
                 _toggle('gloss', Icons.auto_awesome_outlined, Pal.ink, 'Glossy plastic',
                     'A soft shine across every card'),
                 _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
@@ -387,6 +390,20 @@ class SettingsPage extends StatelessWidget {
                 _row(Icons.save_alt_rounded, green, 'Export .counter file',
                     'Everything, with an optional password. Move phones, keep a copy',
                     onTap: () => runBackup(context, store)),
+                _row(
+                    Icons.event_repeat_rounded,
+                    green,
+                    'Automatic backups',
+                    store.flag('autoBackup')
+                        ? 'Every week into ${store.opt('autoBackupDir').split('/').where((x) => x.isNotEmpty).lastOrNull ?? 'your folder'} · last one ${backupAgo(store)}. Tap to change folder'
+                        : 'A .counter file every week, into a folder you pick. The newest five are kept',
+                    trailing: Switch(
+                      value: store.flag('autoBackup'),
+                      onChanged: (v) => v ? setUpAutoBackup(context, store) : store.put('autoBackup', false),
+                    ),
+                    onTap: () => setUpAutoBackup(context, store)),
+                _toggle('backupNudge', Icons.notifications_none_rounded, green, 'Backup reminder',
+                    'One nudge after a month without a backup'),
                 _row(Icons.file_open_outlined, green, 'Import .counter file',
                     'A full export or a single shared card', onTap: () => runRestore(context, store)),
                 _row(Icons.move_down_rounded, green, 'Import from Catima or a wallet pass',

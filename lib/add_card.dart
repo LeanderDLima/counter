@@ -113,6 +113,12 @@ class _AddCardPageState extends State<AddCardPage> {
   final Map<String, Offset> _place = {};
   final Map<String, (double, double)> _fx = {};
   String? _picked; // the sticker being resized on the board
+
+  /// Until someone has a few cards, the LOOK step shows colour and pattern
+  /// only, with everything else behind MORE LOOKS.
+  bool _allLooks = false;
+  bool get _simpleLook =>
+      !_allLooks && !_editing && store.all.length < 3 && store.flag('simpleStart');
   final Set<String> _keep = {}; // parts the dice leaves alone
   late bool _more = widget.editing != null; // editing shows everything
   StreamSubscription<AccelerometerEvent>? _shakeSub;
@@ -625,7 +631,8 @@ class _AddCardPageState extends State<AddCardPage> {
                 ),
                 Text(_editing ? 'EDIT CARD' : 'NEW CARD', style: pixel(13)),
                 const Spacer(),
-                if (_editing)
+                // the big Save button takes over on the last step
+                if (_editing && _step != 3)
                   TextButton(
                     onPressed: _save,
                     child: Text('SAVE', style: pixel(12, color: _main)),
@@ -1641,6 +1648,27 @@ class _AddCardPageState extends State<AddCardPage> {
           ],
         ),
         const SizedBox(height: 22),
+        // the first few cards keep this page short; the rest is one tap away
+        if (_simpleLook)
+          Pressable(
+            onTap: () => setState(() => _allLooks = true),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('MORE LOOKS', style: pixel(11, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text('Finish, font, shine, wax seal, stickers and your own icon.',
+                        style: ui(13, color: Pal.muted, height: 1.3)),
+                  ]),
+                ),
+                const Icon(Icons.expand_more_rounded, color: Pal.muted),
+              ]),
+            ),
+          )
+        else ...[
         _choice('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v)),
         _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
         _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
@@ -1911,6 +1939,7 @@ class _AddCardPageState extends State<AddCardPage> {
               ]),
             ),
           ]),
+        ],
       ],
     );
   }

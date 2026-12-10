@@ -99,7 +99,14 @@ class _FullCodeState extends State<_FullCode> {
                 Text(summaryOf(c),
                     textAlign: TextAlign.center, style: pixel(9, color: alpha(Colors.white, 0.7))),
                 const SizedBox(height: 22),
-                Container(
+                // shrinks to fit, so seats and times below are never pushed off
+                Flexible(
+                  flex: 10,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: size.width - 44,
+                      child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: paper,
@@ -116,18 +123,33 @@ class _FullCodeState extends State<_FullCode> {
                       : BarcodeView(
                           code: c.code,
                           format: c.format,
-                          height: square ? size.width - 84 : 150,
+                          // a QR is drawn at 1.9x this, so this keeps it inside the paper
+                          height: square ? (size.width - 124) / 1.9 : 150,
                           quiet: store.number('quiet').toDouble(),
                           hideNumber: false,
+                          numberSize: 20,
                           ink: ink,
                           paper: paper,
+                          onNumberTap: () => showCashierNumber(context, c.code, ink, paper),
                         ),
+                      ),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 10),
+                if (c.code.isNotEmpty)
+                  Text('SCANNER NOT WORKING? TAP THE NUMBER', textAlign: TextAlign.center,
+                      style: pixel(7, color: alpha(Colors.white, 0.55))),
+                const SizedBox(height: 12),
                 if (seats.isNotEmpty)
-                  Text(seats.join('  ·  '),
-                      textAlign: TextAlign.center,
-                      style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
+                  // every seat on one line, made smaller if there are a lot
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(seats.join('  ·  '),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
+                  ),
                 if (w != null)
                   Text(
                       [
@@ -151,4 +173,47 @@ class _FullCodeState extends State<_FullCode> {
       ),
     );
   }
+}
+
+
+/// The number alone, as big as it goes, for the cashier to type in when the
+/// scanner won't read the code. Tap anywhere to close.
+void showCashierNumber(BuildContext context, String code, Color ink, Color paper) {
+  HapticFeedback.mediumImpact();
+  final groups = groupedCode(code).split(' ');
+  showGeneralDialog<void>(
+    context: context,
+    barrierColor: Colors.black,
+    barrierDismissible: true,
+    barrierLabel: 'Close',
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (ctx, a, b) => GestureDetector(
+      onTap: () => Navigator.of(ctx).pop(),
+      child: Material(
+        color: paper,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('FOR THE CASHIER', textAlign: TextAlign.center, style: pixel(11, color: alpha(ink, 0.6))),
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      for (var i = 0; i < groups.length; i += 2)
+                        Text(groups.sublist(i, (i + 2).clamp(0, groups.length)).join('  '),
+                            style: mono(110, color: ink, height: 1.0, spacing: 4)),
+                    ]),
+                  ),
+                ),
+              ),
+              Text('${code.replaceAll(' ', '').length} CHARACTERS · TAP TO CLOSE',
+                  textAlign: TextAlign.center, style: pixel(8, color: alpha(ink, 0.45))),
+            ]),
+          ),
+        ),
+      ),
+    ),
+  );
 }

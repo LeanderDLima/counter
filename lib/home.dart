@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'add_card.dart';
+import 'autobackup.dart';
+import 'bulk.dart';
 import 'backup.dart';
 import 'card_menu.dart';
 import 'demo.dart';
@@ -180,6 +182,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _locked = store.flag('lock');
     _tab = const {'today': 0, 'cards': 1, 'tickets': 2}[store.opt('startTab')] ?? 0;
+    // nothing added yet: land on Cards, where the first-card screen is
+    if (store.all.isEmpty) _tab = 1;
     store.markOpened();
     _links = Launch.i.links.listen(_link);
     _motion = MotionGestures(store: store, onPanic: _panic, onShake: _shake)..sync();
@@ -200,11 +204,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         maybeShowWhatsNew(context, store).then((_) {
           if (mounted && store.flag('openSearch') && store.cards.isNotEmpty) search();
         });
-      } else if (!_locked &&
-          (store.flag('openSearch') || store.opt('startTab') == 'search') &&
-          store.cards.isNotEmpty) {
-        search();
+      } else if (!_locked) {
+        // a month without a backup: ask first, then carry on into search
+        maybeNudgeBackup(context, store).then((_) {
+          if (mounted &&
+              (store.flag('openSearch') || store.opt('startTab') == 'search') &&
+              store.cards.isNotEmpty &&
+              !searchShowing) {
+            search();
+          }
+        });
       }
+      maybeAutoBackup(store);
     });
   }
 
@@ -542,11 +553,13 @@ class _CardsPageState extends State<CardsPage> {
     store.markUsed(c);
     final m = ScaffoldMessenger.of(context);
     m.hideCurrentSnackBar();
-    m.showSnackBar(SnackBar(
-      duration: const Duration(seconds: 3),
+    final bar = m.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 5),
       content: Text('COUNTED · ${c.name.toUpperCase()}'),
       action: SnackBarAction(label: 'UNDO', textColor: c.main, onPressed: () => store.unmarkUsed(c)),
     ));
+    // Android keeps bars with a button up until tapped; close it ourselves
+    Timer(const Duration(seconds: 5), bar.close);
   }
 
   void _actions(CardItem c) => showCardMenu(context, store, c);
@@ -1192,6 +1205,40 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
       );
 }
 
+/// One way to add a card, on the first-card screen.
+class _Way extends StatelessWidget {
+  const _Way({required this.icon, required this.title, required this.note, required this.color, required this.onTap, this.big = false});
+  final IconData icon;
+  final String title;
+  final String note;
+  final Color color;
+  final VoidCallback onTap;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = big ? onColor(color) : Colors.white;
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.all(big ? 18 : 14),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: fg, size: big ? 30 : 22),
+          SizedBox(width: big ? 14 : 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: ui(big ? 19 : 16, weight: FontWeight.w800, color: fg)),
+              const SizedBox(height: 3),
+              Text(note, style: ui(big ? 14 : 12.5, color: alpha(fg, 0.75), height: 1.3)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _Empty extends StatelessWidget {
   const _Empty({required this.store});
   final Store store;
@@ -1202,12 +1249,69 @@ class _Empty extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('No cards yet.',
-            style: ui(26, weight: FontWeight.w800, color: Colors.white)),
+        Text('Add your first card.',
+            style: ui(28, weight: FontWeight.w800, color: Colors.white, spacing: -0.5)),
         const SizedBox(height: 4),
-        Text('Pick what you want to add first. It takes about ten seconds.',
+        Text('Three ways in. A screenshot is the fastest.',
             style: ui(15, color: Pal.muted, height: 1.4)),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+        _Way(
+          icon: Icons.image_outlined,
+          title: 'From a screenshot',
+          note: 'Screenshot the barcode in the store\'s app, an email or a ticket, then pick it here.',
+          color: store.accent,
+          big: true,
+          onTap: () => openAddCard(context, store, fromImage: true),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: _Way(
+              icon: Icons.qr_code_scanner_rounded,
+              title: 'Camera',
+              note: 'Point at a plastic card.',
+              color: Pal.surface2,
+              onTap: () => openAddCard(context, store, scan: true),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _Way(
+              icon: Icons.keyboard_rounded,
+              title: 'Type it',
+              note: 'Just the number.',
+              color: Pal.surface2,
+              onTap: () => openAddCard(context, store),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        // coming from another wallet app: screenshots + bulk add is the way over
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Pal.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('MOVING FROM GOOGLE OR SAMSUNG WALLET?', style: pixel(9, color: Colors.white)),
+            const SizedBox(height: 6),
+            Text('Open each card there and take a screenshot. Then add them all here in one go.',
+                style: ui(14, color: Pal.muted, height: 1.35)),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => openBulkAdd(context, store),
+                icon: const Icon(Icons.collections_outlined, size: 18),
+                label: const Text('ADD SEVERAL AT ONCE'),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 22),
+        Text('OR START FROM A TYPE', style: pixel(10, color: Pal.muted)),
+        const SizedBox(height: 12),
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -1263,11 +1367,12 @@ void deleteWithUndo(BuildContext context, Store store, CardItem c) {
   sfx('back');
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
+  final bar = m.showSnackBar(SnackBar(
     duration: const Duration(seconds: 6),
     content: Text('${c.name.toUpperCase()} DELETED'),
     action: SnackBarAction(label: 'UNDO', textColor: Pal.warn, onPressed: () => store.undoDelete()),
   ));
+  Timer(const Duration(seconds: 6), bar.close);
 }
 
 Future<bool> confirmDelete(BuildContext context, String name) async {

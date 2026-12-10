@@ -38,6 +38,9 @@ Uint8List plainCounter(String json) =>
 
 String readPlainCounter(Uint8List b) => utf8.decode(GZipDecoder().decodeBytes(b.sublist(5)));
 
+/// Everything, packed, for the automatic backups.
+Future<Map<String, dynamic>> packEverything(Store store) => _pack(store, store.all);
+
 /// The backup map plus attached files, for one card or all of them.
 Future<Map<String, dynamic>> _pack(Store store, List<CardItem> cards, {bool everything = true}) async {
   final b = everything
@@ -202,6 +205,7 @@ Future<void> runBackup(BuildContext context, Store store) async {
       fileName: 'COUNTER-${now.year}-${two(now.month)}-${two(now.day)}.counter',
       bytes: bytes,
     );
+    if (uri != null) store.put('lastBackupAt', DateTime.now().millisecondsSinceEpoch);
     if (uri != null && context.mounted) {
       _say(context,
           'SAVED · ${(bytes.length / 1024).toStringAsFixed(0)} KB${pw.isEmpty ? '' : ' · KEEP THE PASSWORD SAFE'}');

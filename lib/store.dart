@@ -147,6 +147,13 @@ const defaultSettings = <String, Object>{
   'seenWhatsNew': 0, // last What's new sheet shown
   'whatsNew': true, // show What's new after an update
   'countOnOpen': true, // opening a card counts a visit (with undo)
+  'simpleStart': true, // keep the add screen short for the first few cards
+  'autoBackup': false, // weekly .counter file into a folder you picked
+  'autoBackupDir': '',
+  'autoBackupAt': 0, // last automatic backup (ms)
+  'lastBackupAt': 0, // last backup of any kind (ms)
+  'backupNudge': true, // remind after 30 days without a backup
+  'backupNudgedAt': 0,
   'tabToday': true, // show the Today tab
   'tabStats': true, // show the Stats tab
   'todayDue': true, // Today receipt: due and expiring
