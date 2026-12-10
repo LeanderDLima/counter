@@ -670,8 +670,9 @@ class CounterLive : BroadcastReceiver() {
             b.setSmallIcon(R.drawable.ic_counter_live)
                 .setContentTitle(name)
                 .setContentText(line)
-                // always COUNTER red: Samsung paints the live card as a gradient of it
-                .setColor(0xFFE5484D.toInt())
+                // plain dark card like a normal Samsung banner: dark grey, white C in a dark circle
+                .setColor(0xFF2B2B2B.toInt())
+                .setColorized(false)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen("countdown" in show)
