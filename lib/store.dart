@@ -628,6 +628,12 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows the intro again. Your cards stay; finishing it re-issues your member card.
+  void replayOnboarding() {
+    onboarded = false;
+    notifyListeners();
+  }
+
   Future<void> completeOnboarding() async {
     onboarded = true;
     await _p.setBool('onboarded', true);
