@@ -527,7 +527,7 @@ class _CardViewState extends State<CardView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Tag(store.flag('showTags') ? '${store.tagOf(c)} · ${t.label}' : t.label,
+                    Tag(store.labelOf(c, t.label),
                         color: alpha(Colors.black, 0.35), fg: Colors.white),
                     const Spacer(),
                     Text(c.name,
@@ -1095,7 +1095,7 @@ class _CardViewState extends State<CardView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Tag('${store.tagOf(c)} · ${ticketKindOf(c).label}${admit > 0 ? ' · ADMIT $admit' : ''}',
+                        Tag('${store.labelOf(c, ticketKindOf(c).label)}${admit > 0 ? ' · ADMIT $admit' : ''}',
                             color: alpha(Colors.black, 0.35), fg: Colors.white),
                         const Spacer(),
                         Text(c.name,

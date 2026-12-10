@@ -401,6 +401,7 @@ class Store extends ChangeNotifier {
     currencyLabel = opt('currency').trim().isEmpty ? 'AED' : opt('currency').trim();
     clock24 = flag('clock24');
     bigCodeNumber = opt('codeNumber') != 'small';
+    showCodes = flag('showTags');
     Perf.user.value = flag('calm');
   }
 
@@ -459,6 +460,10 @@ class Store extends ChangeNotifier {
     final p = c.type == 'ticket' ? 'T' : 'C';
     return '$p-${two2(i)}';
   }
+
+  /// A card's label: its code and kind (C-03 · MEMBERSHIP), or just the
+  /// kind when codes are switched off.
+  String labelOf(CardItem c, String kind) => flag('showTags') ? '${tagOf(c)} · $kind' : kind;
 
   static String two2(int n) => n.toString().padLeft(2, '0');
 

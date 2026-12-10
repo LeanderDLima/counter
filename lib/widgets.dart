@@ -551,7 +551,8 @@ class Panel extends StatelessWidget {
         children: [
           if (tag != null || title != null) ...[
             Row(children: [
-              if (tag != null) ...[
+              // the C-01 / S-02 style codes follow Settings → Card IDs
+              if (tag != null && showCodes) ...[
                 Tag(tag!, color: Pal.ink),
                 const SizedBox(width: 8)
               ],

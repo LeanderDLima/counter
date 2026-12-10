@@ -200,7 +200,7 @@ class SettingsPage extends StatelessWidget {
                 _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
                 _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
                     'The little clock and OFFLINE line at the top'),
-                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'Labels like C-01 on each card'),
+                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
                 _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
                     'Swipe a card right to open, left for more'),
               ]),

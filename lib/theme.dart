@@ -179,6 +179,9 @@ String currencyLabel = 'AED';
 /// Set from settings: the number under a barcode big (for cashiers) or small.
 bool bigCodeNumber = true;
 
+/// Set from settings: show the little C-01 / S-02 style codes.
+bool showCodes = true;
+
 String clockLabel(DateTime d) {
   if (clock24) return '${two(d.hour)}:${two(d.minute)}';
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;

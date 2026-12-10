@@ -205,7 +205,7 @@ class _Stub extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Tag('${store.tagOf(c)} · ${ticketKindOf(c).label}',
+                      Tag(store.labelOf(c, ticketKindOf(c).label),
                           color: alpha(Colors.black, 0.35), fg: Colors.white),
                       const Spacer(),
                       Text(c.name,
