@@ -821,6 +821,19 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
+  /// Width over height of the real thing: a card, or a ticket's top.
+  double _aspectOf(CardItem c) =>
+      c.type == 'ticket' ? (MediaQuery.of(context).size.width - 32) / 170 : 1.586;
+
+  /// The preview in the same shape as the real card, so stickers land where
+  /// they will on the card page.
+  Widget _shapedPreview(CardItem c) => Center(
+        child: SizedBox(
+          height: c.type == 'ticket' ? 112 : 140,
+          child: AspectRatio(aspectRatio: _aspectOf(c), child: _miniFace(c, fill: true)),
+        ),
+      );
+
   Widget _miniFace(CardItem c, {bool fill = false}) {
     final fg = faceInk(c);
     final t = typeOf(c.type);
