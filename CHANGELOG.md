@@ -40,6 +40,8 @@ building anything big.
 - Holo and polychrome redone in the trading-card style: holo is a pink-to-cyan film with a fine grid that slides as you tilt; polychrome turns the whole card through the rainbow with bright bands and sparkles that catch the light.
 - Card IDs off now really hides them: on tickets, in the Tickets list, and the S-02 style codes on every panel, not just the card face.
 - Shake to roll is gone: shaking is for search, and the dice button still rolls a look.
+- A bigger white border no longer pushes QR codes off the screen: the code shrinks to fit instead.
+- Stats: a card shown even once gets at least one block, and dark card colours are lifted so their bars are visible.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

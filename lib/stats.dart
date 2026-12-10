@@ -298,7 +298,11 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Widget _segBar(double frac, Color color, {int segments = 24, double? mark}) {
-    final on = (frac.clamp(0.0, 1.0) * segments).round();
+    // anything above zero gets at least one block, so a card shown once still shows
+    final raw = (frac.clamp(0.0, 1.0) * segments).round();
+    final on = frac > 0 && raw == 0 ? 1 : raw;
+    // very dark card colours vanish on the dark panel: lift them a little
+    if (color.computeLuminance() < 0.12) color = Color.lerp(color, Colors.white, 0.45)!;
     final m = mark == null ? -1 : (mark * segments).round();
     return Row(
       children: List.generate(

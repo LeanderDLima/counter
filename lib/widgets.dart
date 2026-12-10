@@ -147,23 +147,29 @@ class _BarcodeViewState extends State<BarcodeView> {
         ),
       ),
     );
-    if (rotate) {
-      code = SizedBox(
-        height: widget.height * 2.6,
-        child: RotatedBox(quarterTurns: 1, child: code),
+    final drawn = code;
+    // a wider white border takes room from the code, never from the screen:
+    // a QR shrinks to whatever width is left
+    code = LayoutBuilder(builder: (context, box) {
+      final room = box.maxWidth.isFinite ? box.maxWidth : 400.0;
+      if (rotate) {
+        return SizedBox(
+          height: widget.height * 2.6,
+          child: RotatedBox(quarterTurns: 1, child: drawn),
+        );
+      }
+      final side = math.min(widget.height * 1.9, room);
+      return SizedBox(
+        height: square ? side : widget.height,
+        width: square ? side : double.infinity,
+        child: drawn,
       );
-    } else {
-      code = SizedBox(
-        height: square ? widget.height * 1.9 : widget.height,
-        width: square ? widget.height * 1.9 : double.infinity,
-        child: code,
-      );
-    }
+    });
     final hidden = widget.hideNumber && !_reveal;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-          widget.quiet + 4, widget.quiet, widget.quiet + 4, 12),
+          widget.quiet + 4, widget.quiet, widget.quiet + 4, math.max(12, widget.quiet * 0.6)),
       decoration: BoxDecoration(
           color: widget.paper, borderRadius: BorderRadius.circular(18)),
       child: Column(
