@@ -177,13 +177,19 @@ body.printing { overflow: hidden; }
 .burst span { font-family: Silk, monospace; font-size: 30px; color: #fff; background: #E5484D; padding: 10px 18px; border-radius: 10px; box-shadow: 0 6px 0 #8E1F25; animation: boom .9s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes boom { 0% { transform: scale(0) rotate(-12deg); } 70% { transform: scale(1.1) rotate(3deg); } 100% { transform: scale(1) rotate(-2deg); } }
 .tiltstage { perspective: 900px; }
-.tcard { width: 300px; height: 190px; border-radius: 18px; position: relative; transform-style: preserve-3d; transition: transform .08s linear; background: linear-gradient(135deg, #1D1A24, #0E0D12); border: 1px solid #3A3742; box-shadow: 0 30px 50px rgba(0,0,0,.6); }
-.tcard .holo { position: absolute; inset: 0; border-radius: 18px; mix-blend-mode: color-dodge; opacity: .75;
+.tcard { width: 320px; aspect-ratio: 1.586; height: auto; border-radius: 13px; position: relative; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2,1.4,.4,1); touch-action: none; cursor: grab; background: linear-gradient(135deg, #1D1A24, #0E0D12); border: 1px solid #3A3742; box-shadow: 0 30px 50px rgba(0,0,0,.6); }
+.tcard .holo { position: absolute; inset: 0; border-radius: 13px; mix-blend-mode: color-dodge; opacity: .75;
   background: repeating-linear-gradient(115deg, #E5484D 0 6%, #F5B14C 6% 12%, #7ED6A5 12% 18%, #7AA2F7 18% 24%, #C38FFF 24% 30%); background-size: 300% 300%;
   -webkit-mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; }
-.tcard .shine { position: absolute; inset: 0; border-radius: 18px; background: radial-gradient(circle at var(--sx,50%) var(--sy,50%), rgba(255,255,255,.35), transparent 45%); }
+.tcard .shine { position: absolute; inset: 0; border-radius: 13px; background: radial-gradient(circle at var(--sx,50%) var(--sy,50%), rgba(255,255,255,.35), transparent 45%); }
 .tcard .nm { position: absolute; left: 20px; top: 18px; font-family: Silk, monospace; font-size: 14px; letter-spacing: .1em; }
-.tcard .ed { position: absolute; left: 20px; bottom: 18px; font-family: VT, monospace; font-size: 22px; color: var(--muted); }
+.tcard .ed { position: absolute; left: 20px; bottom: 16px; font-family: Silk, monospace; font-size: 8px; letter-spacing: .12em; color: var(--muted); }
+.tcard .num { position: absolute; left: 20px; bottom: 36px; font-family: VT, monospace; font-size: 26px; letter-spacing: .14em; color: #D9D4CA;
+  text-shadow: -.6px -.8px 0 rgba(255,255,255,.45), .9px 1.2px .6px rgba(0,0,0,.7); }
+.tcard .gloss { position: absolute; inset: 0; border-radius: 13px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 35%, transparent 36%, rgba(0,0,0,.14));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1.2px 0 rgba(0,0,0,.4); }
+.tcard.held { cursor: grabbing; transition: transform .06s linear; }
 .tcard .seal { position: absolute; right: 18px; bottom: 16px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F2747A, #B4232B 60%, #7A1218); box-shadow: inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.4); display: grid; place-items: center; font-family: Silk, monospace; font-size: 15px; color: #FFD9DB; transform: translateZ(30px); }
 .tbtn { margin-top: 18px; font-family: Silk, monospace; font-size: 11px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; cursor: pointer; }
 
@@ -200,7 +206,7 @@ body.printing { overflow: hidden; }
 .secret small { font-family: VT, monospace; color: var(--muted); font-size: 22px; animation: fadein .4s 1.7s both; display: block; }
 
 
-@media (max-width: 960px) { .how, .play { grid-template-columns: 1fr; } .tcard { width: 260px; height: 165px; }
+@media (max-width: 960px) { .how, .play { grid-template-columns: 1fr; } .tcard { width: 280px; }
   .hero .rcpt-wrap { order: -1; margin: 28px 0 10px; }
   .printer { width: min(360px, 100%); }
   .rcpt { font-size: clamp(16px, 4.6vw, 20px); padding: 18px 16px 26px; }
@@ -342,10 +348,10 @@ body.printing { overflow: hidden; }
     <figure class="tile" style="margin:0">
       <div class="playbox tiltstage" id="tiltBox">
         <div class="tcard" id="tcard"><div class="holo"></div><div class="shine"></div>
-          <div class="nm">MEMBER</div><div class="ed">HOLO · No. 001</div><div class="seal">C</div></div>
-        <button class="tbtn" id="gyroBtn" hidden>TILT WITH YOUR PHONE</button>
+          <div class="gloss"></div>
+          <div class="nm">MEMBER</div><div class="num">•••• 4417</div><div class="ed">HOLO EDITION · SINCE 12/26</div><div class="seal">C</div></div>
       </div>
-      <figcaption class="playcap"><b>Make it yours.</b> Move your mouse, or tilt your phone. Cards in the app do this too.</figcaption>
+      <figcaption class="playcap"><b>Make it yours.</b> Drag it with your finger or mouse. In the app, cards also follow your phone's tilt.</figcaption>
     </figure>
   </div>
 </div></section>
@@ -523,28 +529,27 @@ const beep = (f, t = 0, d = .09, type = 'square', v = .05) => {
   });
 })();
 
-// tilt card: mouse on desktop, gyro on phones
+// tilt card: follows your finger or mouse (no phone tilt on the website)
 (() => {
-  const c = document.getElementById('tcard'), box = document.getElementById('tiltBox'), btn = document.getElementById('gyroBtn');
+  const c = document.getElementById('tcard'), box = document.getElementById('tiltBox');
   if (!c) return;
   const holo = c.querySelector('.holo');
+  const clamp = v => Math.max(-1, Math.min(1, v));
   const apply = (x, y) => { // x, y in -1..1
-    c.style.transform = `rotateY(${x * 18}deg) rotateX(${-y * 14}deg)`;
+    c.style.transform = `rotateY(${x * 22}deg) rotateX(${-y * 16}deg)`;
     c.style.setProperty('--sx', (50 + x * 40) + '%'); c.style.setProperty('--sy', (50 + y * 40) + '%');
     holo.style.backgroundPosition = `${50 + x * 50}% ${50 + y * 50}%`;
   };
-  box.addEventListener('pointermove', e => { const r = box.getBoundingClientRect(); apply((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); });
-  box.addEventListener('pointerleave', () => apply(0, 0));
-  let base = null;
-  const onOri = e => { if (e.beta == null) return; base = base || { b: e.beta, g: e.gamma }; apply(Math.max(-1, Math.min(1, (e.gamma - base.g) / 25)), Math.max(-1, Math.min(1, (e.beta - base.b) / 25))); };
-  // only listen to the gyro while the card is on screen
-  const io = new IntersectionObserver(es => es.forEach(en => {
-    if (en.isIntersecting) { base = null; window.addEventListener('deviceorientation', onOri); } else window.removeEventListener('deviceorientation', onOri);
-  }));
-  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
-    btn.hidden = false;
-    btn.onclick = () => DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') { io.observe(box); btn.hidden = true; } }).catch(() => {});
-  } else if ('ontouchstart' in window) io.observe(box);
+  const at = e => { const r = box.getBoundingClientRect(); apply(clamp((e.clientX - r.left) / r.width * 2 - 1), clamp((e.clientY - r.top) / r.height * 2 - 1)); };
+  // mouse: just hover. finger: press and drag, it springs back when you let go
+  // a finger only grabs the card itself, so the rest of the box still scrolls the page
+  box.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !c.classList.contains('held')) at(e); });
+  c.addEventListener('pointerdown', e => { c.classList.add('held'); c.setPointerCapture(e.pointerId); at(e); });
+  c.addEventListener('pointermove', e => { if (c.classList.contains('held')) at(e); });
+  const release = () => { c.classList.remove('held'); apply(0, 0); };
+  c.addEventListener('pointerup', release);
+  c.addEventListener('pointercancel', release);
+  box.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') release(); });
 })();
 
 // secret: Konami code, or tap the logo 7 times
