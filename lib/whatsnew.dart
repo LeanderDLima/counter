@@ -14,6 +14,8 @@ const _items = <(IconData, String, String)>[
   (Icons.tune_rounded, 'Clearer settings', 'Layout previews, one Visuals switch, and 1-bit mode.'),
   (Icons.unfold_less_rounded, 'Shorter forms', 'Just the basics first. The rest is under More details.'),
   (Icons.inventory_2_outlined, 'Archive cards', 'Put cards away without deleting them.'),
+  (Icons.credit_card_rounded, 'Cards that look real', 'True card shape, glossy plastic and a raised number.'),
+  (Icons.toggle_on_outlined, 'Tweak everything', 'Hide tabs, pick what Today shows, receipt paper, currency and more in Settings.'),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {
