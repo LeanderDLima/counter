@@ -316,10 +316,15 @@ class SettingsPage extends StatelessWidget {
               _section('REGION'),
               _group([
                 _toggle('clock24', Icons.access_time_rounded, violet, '24-hour clock', '18:30 instead of 6:30 PM'),
-                _cycle('currency', Icons.payments_outlined, violet, 'Currency',
-                    'For points value, gift balances and prices',
-                    const ['AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'USD', 'EUR', 'GBP', 'INR'],
-                    (v) => v.toString()),
+                _row(Icons.payments_outlined, violet, 'Currency',
+                    'For points value, gift balances and prices. Any currency works',
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12), border: Border.all(color: Pal.line)),
+                      child: Text(store.opt('currency'), style: pixel(10)),
+                    ),
+                    onTap: () => pickCurrency(context, store)),
               ]),
 
               _section('SOUND & EASE'),
@@ -859,4 +864,74 @@ class ArchivedPage extends StatelessWidget {
       ),
     );
   }
+}
+
+
+const _currencies = [
+  'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'JOD',
+  'USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'SGD',
+  'INR', 'PKR', 'LKR', 'BDT', 'NPR', 'PHP', 'IDR', 'MYR',
+  'JPY', 'CNY', 'KRW', 'HKD', 'THB', 'TRY', 'ZAR', 'NGN',
+  'KES', 'BRL', 'MXN', 'RUB', 'SEK', 'NOK', 'DKK', 'PLN',
+];
+
+/// Pick any currency: the common ones as chips, or type your own code or symbol.
+Future<void> pickCurrency(BuildContext context, Store store) {
+  final custom = TextEditingController();
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Pal.surface,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 18, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Currency', style: ui(22, weight: FontWeight.w800, color: Colors.white)),
+        const SizedBox(height: 4),
+        Text('Only changes the label. COUNTER never converts money.', style: ui(13, color: Pal.muted)),
+        const SizedBox(height: 14),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in _currencies)
+                ChoiceChip(
+                  label: Text(c, style: pixel(10)),
+                  selected: store.opt('currency') == c,
+                  onSelected: (_) {
+                    store.put('currency', c);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: custom,
+              maxLength: 5,
+              textCapitalization: TextCapitalization.characters,
+              style: ui(16, color: Colors.white),
+              decoration: const InputDecoration(
+                  counterText: '', labelText: 'OR TYPE YOUR OWN', hintText: 'e.g. €, \$, PTS'),
+              onSubmitted: (v) {
+                if (v.trim().isEmpty) return;
+                store.put('currency', v.trim());
+                Navigator.pop(ctx);
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton(
+            onPressed: () {
+              if (custom.text.trim().isEmpty) return;
+              store.put('currency', custom.text.trim());
+              Navigator.pop(ctx);
+            },
+            child: const Text('USE'),
+          ),
+        ]),
+      ]),
+    ),
+  );
 }
