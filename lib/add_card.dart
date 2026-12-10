@@ -21,6 +21,7 @@ import 'stamps.dart';
 import 'scan.dart';
 import 'seats.dart';
 import 'backup.dart';
+import 'bulk.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -841,6 +842,35 @@ class _AddCardPageState extends State<AddCardPage> {
             style: ui(15, color: Pal.muted)),
         const SizedBox(height: 14),
         if (!_editing) _quickAdd(),
+        if (!_editing) ...[
+          const SizedBox(height: 10),
+          Pressable(
+            onTap: () async {
+              final nav = Navigator.of(context);
+              nav.pop();
+              await openBulkAdd(nav.context, store);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: Pal.panel,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: alpha(store.accent, 0.5)),
+              ),
+              child: Row(children: [
+                Icon(Icons.collections_rounded, color: store.accent, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(text: 'Add several at once. ', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+                    TextSpan(text: 'Pick barcode screenshots and name them.', style: ui(15, color: Pal.muted)),
+                  ])),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+              ]),
+            ),
+          ),
+        ],
         const SizedBox(height: 18),
         GridView.count(
           shrinkWrap: true,

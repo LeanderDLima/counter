@@ -11,6 +11,7 @@ import 'extras.dart';
 import 'faces.dart';
 import 'gestures.dart';
 import 'today.dart';
+import 'whatsnew.dart';
 import 'perf.dart';
 import 'platform.dart';
 import 'card_view.dart';
@@ -193,6 +194,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         // let the onboarding finish dissolving first
         Future<void>.delayed(const Duration(milliseconds: 1000), () {
           if (mounted) openAddCard(context, store);
+        });
+      } else if (store.number('seenWhatsNew') < whatsNewVersion && store.all.isNotEmpty && !_locked) {
+        // first open after an update: say what's new, then carry on as usual
+        maybeShowWhatsNew(context, store).then((_) {
+          if (mounted && store.flag('openSearch') && store.cards.isNotEmpty) search();
         });
       } else if (!_locked &&
           (store.flag('openSearch') || store.opt('startTab') == 'search') &&

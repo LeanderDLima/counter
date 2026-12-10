@@ -6,6 +6,7 @@ import 'layouts.dart';
 import 'lock.dart';
 import 'platform.dart';
 import 'printout.dart';
+import 'whatsnew.dart';
 import 'reminders.dart';
 import 'pixel.dart';
 import 'search.dart';
@@ -342,6 +343,13 @@ class SettingsPage extends StatelessWidget {
                   if (ok == true) await store.eraseEverything();
                 }),
               ]),
+              _group([
+                _row(Icons.auto_awesome_rounded, store.accent, 'What\'s new',
+                    'The latest changes in COUNTER',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => showWhatsNew(context, store)),
+              ]),
+              const SizedBox(height: 8),
               _section('PRIVATE BY DESIGN'),
               Container(
                 padding: const EdgeInsets.all(18),

@@ -144,6 +144,7 @@ class CardItem {
 const defaultSettings = <String, Object>{
   'layout': 'data', // data | minimal | grid | stack
   'openSearch': true, // open the app straight into search, keyboard up
+  'seenWhatsNew': 0, // last What's new sheet shown
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'brightness': true,
   'awake': true,
