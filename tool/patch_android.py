@@ -667,10 +667,11 @@ class CounterLive : BroadcastReceiver() {
                 if ("venue" in show && where.isNotEmpty()) add(where)
                 if ("seats" in show && seats.isNotEmpty()) add(seats)
             }.joinToString(" · ")
-            b.setSmallIcon(R.drawable.ic_counter_tile)
+            b.setSmallIcon(R.drawable.ic_counter_live)
                 .setContentTitle(name)
                 .setContentText(line)
-                .setColor(color)
+                // always COUNTER red: Samsung paints the live card as a gradient of it
+                .setColor(0xFFE5484D.toInt())
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen("countdown" in show)
@@ -781,6 +782,12 @@ RES = {
     android:viewportWidth="12" android:viewportHeight="12">
     <path android:fillColor="#FFFFFFFF"
         android:pathData="M4,1h4v1h2v1h-2v-1h-4v1h-1v1h-1v4h1v1h1v1h4v-1h2v1h-2v1h-4v-1h-2v-1h-1v-1h-1v-4h1v-1h1v-1h2z" />
+</vector>
+""",
+    "drawable/ic_counter_live.xml": """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M6,2h2v2h-2zM8,2h2v2h-2zM10,2h2v2h-2zM12,2h2v2h-2zM14,2h2v2h-2zM16,2h2v2h-2zM4,4h2v2h-2zM6,4h2v2h-2zM8,4h2v2h-2zM10,4h2v2h-2zM12,4h2v2h-2zM14,4h2v2h-2zM16,4h2v2h-2zM18,4h2v2h-2zM2,6h2v2h-2zM4,6h2v2h-2zM6,6h2v2h-2zM16,6h2v2h-2zM18,6h2v2h-2zM20,6h2v2h-2zM2,8h2v2h-2zM4,8h2v2h-2zM2,10h2v2h-2zM4,10h2v2h-2zM2,12h2v2h-2zM4,12h2v2h-2zM2,14h2v2h-2zM4,14h2v2h-2zM2,16h2v2h-2zM4,16h2v2h-2zM6,16h2v2h-2zM16,16h2v2h-2zM18,16h2v2h-2zM20,16h2v2h-2zM4,18h2v2h-2zM6,18h2v2h-2zM8,18h2v2h-2zM10,18h2v2h-2zM12,18h2v2h-2zM14,18h2v2h-2zM16,18h2v2h-2zM18,18h2v2h-2zM6,20h2v2h-2zM8,20h2v2h-2zM10,20h2v2h-2zM12,20h2v2h-2zM14,20h2v2h-2zM16,20h2v2h-2z" />
 </vector>
 """,
     "xml/counter_nfc.xml": """<?xml version="1.0" encoding="utf-8"?>
