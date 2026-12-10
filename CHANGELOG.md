@@ -13,6 +13,11 @@ building anything big.
 - Tap phones to share a card (NFC)
 - Barcode home-screen widget
 - F-Droid submission (needs the signing secrets first)
+- Automatic local backups: a weekly .counter file to a folder you pick, plus a nudge after 30 days without one
+- First-run screen: a big "Add your first card" with the three ways (screenshot, camera, type)
+- Tell people moving from Google or Samsung Wallet to screenshot their cards and bulk add
+- A big readable number under every barcode for cashiers to type in
+- Keep the first five minutes simple: show the fun extras after a few cards are added
 
 ## Next release (after build 25)
 
