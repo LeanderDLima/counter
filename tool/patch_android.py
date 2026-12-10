@@ -42,6 +42,8 @@ def patch_manifest():
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
         '    <!-- Tap phones to share a card: this phone acts as an NFC tag for a moment. -->\n'
         '    <uses-permission android:name="android.permission.NFC" />\n'
+        '    <!-- Android 16 Live Updates: a ticket counting down in the status bar -->\n'
+        '    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />\n'
         '    <uses-feature android:name="android.hardware.nfc" android:required="false" />\n'
         '    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />\n'
 
@@ -98,6 +100,7 @@ def patch_manifest():
             '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n'
             '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/counter_widget_info" />\n'
             '        </receiver>\n'
+            '        <receiver android:name=".CounterLive" android:exported="false" />\n'
             '        <service android:name=".CounterNfc" android:exported="true"\n'
             '            android:permission="android.permission.BIND_NFC_SERVICE">\n'
             '            <intent-filter><action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" /></intent-filter>\n'
@@ -309,6 +312,17 @@ class MainActivity : FlutterFragmentActivity() {{
                 }}
                 "nfcShare" -> {{
                     CounterNfc.link = call.argument<String>("link")
+                    result.success(null)
+                }}
+                "live" -> {{
+                    CounterLive.start(this, call.argument<String>("id") ?: "", call.argument<String>("name") ?: "",
+                        (call.argument<Number>("color") ?: 0).toInt(), call.argument<String>("where") ?: "",
+                        call.argument<List<String>>("labels") ?: listOf(),
+                        (call.argument<List<Number>>("times") ?: listOf()).map {{ it.toLong() }})
+                    result.success(null)
+                }}
+                "liveStop" -> {{
+                    CounterLive.stop(this)
                     result.success(null)
                 }}
                 "nfcStop" -> {{
@@ -537,6 +551,126 @@ class CounterNfc : HostApduService() {
 }
 """
 
+LIVE = """package PKG
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+
+/**
+ * A ticket's night as one ongoing notification: what's next and a countdown
+ * to it, with a progress bar across the whole evening. Asks Android 16 to
+ * promote it to a Live Update (status bar chip, lock screen, Samsung's Now
+ * Bar where allowed). Wakes itself at each step to move on, and goes away
+ * after the last one. All on the phone.
+ */
+class CounterLive : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        draw(context)
+    }
+
+    companion object {
+        private const val CH = "counter_live"
+        private const val NID = 4417
+        private const val PREFS = "counter_live"
+
+        fun start(ctx: Context, id: String, name: String, color: Int, where: String, labels: List<String>, times: List<Long>) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("id", id).putString("name", name).putInt("color", color).putString("where", where)
+                .putString("labels", labels.joinToString("\u0001")).putString("times", times.joinToString(","))
+                .apply()
+            draw(ctx)
+        }
+
+        fun stop(ctx: Context) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NID)
+            (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(wake(ctx))
+        }
+
+        private fun wake(ctx: Context): PendingIntent =
+            PendingIntent.getBroadcast(ctx, NID, Intent(ctx, CounterLive::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        private fun hm(t: Long): String {
+            val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
+            return String.format("%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+        }
+
+        fun draw(ctx: Context) {
+            val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val id = p.getString("id", null) ?: return
+            val name = p.getString("name", "") ?: ""
+            val where = p.getString("where", "") ?: ""
+            val color = p.getInt("color", 0xFFE5484D.toInt())
+            val labels = (p.getString("labels", "") ?: "").split("\u0001")
+            val times = (p.getString("times", "") ?: "").split(",").mapNotNull { it.toLongOrNull() }
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val now = System.currentTimeMillis()
+            if (times.isEmpty() || now >= times.last()) {
+                stop(ctx)
+                return
+            }
+            val next = times.indexOfFirst { it > now }
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(NotificationChannel(CH, "Tickets, live", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    description = "A ticket counting down to the next step of your night"
+                })
+            }
+            val open = PendingIntent.getActivity(ctx, NID,
+                Intent(Intent.ACTION_VIEW, Uri.parse("counter://card/" + id), ctx, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val total = (times.last() - times.first()).coerceAtLeast(1)
+            val done = ((now - times.first()).coerceIn(0, total) * 1000 / total).toInt()
+            val label = labels.getOrElse(next) { "" }
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else Notification.Builder(ctx)
+            b.setSmallIcon(R.drawable.ic_counter_tile)
+                .setContentTitle(name)
+                .setContentText(label + " at " + hm(times[next]) + if (where.isEmpty()) "" else " · " + where)
+                .setSubText(label)
+                .setColor(color)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(true)
+                .setWhen(times[next])
+                .setUsesChronometer(true)
+                .setProgress(1000, done, false)
+                .setContentIntent(open)
+                .setCategory(Notification.CATEGORY_EVENT)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setTimeoutAfter(times.last() - now + 60000)
+            if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
+            // Android 16: ask to be a Live Update, with a short time in the status bar chip
+            b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            try {
+                b.javaClass.getMethod("setShortCriticalText", String::class.java).invoke(b, hm(times[next]))
+            } catch (e: Exception) {}
+            try {
+                nm.notify(NID, b.build())
+            } catch (e: SecurityException) {
+                return
+            }
+            // wake at the next step to move on
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val at = times[next] + 1000
+            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC, at, wake(ctx))
+            else am.set(AlarmManager.RTC, at, wake(ctx))
+        }
+    }
+}
+"""
+
 RES = {
     "layout/counter_widget.xml": """<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -675,6 +809,7 @@ def patch_activity():
     open(os.path.join(folder, "CounterTile.kt"), "w", encoding="utf-8").write(TILE.format(pkg=pkg))
     open(os.path.join(folder, "CounterWidget.kt"), "w", encoding="utf-8").write(WIDGET.format(pkg=pkg))
     open(os.path.join(folder, "CounterNfc.kt"), "w", encoding="utf-8").write(NFC.replace("PKG", pkg))
+    open(os.path.join(folder, "CounterLive.kt"), "w", encoding="utf-8").write(LIVE.replace("PKG", pkg))
     res = os.path.join(ANDROID, "app", "src", "main", "res")
     for rel, body in RES.items():
         target = os.path.join(res, rel)

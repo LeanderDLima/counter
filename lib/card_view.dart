@@ -20,6 +20,8 @@ import 'extras.dart';
 import 'faces.dart';
 import 'fields.dart';
 import 'perf.dart';
+import 'reminders.dart';
+import 'platform.dart';
 import 'fullscreen.dart';
 import 'store.dart';
 import 'summary.dart';
@@ -1370,30 +1372,7 @@ class _CardViewState extends State<CardView> {
           big = hm(st.end);
       }
     }
-    // progress across the whole evening: doors → start → end
-    var frac = 0.0;
-    var startAt = 0.0;
-    if (st.start != null) {
-      final from = st.doors!, to = st.end!;
-      final total = to.difference(from).inSeconds;
-      if (total > 0) {
-        frac = (now.difference(from).inSeconds / total).clamp(0.0, 1.0);
-        startAt = (st.start!.difference(from).inSeconds / total).clamp(0.0, 1.0);
-      }
-    }
-    final leaveBy = st.doors?.subtract(const Duration(minutes: 30));
-    Widget time(String label, DateTime? t, CrossAxisAlignment al, {bool on = false}) => Column(
-          crossAxisAlignment: al,
-          children: [
-            Text(label, style: ui(12, weight: FontWeight.w600, color: Pal.muted)),
-            const SizedBox(height: 2),
-            Text(hm(t),
-                style: ui(26,
-                    weight: FontWeight.w800,
-                    color: on ? Colors.white : alpha(Colors.white, 0.75),
-                    spacing: -0.6)),
-          ],
-        );
+    final leaveBy = st.doors?.subtract(Duration(minutes: c.n('travel', 30).toInt()));
     Widget tile(String label, String value) => Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
@@ -1478,66 +1457,11 @@ class _CardViewState extends State<CardView> {
               style: ui(14, weight: FontWeight.w600, color: c.main)),
         ],
         const SizedBox(height: 22),
-        Row(children: [
-          Expanded(child: time('Doors', st.doors, CrossAxisAlignment.start, on: stage >= 1)),
-          Expanded(child: time('Starts', st.start, CrossAxisAlignment.center, on: stage >= 2)),
-          Expanded(child: time('Ends ~', st.end, CrossAxisAlignment.end, on: stage >= 3)),
-        ]),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 26,
-          child: LayoutBuilder(builder: (context, box) {
-            final w = box.maxWidth;
-            return Stack(clipBehavior: Clip.none, alignment: Alignment.centerLeft, children: [
-              Container(
-                height: 6,
-                decoration: BoxDecoration(
-                  color: Pal.line,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 600),
-                curve: Curves.easeOutCubic,
-                width: w * frac,
-                height: 6,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [alpha(c.main, 0.5), c.main]),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              for (final f in [0.0, startAt, 1.0])
-                Positioned(
-                  left: (w * f - 5).clamp(0.0, w - 10),
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: frac >= f ? c.main : Pal.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: frac >= f ? c.main : Pal.muted, width: 2),
-                    ),
-                  ),
-                ),
-              if (st.start != null && stage < 3)
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 600),
-                  curve: Curves.easeOutCubic,
-                  left: (w * frac - 13).clamp(0.0, w - 26),
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: c.main,
-                      shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: alpha(c.main, 0.6), blurRadius: 12)],
-                    ),
-                    child: Icon(k.icon, size: 15, color: onColor(c.main)),
-                  ),
-                ),
-            ]);
-          }),
-        ),
+        if (st.start != null) ...[
+          TicketTimeline(card: c, steps: ticketSteps(c, st), now: now),
+          const SizedBox(height: 8),
+          LiveToggle(store: store, card: c, steps: ticketSteps(c, st)),
+        ],
         if (stage == 2 && _dimmed) ...[
           const SizedBox(height: 12),
           Text('Screen dimmed so you don\'t light up the row behind you',
@@ -2043,4 +1967,223 @@ class _SigStripes extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SigStripes old) => old.color != color;
+}
+
+
+// ---------------------------------------------------------------------------
+// The night, step by step: leave, doors, the show, home. Each kind of ticket
+// gets its own steps (kick-off and half-time, curtain up and the interval…).
+// ---------------------------------------------------------------------------
+
+typedef TicketStep = ({String label, DateTime at, String sub});
+
+List<TicketStep> ticketSteps(CardItem c, ShowTimes st) {
+  final s = st.start!, d = st.doors!, e = st.end!;
+  final travel = Duration(minutes: c.n('travel', 30).toInt());
+  final show = e.difference(s);
+  final seats = seatListOf(c);
+  String where(List<String> keys) =>
+      keys.map(c.s).where((x) => x.isNotEmpty).join(' · ');
+  final out = <TicketStep>[
+    (label: 'Leave', at: d.subtract(travel), sub: c.s('venue').isEmpty ? 'About ${travel.inMinutes} min to get there' : 'For ${c.s('venue')}'),
+  ];
+  switch (ticketKindOf(c).id) {
+    case 'movie':
+      final ads = Duration(minutes: c.n('ads', 20).toInt());
+      out.addAll([
+        (label: 'Doors open', at: d, sub: where(['screen'])),
+        (label: 'Ads & trailers', at: s, sub: 'About ${ads.inMinutes} min. No need to rush'),
+        (label: 'Film starts', at: s.add(ads), sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Credits', at: e, sub: ''),
+      ]);
+      break;
+    case 'sport':
+      out.addAll([
+        (label: 'Gates open', at: d, sub: where(['gate', 'stand'])),
+        (label: 'Kick-off', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Half-time', at: s.add(show * 0.46), sub: ''),
+        (label: 'Full time', at: e, sub: ''),
+      ]);
+      break;
+    case 'theatre':
+      out.addAll([
+        (label: 'House opens', at: d, sub: where(['level'])),
+        (label: 'Curtain up', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Interval', at: s.add(show * 0.45), sub: 'About 20 min'),
+        (label: 'Curtain down', at: e, sub: ''),
+      ]);
+      break;
+    case 'concert':
+      out.addAll([
+        (label: 'Doors', at: d, sub: where(['zone'])),
+        (label: 'Show starts', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Ends', at: e, sub: 'Roughly'),
+      ]);
+      break;
+    case 'park':
+      out.addAll([
+        (label: 'Gates open', at: s, sub: where(['zone'])),
+        (label: 'Closes', at: e, sub: ''),
+      ]);
+      break;
+    default:
+      out.addAll([
+        (label: 'Doors', at: d, sub: ''),
+        (label: 'Starts', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Ends', at: e, sub: 'Roughly'),
+      ]);
+  }
+  out.add((label: 'Home', at: e.add(travel), sub: 'About ${travel.inMinutes} min'));
+  // drop doors when they're the same as the start (no separate doors time)
+  return out.where((x) => !(x.label.startsWith('Doors') && !x.at.isBefore(s))).toList();
+}
+
+class TicketTimeline extends StatelessWidget {
+  const TicketTimeline({super.key, required this.card, required this.steps, required this.now});
+  final CardItem card;
+  final List<TicketStep> steps;
+  final DateTime now;
+
+  /// How far through the gap between step i and the next we are, 0..1.
+  double _p(int i) {
+    if (i >= steps.length - 1) return now.isBefore(steps[i].at) ? 0 : 1;
+    final a = steps[i].at, b = steps[i + 1].at;
+    final t = b.difference(a).inSeconds;
+    if (t <= 0) return now.isBefore(a) ? 0 : 1;
+    return (now.difference(a).inSeconds / t).clamp(0.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final col = card.main;
+    final next = steps.indexWhere((x) => x.at.isAfter(now));
+    return Column(children: [
+      for (var i = 0; i < steps.length; i++)
+        SizedBox(
+          height: 58,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 66,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(hm(steps[i].at),
+                    style: mono(24, color: !steps[i].at.isAfter(now) ? Colors.white : (i == next ? Colors.white : Pal.muted))),
+              ),
+            ),
+            SizedBox(
+              width: 30,
+              child: CustomPaint(
+                painter: _RailPainter(
+                  color: col,
+                  first: i == 0,
+                  last: i == steps.length - 1,
+                  // upper half: the end of the previous gap; lower half: the start of this one
+                  upper: i == 0 ? 0 : ((_p(i - 1) - 0.5) * 2).clamp(0.0, 1.0),
+                  lower: (_p(i) * 2).clamp(0.0, 1.0),
+                  state: !steps[i].at.isAfter(now) ? 2 : (i == next ? 1 : 0),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(steps[i].label,
+                      style: ui(16, weight: FontWeight.w800, color: !steps[i].at.isAfter(now) || i == next ? Colors.white : alpha(Colors.white, 0.6))),
+                  if (i == next)
+                    Text('in ${_inWords(steps[i].at.difference(now))}', style: ui(13, weight: FontWeight.w700, color: col))
+                  else if (steps[i].sub.isNotEmpty)
+                    Text(steps[i].sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(13, color: Pal.muted)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+    ]);
+  }
+
+  static String _inWords(Duration d) {
+    if (d.inDays >= 1) return '${d.inDays}d ${d.inHours % 24}h';
+    if (d.inHours >= 1) return '${d.inHours}h ${d.inMinutes % 60}m';
+    if (d.inMinutes >= 1) return '${d.inMinutes} min';
+    return 'under a minute';
+  }
+}
+
+class _RailPainter extends CustomPainter {
+  _RailPainter({required this.color, required this.first, required this.last, required this.upper, required this.lower, required this.state});
+  final Color color;
+  final bool first, last;
+  final double upper, lower;
+  final int state; // 0 to come, 1 next, 2 done
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2, y = 18.0;
+    final off = Paint()..color = Pal.line..strokeWidth = 3;
+    final on = Paint()..color = color..strokeWidth = 3;
+    if (!first) {
+      canvas.drawLine(Offset(x, 0), Offset(x, y), off);
+      canvas.drawLine(Offset(x, 0), Offset(x, y * upper), on);
+    }
+    if (!last) {
+      canvas.drawLine(Offset(x, y), Offset(x, size.height), off);
+      canvas.drawLine(Offset(x, y), Offset(x, y + (size.height - y) * lower), on);
+    }
+    if (state == 2) {
+      canvas.drawCircle(Offset(x, y), 7, Paint()..color = color);
+    } else if (state == 1) {
+      canvas.drawCircle(Offset(x, y), 12, Paint()..color = color.withValues(alpha: 0.25));
+      canvas.drawCircle(Offset(x, y), 7, Paint()..color = Pal.surface);
+      canvas.drawCircle(Offset(x, y), 7, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 3);
+    } else {
+      canvas.drawCircle(Offset(x, y), 6, Paint()..color = Pal.surface);
+      canvas.drawCircle(Offset(x, y), 6, Paint()..color = Pal.muted..style = PaintingStyle.stroke..strokeWidth = 2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RailPainter old) =>
+      old.upper != upper || old.lower != lower || old.state != state || old.color != color;
+}
+
+/// Puts the night on the lock screen and status bar as a live notification
+/// that counts down to the next step (Live Updates on Android 16, the Now Bar
+/// on Samsung phones that allow it). Off by default; it ends itself after Home.
+class LiveToggle extends StatelessWidget {
+  const LiveToggle({super.key, required this.store, required this.card, required this.steps});
+  final Store store;
+  final CardItem card;
+  final List<TicketStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = card.data['live'] == true;
+    final over = !steps.last.at.isAfter(DateTime.now());
+    if (over) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+      decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(18)),
+      child: Row(children: [
+        Icon(Icons.notifications_active_outlined, size: 20, color: on ? card.main : Pal.muted),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Live on your lock screen', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+            Text('Counts down to the next step, right in the status bar', style: ui(12, color: Pal.muted)),
+          ]),
+        ),
+        Switch(
+          value: on,
+          activeTrackColor: card.main,
+          onChanged: (v) async {
+            if (v && !await Reminders.i.askPermission()) return;
+            await store.update(card, (x) => x.data['live'] = v);
+            await Launch.i.live(v ? card : null, steps);
+          },
+        ),
+      ]),
+    );
+  }
 }

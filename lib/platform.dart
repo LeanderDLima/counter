@@ -95,6 +95,25 @@ class Launch {
     } catch (_) {}
   }
 
+  /// Shows (or with null, ends) a ticket's night as a live notification.
+  /// [steps] are the timeline's steps; Android picks the next one itself.
+  Future<void> live(CardItem? c, List<({String label, DateTime at, String sub})> steps) async {
+    try {
+      if (c == null) {
+        await _ch.invokeMethod<void>('liveStop');
+        return;
+      }
+      await _ch.invokeMethod<void>('live', {
+        'id': c.id,
+        'name': c.name,
+        'color': c.color,
+        'where': [c.s('venue'), c.s('screen')].where((x) => x.isNotEmpty).join(' · '),
+        'labels': [for (final s in steps) s.label],
+        'times': [for (final s in steps) s.at.millisecondsSinceEpoch],
+      });
+    } catch (_) {}
+  }
+
   /// Refreshes the home screen widget with the next ticket or top card.
   Future<void> updateWidget(Store s) async {
     try {

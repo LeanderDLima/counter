@@ -44,6 +44,8 @@ building anything big.
 - Stats: a card shown even once gets at least one block, and dark card colours are lifted so their bars are visible.
 - Foil redone: cool blue metal with one soft shine that slides as you tilt (no more rings), and much cheaper to draw.
 - Cooler phone: tilt only redraws when the change is big enough to see, and even less when the phone is lying still.
+- Ticket timeline rebuilt: the whole night as steps down the page (leave, doors, the show, home), with the next one counting down and the line filling as time passes. Each kind gets its own steps: ads & trailers and film starts for movies, kick-off and half-time for sport, curtain up and the interval for theatre.
+- Live on your lock screen: a switch on the ticket puts a live notification up that counts down to the next step, with a progress bar for the night. On Android 16 it asks to be a Live Update (status bar chip and lock screen; Samsung's Now Bar where Samsung allows it). It moves on by itself and goes away after Home.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 
