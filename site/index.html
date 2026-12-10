@@ -334,27 +334,27 @@ body.printing { overflow: hidden; }
 .h3d-card { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%; --sh: 0;
   position: relative; width: 66%; aspect-ratio: 1.586; border-radius: 14px; transform-style: preserve-3d;
   transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .08s linear;
-  background: radial-gradient(circle at 1px 1px, rgba(255,255,255,.10) 1px, transparent 1.4px) 0 0/7px 7px,
-              linear-gradient(135deg, #2A1B52 0%, #1C2E66 55%, #0F3B5C 100%);
+  background: radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 1.4px) 0 0/7px 7px,
+              linear-gradient(135deg, #24232A 0%, #18171C 60%, #111014 100%);
   box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 -1px 0 rgba(0,0,0,.4) inset,
               calc(var(--sh) * -1px) 18px 30px rgba(0,0,0,.55), 0 2px 0 #120c24, 0 4px 0 #0c0819;
   overflow: hidden; color: #fff; }
 .h3d-card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: repeating-linear-gradient(115deg, #ff4f7b 0%, #ffd23f 7%, #5fe3ff 14%, #a86bff 21%, #ff4f7b 28%);
+  background: repeating-linear-gradient(115deg, #cfd6e0 0%, #9fd8e6 9%, #c9c0e8 18%, #cfd6e0 27%);
   background-size: 300% 300%; background-position: var(--mx) var(--my);
-  mix-blend-mode: color-dodge; opacity: .42;
+  mix-blend-mode: color-dodge; opacity: .16;
   -webkit-mask-image: repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 4px), repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px);
   -webkit-mask-composite: source-in; mask-image: repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 4px), repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px);
   mask-composite: intersect; }
 .h3d-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.55), rgba(255,255,255,0) 45%);
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.28), rgba(255,255,255,0) 40%);
   mix-blend-mode: overlay; }
 .h3d-tag { position: absolute; left: 7%; top: 10%; font: 8px/1 Silk, monospace; letter-spacing: .12em;
   background: rgba(0,0,0,.35); padding: 5px 7px; border-radius: 5px; }
 .h3d-name { position: absolute; left: 7%; bottom: 30%; font: 800 clamp(18px, 2.6vw, 28px)/1 Inter, sans-serif; letter-spacing: -.03em;
   transform: translateZ(18px); text-shadow: 0 2px 0 rgba(0,0,0,.35); }
 .h3d-num { position: absolute; left: 7%; bottom: 12%; font: clamp(14px, 1.8vw, 20px)/1 VT, monospace; letter-spacing: .12em;
-  color: #e9e4ff; text-shadow: 0 -1px 0 rgba(255,255,255,.5), 0 1px 0 rgba(0,0,0,.6); transform: translateZ(10px); }
+  color: #c9c7cf; text-shadow: 0 -1px 0 rgba(255,255,255,.5), 0 1px 0 rgba(0,0,0,.6); transform: translateZ(10px); }
 .h3d-ed { position: absolute; right: 7%; top: 10%; font: 8px/1 Silk, monospace; letter-spacing: .12em; opacity: .85; }
 .h3d-seal { position: absolute; right: 7%; bottom: 10%; width: 20%; aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #ffe6a3, #e8b03c 45%, #a8741c 100%);
