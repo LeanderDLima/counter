@@ -131,9 +131,10 @@ footer .sp { margin-left: auto; }
 .rcpt { margin: 0 !important; --zig: polygon(0 0,100% 0,100% calc(100% - 8px),95% 100%,90% calc(100% - 8px),85% 100%,80% calc(100% - 8px),75% 100%,70% calc(100% - 8px),65% 100%,60% calc(100% - 8px),55% 100%,50% calc(100% - 8px),45% 100%,40% calc(100% - 8px),35% 100%,30% calc(100% - 8px),25% 100%,20% calc(100% - 8px),15% 100%,10% calc(100% - 8px),5% 100%,0 calc(100% - 8px)); position: relative; margin: -6px 12px 0; background: #FBF3E4; color: #16141A; font-family: VT, monospace; font-size: 22px; line-height: 1.12;
   padding: 26px 22px 34px; clip-path: var(--zig);
 }
-.feed { clip-path: inset(0 0 100% 0); margin: -6px 12px 0; }
+.paperwin { overflow: hidden; margin: -6px 12px 0; padding-bottom: 14px; }
+.feed { transform: translateY(-101%); }
 .feed.go { animation: print 2.2s steps(22) .1s both; }
-@keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-40px); } to { clip-path: inset(0 0 -20px 0); transform: none; } }
+@keyframes print { from { transform: translateY(-101%); } to { transform: none; } }
 .rcpt .c { text-align: center; } .rcpt .t { font-family: Silk, monospace; font-size: 12px; letter-spacing: .08em; margin: 4px 0 2px; }
 .rcpt .f { color: #7A746B; } .rcpt .r { display: flex; gap: 6px; } .rcpt .r i { flex: 1; border-bottom: 3px dotted #B9B1A4; margin-bottom: 6px; }
 .rcpt .hr { border-top: 2px dashed #B9B1A4; margin: 10px 0; } .rcpt .red { color: #C8323A; }
@@ -200,11 +201,11 @@ body.printing { overflow: hidden; }
 
 
 @media (max-width: 960px) { .how, .play { grid-template-columns: 1fr; } .tcard { width: 260px; height: 165px; }
-  .hero .rcpt-wrap { order: -1; margin: 0 0 10px; }
+  .hero .rcpt-wrap { order: -1; margin: 28px 0 10px; }
   .printer { width: min(360px, 100%); }
   .rcpt { font-size: clamp(16px, 4.6vw, 20px); padding: 18px 16px 26px; }
   .rcpt .bc { height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .feed, .feed.go { animation: none; clip-path: none; } }
+@media (prefers-reduced-motion: reduce) { .feed, .feed.go { animation: none; transform: none; } }
 
 
 .mon { padding: 26px; }
@@ -265,7 +266,7 @@ body.printing { overflow: hidden; }
   </div>
   
 <div class="rcpt-wrap"><div class="printer"><div class="slot"></div>
-<div class="feed"><div class="rcpt" aria-label="A sample COUNTER daily receipt">
+<div class="paperwin"><div class="feed"><div class="rcpt" aria-label="A sample COUNTER daily receipt">
   <div class="c t">COUNTER DAILY</div>
   <div class="r"><span id="rDay">WED 9 DEC 2026</span><i></i><span id="rTime">09:41</span></div>
   <div class="f">NO. <span id="rNo">20261209</span> · OFFLINE</div>
@@ -285,7 +286,7 @@ body.printing { overflow: hidden; }
   <div class="hr"></div>
   <div class="c">*** NO SIGNAL NEEDED ***</div>
   <div class="c f">THANK YOU FOR NOT UPLOADING</div>
-</div></div></div></div>
+</div></div></div></div></div>
 
 </div>
 
