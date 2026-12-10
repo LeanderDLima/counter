@@ -141,7 +141,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         due.add(_Line('${c.name} $what', days == 0 ? 'TODAY' : days == 1 ? 'TOMORROW' : 'IN ${days}D', card: c));
       }
     }
-    if (due.isNotEmpty && store.flag('todayDue')) out['DUE & EXPIRING'] = due;
+    if (due.isNotEmpty && store.flag('todayDue')) out['DUE SOON'] = due;
 
     // this week: gym goals and stamp cards
     final week = <_Line>[];
@@ -258,15 +258,17 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Flexible(
-                  flex: 12,
+              // name on the left (cut only if it's really long), dots fill the gap,
+              // value pinned to the right edge
+              LayoutBuilder(builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
                   child: Text(l.left.toUpperCase(),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: m(l.strong ? 22 : 19)),
                 ),
-                const Expanded(flex: 1, child: _Dots()),
+                const Expanded(child: _Dots()),
                 Text(l.right.toUpperCase(), style: m(l.strong ? 22 : 19)),
-              ]),
+              ])),
               if (l.sub != null) Text('  ${l.sub!.toUpperCase()}', style: m(17, color: _faded)),
             ]),
           ),
