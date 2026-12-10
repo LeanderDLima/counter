@@ -27,6 +27,7 @@ building anything big.
 ## Next release (after build 25)
 
 - Smoother tilt: the card is drawn once and reused while it moves, so only foil and holo effects redraw. Tickets and edition cards were the laggiest.
+- Editions (foil, holo, gold, polychrome, glitch) no longer animate on their own. The shine stays put and only moves when you tilt the phone.
 
 **Adding cards**
 - Barcode reading moved to open-source ZXing. No Google code left in the app.

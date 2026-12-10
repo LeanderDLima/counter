@@ -97,7 +97,8 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
 
   void _sync() {
     if (!mounted) return;
-    final animated = _ed != 'base' && _ed != 'negative' && !Perf.calm;
+    // the sheen sits still and only moves when you tilt the phone
+    const animated = false;
     if (animated && !_t.isAnimating) _t.repeat();
     if (!animated && _t.isAnimating) _t.stop();
   }
@@ -139,7 +140,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
     return AnimatedBuilder(
       animation: _t,
       builder: (context, _) {
-        final v = _t.value;
+        final v = (0.5 + tilt.dx * 0.35 + tilt.dy * 0.2).clamp(0.0, 1.0);
         // cache the card underneath so the moving sheen doesn't redraw it every frame
         Widget body = RepaintBoundary(child: widget.child);
         if (ed == 'negative') {
