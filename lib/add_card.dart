@@ -106,6 +106,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String _seal = 'none';
   List<int> _stickers = [];
   final Set<String> _keep = {}; // parts the dice leaves alone
+  late bool _more = widget.editing != null; // editing shows everything
   StreamSubscription<AccelerometerEvent>? _shakeSub;
   DateTime? _jolt;
   List<Map<String, dynamic>> _custom = [];
@@ -1052,6 +1053,8 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _detailStep() {
     final t = _type ?? 'points';
     final fields = <Widget>[];
+    // how many of [fields] show before "More details"
+    var essentials = const {'points': 2, 'stamps': 3, 'member': 2, 'gift': 2, 'id': 2}[t] ?? 2;
     switch (t) {
       case 'points':
         fields.addAll([
@@ -1202,6 +1205,7 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. P2 blue zone, metro red line'),
           _field('bookedBy', 'BOOKED BY', hint: 'e.g. Leander'),
         ]);
+        essentials = fields.length - 9; // "THE BASICS" and below are optional
         break;
     }
     return ListView(
@@ -1222,22 +1226,48 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           ),
         ),
-        ...fields,
-        TextField(
-          controller: _note,
-          maxLines: 2,
-          style: ui(16),
-          decoration: const InputDecoration(
-              labelText: 'NOTE (OPTIONAL)',
-              hintText: 'Locker number, what you usually order…'),
+        ...fields.take(essentials),
+        // the rest waits behind one tap, so a new card takes seconds
+        Pressable(
+          onTap: () => setState(() => _more = !_more),
+          child: Container(
+            margin: const EdgeInsets.only(top: 4, bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: Pal.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _more ? _main : Pal.line),
+            ),
+            child: Row(children: [
+              Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Pal.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(_more ? 'Fewer details' : 'More details',
+                    style: ui(16, weight: FontWeight.w700, color: Colors.white)),
+              ),
+              Text('OPTIONAL',
+                  style: pixel(9, color: Pal.muted)),
+            ]),
+          ),
         ),
-        const SizedBox(height: 12),
-        FieldsEditor(
-          fields: _custom,
-          color: _main,
-          cardType: t,
-          onChanged: (l) => setState(() => _custom = l),
-        ),
+        if (_more) ...[
+          ...fields.skip(essentials),
+          TextField(
+            controller: _note,
+            maxLines: 2,
+            style: ui(16),
+            decoration: const InputDecoration(
+                labelText: 'NOTE (OPTIONAL)',
+                hintText: 'Locker number, what you usually order…'),
+          ),
+          const SizedBox(height: 12),
+          FieldsEditor(
+            fields: _custom,
+            color: _main,
+            cardType: t,
+            onChanged: (l) => setState(() => _custom = l),
+          ),
+        ],
       ],
     );
   }

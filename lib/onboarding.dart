@@ -526,28 +526,49 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           const SizedBox(height: 22),
           _tag('M-03', 'PICK A PATTERN'),
           const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final p in cardPatterns)
-              GestureDetector(
-                onTap: () => setState(() => _pattern = p),
-                child: Container(
-                  width: 100,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: alpha(_c, _pattern == p ? 0.55 : 0.18),
-                    border: Border.all(color: _c, width: _pattern == p ? 3 : 1),
-                  ),
-                  child: Stack(children: [
-                    Positioned.fill(child: PatternLayer(p, opacity: 0.5)),
-                    Positioned(
-                      left: 6,
-                      bottom: 2,
-                      child: Text(p.toUpperCase(), style: t(20, color: Colors.white)),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 3,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.6,
+            children: [
+              for (final p in cardPatterns)
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _pattern = p);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    decoration: BoxDecoration(
+                      color: _pattern == p ? _c : alpha(_c, 0.14),
+                      border: Border.all(color: _c, width: _pattern == p ? 3 : 1),
                     ),
-                  ]),
+                    // keep every pattern inside its own tile
+                    child: ClipRect(
+                      child: Stack(children: [
+                        Positioned.fill(child: PatternLayer(p, opacity: _pattern == p ? 0.35 : 0.5)),
+                        Positioned(
+                          left: 6,
+                          bottom: 2,
+                          child: Text(p.toUpperCase(),
+                              style: t(20, color: _pattern == p ? onColor(_c) : Colors.white)),
+                        ),
+                        if (_pattern == p)
+                          Positioned(
+                              right: 6, top: 4, child: Text('✓', style: t(22, color: onColor(_c)))),
+                      ]),
+                    ),
+                  ),
                 ),
-              ),
-          ]),
+            ],
+          ),
+          const SizedBox(height: 22),
+          _tag('M-03B', 'YOUR CARD SO FAR'),
+          const SizedBox(height: 12),
+          IgnorePointer(child: MemberCard(p: _profile, retro: true, animate: false)),
         ]),
       ),
       _button('NEXT', () => _go(5)),
