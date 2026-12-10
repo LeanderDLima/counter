@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
+import 'decor.dart';
 import 'editions.dart';
 import 'faces.dart';
 import 'fields.dart';
@@ -105,6 +107,9 @@ class _AddCardPageState extends State<AddCardPage> {
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
+  String _sealEmblem = 'star';
+  List<Map<String, dynamic>> _mine = [];
+  final Map<String, Offset> _place = {};
   final Set<String> _keep = {}; // parts the dice leaves alone
   late bool _more = widget.editing != null; // editing shows everything
   StreamSubscription<AccelerometerEvent>? _shakeSub;
@@ -147,6 +152,12 @@ class _AddCardPageState extends State<AddCardPage> {
       _edition = e.s('edition', 'base');
       _seal = e.s('seal', 'none');
       _stickers = stickersOf(e).toList();
+      _sealEmblem = e.s('sealEmblem', 'star');
+      _mine = mineOf(e).toList();
+      for (final k in ['seal', 's0', 's1', 's2', 'm0', 'm1']) {
+        final f = placeOf(e, k);
+        if (f != null) _place[k] = f;
+      }
       final nc = e.data['nameColor'];
       if (nc is int) _nameColor = nc;
       _stampDesign = e.n('stampDesign', 1).toInt();
@@ -482,6 +493,9 @@ class _AddCardPageState extends State<AddCardPage> {
     data['edition'] = _edition;
     data['seal'] = _seal;
     data['stickers'] = _stickers;
+    data['sealEmblem'] = _sealEmblem;
+    data['mine'] = _mine;
+    data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -541,6 +555,9 @@ class _AddCardPageState extends State<AddCardPage> {
     data['edition'] = _edition;
     data['seal'] = _seal;
     data['stickers'] = _stickers;
+    data['sealEmblem'] = _sealEmblem;
+    data['mine'] = _mine;
+    data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -1273,6 +1290,80 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   // ---------- step 3: look ----------
+  // ---------- your own stickers ----------
+  Future<void> _drawSticker() async {
+    var rows = List<String>.filled(12, '.' * 12);
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Pal.surface,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Draw a sticker', style: ui(20, weight: FontWeight.w800, color: Colors.white)),
+          const SizedBox(height: 4),
+          Text('Tap or drag to paint. Tap a painted square to erase.', style: ui(13, color: Pal.muted)),
+          const SizedBox(height: 14),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.all(8),
+            child: PixelEditor(rows: rows, size: 12, color: _main, onChanged: (r) => rows = r),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('USE THIS STICKER')),
+        ]),
+      ),
+    );
+    if (ok == true && rows.any((r) => r.contains('#'))) {
+      setState(() => _mine.add({'k': 'draw', 'rows': rows, 'ink': _main.toARGB32()}));
+    }
+  }
+
+  Future<void> _photoSticker() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200);
+    if (x == null || !mounted) return;
+    final bytes = await x.readAsBytes();
+    if (!mounted) return;
+    final px = await pixelate(bytes, size: 16, levels: 5);
+    if (!mounted) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Pal.surface,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Pixelate it?', style: ui(20, weight: FontWeight.w800, color: Colors.white)),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(ctx, 'px'),
+                child: Column(children: [
+                  if (px != null) MySticker(data: {'k': 'px', 'n': 16, 'c': px}, size: 90),
+                  const SizedBox(height: 8),
+                  Text('PIXEL', style: pixel(11, color: Colors.white)),
+                ]),
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(ctx, 'img'),
+                child: Column(children: [
+                  MySticker(data: {'k': 'img', 'b': base64Encode(bytes)}, size: 90),
+                  const SizedBox(height: 8),
+                  Text('AS IT IS', style: pixel(11, color: Colors.white)),
+                ]),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final Map<String, dynamic>? st = choice == 'px' && px != null ? {'k': 'px', 'n': 16, 'c': px} : photoSticker(bytes);
+    if (st != null) setState(() => _mine.add(st));
+  }
+
   // ---------- randomize ----------
   static const _rollParts = ['COLOUR', 'PATTERN', 'FINISH', 'FONT', 'SHINE', 'SEAL', 'STICKERS'];
 
@@ -1469,7 +1560,28 @@ class _AddCardPageState extends State<AddCardPage> {
           padding: const EdgeInsets.only(bottom: 16),
           child: Text(editionBlurb[_edition] ?? '', style: ui(13, color: Pal.muted)),
         ),
-        _choice('SEAL', cardSeals, _seal, (v) => setState(() => _seal = v)),
+        _choice('WAX SEAL', cardSeals, _seal, (v) => setState(() => _seal = v)),
+        if (_seal != 'none') ...[
+          Text('PRESSED INTO THE WAX', style: pixel(11, color: Pal.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final em in sealEmblems.keys)
+              GestureDetector(
+                onTap: () => setState(() => _sealEmblem = em),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _sealEmblem == em ? Colors.white : Pal.line, width: _sealEmblem == em ? 2 : 1),
+                  ),
+                  child: WaxSeal(color: sealColor(_seal), emblem: em, size: 44),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 16),
+        ],
         Text('STICKERS · UP TO 3', style: pixel(11, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, children: [
@@ -1500,6 +1612,63 @@ class _AddCardPageState extends State<AddCardPage> {
               ),
             ),
         ]),
+        const SizedBox(height: 16),
+        Text('YOUR OWN STICKERS · UP TO 2', style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (var i = 0; i < _mine.length; i++)
+            GestureDetector(
+              onTap: () => setState(() {
+                _mine.removeAt(i);
+                _place.remove('m$i');
+              }),
+              child: Stack(clipBehavior: Clip.none, children: [
+                MySticker(data: _mine[i], size: 44),
+                const Positioned(right: -6, top: -6, child: Icon(Icons.cancel, size: 18, color: Pal.muted)),
+              ]),
+            ),
+          if (_mine.length < 2) ...[
+            OutlinedButton.icon(onPressed: _drawSticker, icon: const Icon(Icons.brush_rounded, size: 18), label: const Text('DRAW')),
+            OutlinedButton.icon(onPressed: _photoSticker, icon: const Icon(Icons.photo_rounded, size: 18), label: const Text('PHOTO')),
+          ],
+        ]),
+        if (_seal != 'none' || _stickers.isNotEmpty || _mine.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Text('PLACE THEM · DRAG ANYWHERE', style: pixel(11, color: Pal.muted)),
+          const SizedBox(height: 10),
+          ArrangeBoard(
+            background: LiveGradient(
+              a: _main,
+              b: _second ?? partnerOf(_main),
+              pattern: _pattern,
+              animate: false,
+              dither: false,
+              borderRadius: 18,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Text(_name.text.isEmpty ? 'YOUR CARD' : _name.text,
+                      style: ui(18, weight: FontWeight.w800, color: onColor(_main))),
+                ),
+              ),
+            ),
+            place: _place,
+            items: {
+              if (_seal != 'none') 'seal': WaxSeal(color: sealColor(_seal), emblem: _sealEmblem, size: 36),
+              for (var i = 0; i < _stickers.length; i++) 's$i': builtInSticker(_stickers[i]),
+              for (var i = 0; i < _mine.length; i++) 'm$i': MySticker(data: _mine[i], size: 32),
+            },
+            onMoved: (k, f) => setState(() => _place[k] = f),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => setState(_place.clear),
+              child: Text('RESET SPOTS', style: pixel(10, color: Pal.muted)),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _multi('backText', 'BACK OF THE CARD', 'Anything: a note, a member number, a joke'),
         Text('NAME COLOUR', style: pixel(11, color: Pal.muted)),

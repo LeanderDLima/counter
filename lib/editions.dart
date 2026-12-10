@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'decor.dart';
 import 'perf.dart';
 import 'pixel.dart';
 import 'stamps.dart';
@@ -126,7 +127,10 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
     final ed = _ed;
     final seal = c.s('seal', 'none');
     final stickers = widget.decor ? stickersOf(c) : const <int>[];
-    if (ed == 'base' && (seal == 'none' || !widget.decor) && stickers.isEmpty) return widget.child;
+    final mine = widget.decor ? mineOf(c) : const <Map<String, dynamic>>[];
+    if (ed == 'base' && (seal == 'none' || !widget.decor) && stickers.isEmpty && mine.isEmpty) {
+      return widget.child;
+    }
     final tilt = TiltScope.of(context);
     return AnimatedBuilder(
       animation: _t,
@@ -214,23 +218,28 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
           child: Stack(fit: StackFit.passthrough, children: [
             body,
             if (sheen != null) Positioned.fill(child: IgnorePointer(child: sheen)),
-            for (var i = 0; i < stickers.length; i++)
-              Positioned(
-                right: 12.0 + i * 30,
-                bottom: 10.0 + (i.isOdd ? 8 : 0),
-                child: IgnorePointer(
-                  child: Transform.rotate(
-                    angle: (i - 1) * 0.16,
-                    child: PostageStamp(design: stampOf(stickers[i]), size: 34),
-                  ),
-                ),
+            // stickers and the seal sit where you dragged them (fractions of the card)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: LayoutBuilder(builder: (context, box) {
+                  final w = box.maxWidth, h = box.maxHeight;
+                  Widget at(String key, Widget child) {
+                    final f = placeOf(c, key) ?? defaultPlace(key);
+                    return Positioned(left: f.dx * w - 20, top: f.dy * h - 20,
+                        child: SizedBox(width: 40, height: 40, child: Center(child: child)));
+                  }
+                  return Stack(children: [
+                    for (var i = 0; i < stickers.length; i++)
+                      at('s$i', Transform.rotate(angle: (i - 1) * 0.16,
+                          child: PostageStamp(design: stampOf(stickers[i]), size: 34))),
+                    for (var i = 0; i < mine.length; i++)
+                      at('m$i', Transform.rotate(angle: i.isEven ? -0.1 : 0.12, child: MySticker(data: mine[i], size: 32))),
+                    if (widget.decor && seal != 'none')
+                      at('seal', WaxSeal(color: sealColor(seal), emblem: c.s('sealEmblem', 'star'), size: 36)),
+                  ]);
+                }),
               ),
-            if (widget.decor && seal != 'none')
-              Positioned(
-                left: 10,
-                bottom: 10,
-                child: IgnorePointer(child: SealBadge(color: sealColor(seal), size: 26)),
-              ),
+            ),
           ]),
         );
       },
