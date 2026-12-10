@@ -27,7 +27,15 @@ no way to reach the network, and the build fails if that permission ever sneaks 
 ## What it looks like
 
 <p align="center">
-  <img src="docs/app-card.png" width="300" alt="A points card in COUNTER: the barcode, its value in AED and the reward ladder">
+  <img src="docs/app-today.png" width="240" alt="Today: a daily receipt with tickets, streaks and the card you'll probably need">
+  &nbsp;
+  <img src="docs/app-stamps-card.png" width="240" alt="A Starbucks stamp card with its QR code">
+</p>
+
+<p align="center">
+  <img src="docs/app-stamps-grid.png" width="240" alt="The stamp card: six of ten stamps and your usual order">
+  &nbsp;
+  <img src="docs/app-card.png" width="240" alt="A points card: its value in AED and the reward ladder">
 </p>
 
 <p align="center">
