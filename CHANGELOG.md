@@ -36,6 +36,7 @@ building anything big.
 - Undo bars now go away on their own after 5 seconds.
 - Edit card: one Save button instead of two on the last step.
 - Tickets: the punched holes stay holes when the ticket tilts (the thick edge and shine no longer fill them).
+- Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 
 - Smoother tilt: the card is drawn once and reused while it moves, so only foil and holo effects redraw. Tickets and edition cards were the laggiest.
