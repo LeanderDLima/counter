@@ -26,18 +26,22 @@ const editionBlurb = <String, String>{
 };
 
 /// Seals sit in a corner of the card, like a wax stamp.
-const cardSeals = <String>['none', 'gold', 'red', 'blue', 'purple'];
+const cardSeals = <String>['none', 'gold', 'red', 'blue', 'purple', 'green', 'pink'];
 
 Color sealColor(String s) {
   switch (s) {
     case 'gold':
-      return const Color(0xFFF2C14E);
+      return const Color(0xFFE8B03C);
     case 'red':
-      return const Color(0xFFE5484D);
+      return const Color(0xFFE04A48);
     case 'blue':
-      return const Color(0xFF4C8DF6);
+      return const Color(0xFF3C9AF0);
     case 'purple':
-      return const Color(0xFFA56BFF);
+      return const Color(0xFF9E6BE6);
+    case 'green':
+      return const Color(0xFF5FB85A);
+    case 'pink':
+      return const Color(0xFFD95FC8);
     default:
       return Colors.transparent;
   }

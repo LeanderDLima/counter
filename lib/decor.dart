@@ -12,29 +12,27 @@ import 'store.dart';
 import 'theme.dart';
 
 // ---------------------------------------------------------------------------
-// Wax seals: a melted blob of wax with an emblem pressed into it.
+// Wax seals: pressed pixel wax with an emblem.
 
 const sealEmblems = <String, List<String>>{
   'star': [
     '....#....',
-    '....#....',
-    '...###...',
-    '#########',
-    '.#######.',
-    '..#####..',
-    '..##.##..',
-    '.##...##.',
+    '...#.#...',
+    '####.####',
     '.#.....#.',
+    '..#...#..',
+    '.#..#..#.',
+    '.#.#.#.#.',
+    '.##...##.',
   ],
   'heart': [
-    '.........',
     '.##...##.',
-    '####.####',
-    '#########',
-    '#########',
-    '.#######.',
-    '..#####..',
-    '...###...',
+    '#..#.#..#',
+    '#...#...#',
+    '#.......#',
+    '.#.....#.',
+    '..#...#..',
+    '...#.#...',
     '....#....',
   ],
   'crown': [
@@ -49,15 +47,14 @@ const sealEmblems = <String, List<String>>{
     '.........',
   ],
   'c': [
-    '..#####..',
-    '.##...##.',
-    '##.......',
-    '##.......',
-    '##.......',
-    '##.......',
-    '##.......',
-    '.##...##.',
-    '..#####..',
+    '...####...',
+    '..#....#..',
+    '.#........',
+    '.#........',
+    '.#........',
+    '.#........',
+    '..#....#..',
+    '...####...',
   ],
   'bolt': [
     '.....###.',
@@ -98,66 +95,73 @@ class WaxSeal extends StatelessWidget {
       );
 }
 
-/// A chunky pixel coin seal: thick dark outline, a rim lit from the top
-/// left, a pressed groove, a shaded face with the emblem raised out of it,
-/// and a little glint. Drawn on a 22x22 grid so it stays crisp.
+/// A pixel wax seal: mostly round with small pressed notches, a soft
+/// two-tone rim (lit top left), a groove, and the emblem in light lines.
+/// Drawn on a 26x26 grid so it stays crisp at any size.
 class _WaxPainter extends CustomPainter {
   _WaxPainter(this.color, this.emblem);
   final Color color;
   final List<String> emblem;
 
+  static const n = 26;
+
   @override
   void paint(Canvas canvas, Size size) {
-    const n = 22;
     final c = size.width / n;
-    final outline = Color.lerp(color, Colors.black, 0.62)!;
-    final shade = Color.lerp(color, Colors.black, 0.28)!;
-    final deep = Color.lerp(color, Colors.black, 0.42)!;
-    final lit = Color.lerp(color, Colors.white, 0.32)!;
-    final glint = Color.lerp(color, Colors.white, 0.75)!;
+    Color mix(Color to, double t) => Color.lerp(color, to, t)!;
     void px(int x, int y, Color col) =>
         canvas.drawRect(Rect.fromLTWH(x * c, y * c, c + 0.35, c + 0.35), Paint()..color = col);
-    const cx = 10.5, cy = 10.5, r = 10.0;
-    // soft drop shadow, down and to the right
+    const cx = 12.5, cy = 12.5, r = 11.3;
+    double rad(double a) => r + 0.3 * math.sin(a * 11 + 0.7);
+    // the shape, then one pass that trims stray single pixels
+    var m = List.generate(n, (y) => List.generate(n, (x) => math.sqrt(math.pow(x - cx, 2) + math.pow(y - cy, 2)) <= rad(math.atan2(y - cy, x - cx))));
+    int nb(List<List<bool>> mm, int x, int y) {
+      var k = 0;
+      for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+        final xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < n && yy < n && mm[yy][xx]) k++;
+      }
+      return k;
+    }
+    final mm = m;
+    m = List.generate(n, (y) => List.generate(n, (x) => mm[y][x] && nb(mm, x, y) >= 3));
+    // shadow under it
     for (var y = 0; y < n; y++) {
       for (var x = 0; x < n; x++) {
-        final d = math.sqrt(math.pow(x - cx - 1, 2) + math.pow(y - cy - 1.4, 2));
-        if (d < r) px(x, y, const Color(0x40000000));
+        if (m[y][x] && x + 1 < n && y + 1 < n) px(x + 1, y + 1, const Color(0x38000000));
       }
     }
     for (var y = 0; y < n; y++) {
       for (var x = 0; x < n; x++) {
+        if (!m[y][x]) continue;
         final dx = x - cx, dy = y - cy;
         final d = math.sqrt(dx * dx + dy * dy);
-        if (d > r) continue;
-        final light = (-dx - dy) / (r * 1.4); // +1 top-left, -1 bottom-right
+        final l = (-dx - dy) / (r * 1.4);
         Color col;
-        if (d > r - 1.1) {
-          col = outline; // the thick pixel outline
-        } else if (d > r - 3.0) {
-          col = light > 0.15 ? lit : (light < -0.2 ? shade : color); // rim
-        } else if (d > r - 3.9) {
-          col = deep; // pressed groove
+        if (nb(m, x, y) < 4) {
+          col = mix(Colors.black, 0.32); // the edge
+        } else if (d > r - 3.1) {
+          col = l > 0.05 ? mix(Colors.white, 0.26) : mix(Colors.black, 0.16); // rim
+        } else if (d > r - 4.0) {
+          col = mix(Colors.black, 0.13); // groove
         } else {
-          col = light > 0.35 ? Color.lerp(color, Colors.white, 0.12)! : (light < -0.35 ? Color.lerp(color, Colors.black, 0.1)! : color);
+          col = l > 0.3 ? mix(Colors.white, 0.1) : (l < -0.3 ? mix(Colors.black, 0.07) : color);
         }
         px(x, y, col);
       }
     }
-    // the glint on the rim, top left
-    for (final (x, y) in [(5, 4), (4, 5), (6, 3), (3, 7)]) {
-      px(x, y, glint);
+    for (final (x, y) in const [(6, 5), (5, 6), (7, 4)]) {
+      px(x, y, mix(Colors.white, 0.55)); // a little glint
     }
-    // emblem, raised: a dark edge below-right, lit face
-    final ox = 11 - emblem[0].length ~/ 2, oy = 11 - emblem.length ~/ 2;
+    final ox = 13 - emblem[0].length ~/ 2, oy = 13 - emblem.length ~/ 2;
     for (var y = 0; y < emblem.length; y++) {
       for (var x = 0; x < emblem[y].length; x++) {
-        if (emblem[y][x] == '#') px(ox + x + 1, oy + y + 1, deep);
+        if (emblem[y][x] == '#') px(ox + x, oy + y + 1, mix(Colors.black, 0.2));
       }
     }
     for (var y = 0; y < emblem.length; y++) {
       for (var x = 0; x < emblem[y].length; x++) {
-        if (emblem[y][x] == '#') px(ox + x, oy + y, lit);
+        if (emblem[y][x] == '#') px(ox + x, oy + y, mix(Colors.white, 0.42));
       }
     }
   }
