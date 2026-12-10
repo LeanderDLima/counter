@@ -1,26 +1,3 @@
-  /// The picture to read: a shared screenshot, or one picked from the gallery.
-  /// `picked` is false when the person backed out of the picker.
-  Future<({bool picked, ScanResult? result})> _readPicked() async {
-    final shared = _shared;
-    if (shared != null) {
-      // a screenshot shared into COUNTER from another app
-      _shared = null;
-      return (picked: true, result: await scanImageBytes(shared));
-    }
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (x == null) return (picked: false, result: null);
-    return (picked: true, result: await scanImageFile(x.path));
-  }
-
-  Future<void> _fromImage() async {
-    final got = await _readPicked();
-    if (!got.picked || !mounted) return;
-    final r = got.result;
-    if (r == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('NO BARCODE FOUND. TRY A SHARPER SCREENSHOT OR TYPE IT.')));
-      return;
-    }
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -315,25 +292,24 @@ class _AddCardPageState extends State<AddCardPage> {
     return true;
   }
 
-  Future<ScanResult?> _readPicked() async {
+  /// The picture to read: a shared screenshot, or one picked from the gallery.
+  /// `picked` is false when the person backed out of the picker.
+  Future<({bool picked, ScanResult? result})> _readPicked() async {
     final shared = _shared;
     if (shared != null) {
       // a screenshot shared into COUNTER from another app
       _shared = null;
-      return scanImageBytes(shared);
+      return (picked: true, result: await scanImageBytes(shared));
     }
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (x == null) return null;
-    return scanImageFile(x.path);
+    if (x == null) return (picked: false, result: null);
+    return (picked: true, result: await scanImageFile(x.path));
   }
 
   Future<void> _fromImage() async {
-    final hadShared = _shared != null;
-    final r = await _readPicked();
-    if (r == null && !hadShared && mounted) {
-      // nothing picked, or nothing found: say so only when there was a picture
-    }
-    if (!mounted) return;
+    final got = await _readPicked();
+    if (!got.picked || !mounted) return;
+    final r = got.result;
     if (r == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('NO BARCODE FOUND. TRY A SHARPER SCREENSHOT OR TYPE IT.')));
