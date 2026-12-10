@@ -42,6 +42,8 @@ building anything big.
 - Shake to roll is gone: shaking is for search, and the dice button still rolls a look.
 - A bigger white border no longer pushes QR codes off the screen: the code shrinks to fit instead.
 - Stats: a card shown even once gets at least one block, and dark card colours are lifted so their bars are visible.
+- Foil redone: cool blue metal with one soft shine that slides as you tilt (no more rings), and much cheaper to draw.
+- Cooler phone: tilt only redraws when the change is big enough to see, and even less when the phone is lying still.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

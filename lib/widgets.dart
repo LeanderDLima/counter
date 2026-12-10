@@ -1643,7 +1643,9 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
         final ny = _y + (ty - _y) * 0.22;
         if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
         if (Perf.saver.value) return;
-        if ((nx - _x).abs() > 0.0015 || (ny - _y).abs() > 0.0015) {
+        // skip changes too small to see: fewer redraws, a cooler phone
+        final step = Perf.idle.value ? 0.02 : 0.004;
+        if ((nx - _x).abs() > step || (ny - _y).abs() > step) {
           if (mounted) setState(() {
             _x = nx;
             _y = ny;

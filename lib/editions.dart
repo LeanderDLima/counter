@@ -254,6 +254,8 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
   }
 }
 
+/// Foil: the card goes cool blue-silver, and one soft band of light slides
+/// across it as you tilt. Three draws a frame, so it stays cheap and cool.
 class _FoilRings extends CustomPainter {
   _FoilRings(this.t, this.tilt);
   final double t;
@@ -261,24 +263,33 @@ class _FoilRings extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0x223D7BFF)..blendMode = BlendMode.screen);
-    final centre = Offset(size.width * (0.5 + tilt.dx * 0.4), size.height * (0.5 + tilt.dy * 0.4));
-    final step = size.shortestSide / 7;
-    final phase = (t * step * 2) % step;
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..blendMode = BlendMode.screen;
-    for (var r = phase; r < size.longestSide * 1.2; r += step) {
-      final a = (1 - r / (size.longestSide * 1.2)).clamp(0.0, 1.0);
-      ring
-        ..strokeWidth = step * 0.18
-        ..color = Color.fromRGBO(200, 230, 255, 0.28 * a);
-      canvas.drawCircle(centre, r, ring);
-    }
+    final r = Offset.zero & size;
+    // the blue metal
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height),
+            const [Color(0x403D7BFF), Color(0x1A9CC4FF), Color(0x383D7BFF)]),
+    );
+    // the shine: a wide soft band and a thin bright one inside it
+    final x = size.width * (0.5 - tilt.dx * 0.9 - tilt.dy * 0.3);
+    final w = size.width * 0.45;
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = ui.Gradient.linear(
+          Offset(x - w, 0),
+          Offset(x + w, size.height * 0.35),
+          const [Color(0x00CFE3FF), Color(0x55CFE3FF), Color(0xAAF2F8FF), Color(0x55CFE3FF), Color(0x00CFE3FF)],
+          const [0, 0.38, 0.5, 0.62, 1],
+        ),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _FoilRings old) => old.t != t || old.tilt != tilt;
+  bool shouldRepaint(covariant _FoilRings old) => old.tilt != tilt;
 }
 
 /// Holographic: diagonal pink, cyan and violet bands that slide with the
