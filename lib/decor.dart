@@ -83,8 +83,7 @@ const sealEmblems = <String, List<String>>{
   ],
 };
 
-/// A wax seal drawn at a 22x22 pixel grid: wavy melted edge, a drip or
-/// two, a pressed rim and the emblem in the middle. Lit from the top left.
+/// A seal: a chunky pixel coin with an emblem pressed into it.
 class WaxSeal extends StatelessWidget {
   const WaxSeal({super.key, required this.color, this.emblem = 'star', this.size = 34});
   final Color color;
@@ -99,6 +98,9 @@ class WaxSeal extends StatelessWidget {
       );
 }
 
+/// A chunky pixel coin seal: thick dark outline, a rim lit from the top
+/// left, a pressed groove, a shaded face with the emblem raised out of it,
+/// and a little glint. Drawn on a 22x22 grid so it stays crisp.
 class _WaxPainter extends CustomPainter {
   _WaxPainter(this.color, this.emblem);
   final Color color;
@@ -108,54 +110,54 @@ class _WaxPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const n = 22;
     final c = size.width / n;
-    final dark = Color.lerp(color, Colors.black, 0.45)!;
-    final deep = Color.lerp(color, Colors.black, 0.25)!;
-    final light = Color.lerp(color, Colors.white, 0.35)!;
-    const cx = 10.5, cy = 10.5;
+    final outline = Color.lerp(color, Colors.black, 0.62)!;
+    final shade = Color.lerp(color, Colors.black, 0.28)!;
+    final deep = Color.lerp(color, Colors.black, 0.42)!;
+    final lit = Color.lerp(color, Colors.white, 0.32)!;
+    final glint = Color.lerp(color, Colors.white, 0.75)!;
     void px(int x, int y, Color col) =>
-        canvas.drawRect(Rect.fromLTWH(x * c, y * c, c + 0.4, c + 0.4), Paint()..color = col);
-    // shadow
+        canvas.drawRect(Rect.fromLTWH(x * c, y * c, c + 0.35, c + 0.35), Paint()..color = col);
+    const cx = 10.5, cy = 10.5, r = 10.0;
+    // soft drop shadow, down and to the right
     for (var y = 0; y < n; y++) {
       for (var x = 0; x < n; x++) {
-        final a = math.atan2(y - cy, x - cx);
-        final r = math.sqrt(math.pow(x - cx - 0.8, 2) + math.pow(y - cy - 1.2, 2));
-        if (r < 9.6 + math.sin(a * 7) * 0.7) px(x, y, const Color(0x55000000));
+        final d = math.sqrt(math.pow(x - cx - 1, 2) + math.pow(y - cy - 1.4, 2));
+        if (d < r) px(x, y, const Color(0x40000000));
       }
     }
     for (var y = 0; y < n; y++) {
       for (var x = 0; x < n; x++) {
-        final a = math.atan2(y - cy, x - cx);
-        final r = math.sqrt(math.pow(x - cx, 2) + math.pow(y - cy, 2));
-        final edge = 9.2 + math.sin(a * 7) * 0.7 + math.sin(a * 3 + 1) * 0.4;
-        if (r > edge) continue;
-        var col = color;
-        if (r > edge - 1.2) {
-          col = (x + y < 20) ? light : dark; // melted lip catches the light
-        } else if ((r - 6.2).abs() < 0.7) {
-          col = deep; // pressed ring
-        } else if (x + y < 14 && r > 4) {
-          col = Color.lerp(color, Colors.white, 0.12)!;
+        final dx = x - cx, dy = y - cy;
+        final d = math.sqrt(dx * dx + dy * dy);
+        if (d > r) continue;
+        final light = (-dx - dy) / (r * 1.4); // +1 top-left, -1 bottom-right
+        Color col;
+        if (d > r - 1.1) {
+          col = outline; // the thick pixel outline
+        } else if (d > r - 3.0) {
+          col = light > 0.15 ? lit : (light < -0.2 ? shade : color); // rim
+        } else if (d > r - 3.9) {
+          col = deep; // pressed groove
+        } else {
+          col = light > 0.35 ? Color.lerp(color, Colors.white, 0.12)! : (light < -0.35 ? Color.lerp(color, Colors.black, 0.1)! : color);
         }
         px(x, y, col);
       }
     }
-    // drips at the bottom
-    for (final (x, len) in [(7, 3), (14, 2)]) {
-      for (var i = 0; i < len; i++) {
-        px(x, 19 + i, i == len - 1 ? dark : color);
-      }
+    // the glint on the rim, top left
+    for (final (x, y) in [(5, 4), (4, 5), (6, 3), (3, 7)]) {
+      px(x, y, glint);
     }
-    // emblem, pressed in (darker, with a light lower-right edge)
+    // emblem, raised: a dark edge below-right, lit face
     final ox = 11 - emblem[0].length ~/ 2, oy = 11 - emblem.length ~/ 2;
     for (var y = 0; y < emblem.length; y++) {
       for (var x = 0; x < emblem[y].length; x++) {
-        if (emblem[y][x] != '#') continue;
-        px(ox + x + 1, oy + y + 1, light);
+        if (emblem[y][x] == '#') px(ox + x + 1, oy + y + 1, deep);
       }
     }
     for (var y = 0; y < emblem.length; y++) {
       for (var x = 0; x < emblem[y].length; x++) {
-        if (emblem[y][x] == '#') px(ox + x, oy + y, dark);
+        if (emblem[y][x] == '#') px(ox + x, oy + y, lit);
       }
     }
   }

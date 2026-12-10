@@ -154,42 +154,12 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
         Widget? sheen;
         switch (ed) {
           case 'foil':
-            sheen = DecoratedBox(
-              decoration: BoxDecoration(
-                backgroundBlendMode: BlendMode.screen,
-                gradient: LinearGradient(
-                  begin: Alignment(-1.0 + shift, -1),
-                  end: Alignment(1.0 + shift, 1),
-                  colors: const [
-                    Color(0x00000000),
-                    Color(0x553D7BFF),
-                    Color(0x88BFE6FF),
-                    Color(0x553D7BFF),
-                    Color(0x00000000),
-                  ],
-                  stops: const [0.25, 0.42, 0.5, 0.58, 0.75],
-                ),
-              ),
-            );
+            // cold blue rings that swirl out from a point that follows the tilt
+            sheen = CustomPaint(painter: _FoilRings(v, tilt));
             break;
           case 'holo':
-            sheen = DecoratedBox(
-              decoration: BoxDecoration(
-                backgroundBlendMode: BlendMode.overlay,
-                gradient: LinearGradient(
-                  begin: Alignment(-1.0 + shift, -1 + tilt.dy),
-                  end: Alignment(1.0 + shift, 1 + tilt.dy),
-                  tileMode: TileMode.mirror,
-                  colors: const [
-                    Color(0xAAFF5C8A),
-                    Color(0xAAFFD84D),
-                    Color(0xAA5CFF9D),
-                    Color(0xAA4DC3FF),
-                    Color(0xAAB36BFF),
-                  ],
-                ),
-              ),
-            );
+            // a field of prism triangles, each catching a different colour
+            sheen = CustomPaint(painter: _HoloFacets(v, tilt));
             break;
           case 'gold':
             sheen = DecoratedBox(
@@ -245,6 +215,72 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
       },
     );
   }
+}
+
+class _FoilRings extends CustomPainter {
+  _FoilRings(this.t, this.tilt);
+  final double t;
+  final Offset tilt;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0x223D7BFF)..blendMode = BlendMode.screen);
+    final centre = Offset(size.width * (0.5 + tilt.dx * 0.4), size.height * (0.5 + tilt.dy * 0.4));
+    final step = size.shortestSide / 7;
+    final phase = (t * step * 2) % step;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..blendMode = BlendMode.screen;
+    for (var r = phase; r < size.longestSide * 1.2; r += step) {
+      final a = (1 - r / (size.longestSide * 1.2)).clamp(0.0, 1.0);
+      ring
+        ..strokeWidth = step * 0.18
+        ..color = Color.fromRGBO(200, 230, 255, 0.28 * a);
+      canvas.drawCircle(centre, r, ring);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _FoilRings old) => old.t != t || old.tilt != tilt;
+}
+
+class _HoloFacets extends CustomPainter {
+  _HoloFacets(this.t, this.tilt);
+  final double t;
+  final Offset tilt;
+
+  static const _cols = [
+    Color(0xFFFF9EC4), Color(0xFFFFE39E), Color(0xFFA8FFD0), Color(0xFF9ED8FF), Color(0xFFD1A8FF),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide / 3.2;
+    final h = s * 0.866;
+    final shift = t * 5 + tilt.dx * 3 + tilt.dy * 2;
+    final p = Paint()..blendMode = BlendMode.softLight;
+    var row = 0;
+    for (var y = -h; y < size.height + h; y += h, row++) {
+      var i = 0;
+      for (var x = -s + (row.isOdd ? s / 2 : 0); x < size.width + s; x += s / 2, i++) {
+        final up = (i + row).isEven;
+        final path = Path();
+        if (up) {
+          path..moveTo(x, y + h)..lineTo(x + s / 2, y)..lineTo(x + s, y + h);
+        } else {
+          path..moveTo(x, y)..lineTo(x + s, y)..lineTo(x + s / 2, y + h);
+        }
+        path.close();
+        final k = ((x + y) / s * 0.35 + shift + (up ? 0.5 : 0)) % _cols.length;
+        final a = _cols[k.floor() % _cols.length], b = _cols[(k.floor() + 1) % _cols.length];
+        p.color = Color.lerp(a, b, k - k.floor())!.withValues(alpha: 0.85);
+        canvas.drawPath(path, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HoloFacets old) => old.t != t || old.tilt != tilt;
 }
 
 class _Glitch extends CustomPainter {

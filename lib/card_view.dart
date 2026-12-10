@@ -443,7 +443,8 @@ class _CardViewState extends State<CardView> {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(cornerOf(c, 16)),
-        border: Border.all(color: alpha(c.main, 0.7)),
+        // a crisp card edge: dark outline, like a real card against a table
+        border: Border.all(color: alpha(Colors.black, 0.65), width: 1.5),
         boxShadow: [
           BoxShadow(
               color: alpha(c.main, 0.3), blurRadius: 50, offset: const Offset(0, 20))
@@ -468,9 +469,12 @@ class _CardViewState extends State<CardView> {
                    stops: const [0, 0.35, 0.36, 1],
                    colors: [alpha(Colors.white, 0.16), alpha(Colors.white, 0.04), Colors.transparent, alpha(Colors.black, 0.12)],
                  ),
+                 // the light rim just inside the edge, brightest along the top
                  border: Border(
-                   top: BorderSide(color: alpha(Colors.white, 0.35), width: 1),
-                   bottom: BorderSide(color: alpha(Colors.black, 0.35), width: 1.2),
+                   top: BorderSide(color: alpha(Colors.white, 0.45), width: 2),
+                   left: BorderSide(color: alpha(Colors.white, 0.28), width: 2),
+                   right: BorderSide(color: alpha(Colors.white, 0.16), width: 2),
+                   bottom: BorderSide(color: alpha(Colors.black, 0.3), width: 2),
                  ),
                ),
              ),
