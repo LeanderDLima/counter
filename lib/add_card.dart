@@ -1433,6 +1433,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _shakeSub = null;
       return;
     }
+    if (!store.flag('shakeRoll')) return;
     _shakeSub ??= accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((e) {
       final g = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
       if (g < 24) return;
@@ -1457,7 +1458,7 @@ class _AddCardPageState extends State<AddCardPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Feeling lucky?', style: ui(17, weight: FontWeight.w700, color: Colors.white)),
               const SizedBox(height: 2),
-              Text('Roll a random look, or shake your phone. Tap a part to keep it.',
+              Text(store.flag('shakeRoll') ? 'Roll a random look, or shake your phone. Tap a part to keep it.' : 'Roll a random look. Tap a part to keep it.',
                   style: ui(13, color: Pal.muted)),
             ]),
           ),

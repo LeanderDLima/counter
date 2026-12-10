@@ -248,8 +248,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void search({String? type}) => openSearch(context, store, _act, type: type);
 
+  /// Tabs switched off in Settings. Cards and Settings always stay.
+  Set<int> get _hiddenTabs => {
+        if (!store.flag('tabToday')) 0,
+        if (!store.flag('tabStats')) 3,
+      };
+
   @override
   Widget build(BuildContext context) {
+    // landed on a tab that's switched off: go to Cards instead
+    if (_hiddenTabs.contains(_tab)) _tab = 1;
     final pages = [
       TodayPage(store: store, onSearch: () => search(), onAdd: () => openAddCard(context, store)),
       CardsPage(store: store, act: _act, onSearch: search, onVault: openVault),
@@ -294,6 +302,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         bottomNavigationBar: _TabBar(
           index: _tab,
           accent: store.accent,
+          hidden: _hiddenTabs,
           onTap: (i) {
             haptic(store.flag('haptics'));
             if (i != _tab) sfx('tap');
@@ -324,10 +333,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.index, required this.onTap, required this.accent});
+  const _TabBar({required this.index, required this.onTap, required this.accent, this.hidden = const {}});
   final int index;
   final ValueChanged<int> onTap;
   final Color accent;
+
+  /// Tabs switched off in Settings (by their real index).
+  final Set<int> hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -350,6 +362,7 @@ class _TabBar extends StatelessWidget {
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++)
+                if (!hidden.contains(i))
                 Expanded(
                   child: Semantics(
                     button: true,
@@ -521,7 +534,7 @@ class _CardsPageState extends State<CardsPage> {
     sfx(_open != c.id ? 'open' : 'soft');
     final opening = _open != c.id;
     setState(() => _open = opening ? c.id : null);
-    if (opening) _used(c);
+    if (opening && store.flag('countOnOpen')) _used(c);
   }
 
   /// Counts a use, with a quick undo in case it was a mis-tap.
@@ -685,7 +698,7 @@ class _CardsPageState extends State<CardsPage> {
                       store: store,
                       cards: cards,
                       onOpen: (c) {
-                        _used(c);
+                        if (store.flag('countOnOpen')) _used(c);
                         openCard(context, store, c);
                       },
                       onLongPress: _actions,
@@ -738,7 +751,7 @@ class _CardsPageState extends State<CardsPage> {
                                   confirmDismiss: (dir) async {
                                     haptic(store.flag('haptics'));
                                     if (dir == DismissDirection.startToEnd) {
-                                      _used(c);
+                                      if (store.flag('countOnOpen')) _used(c);
                                       openCard(context, store, c);
                                     } else {
                                       _actions(c);

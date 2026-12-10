@@ -31,6 +31,14 @@ const iconToday = [
 ];
 
 const _paper = Color(0xFFFBF3E4);
+
+/// Receipt paper, as picked in Settings.
+Color paperOf(Store s) => const {
+      'white': Color(0xFFFFFFFF),
+      'pink': Color(0xFFFBE4EA),
+      'mint': Color(0xFFE3F5EA),
+    }[s.opt('paper')] ??
+    _paper;
 const _ink = Color(0xFF16141A);
 const _faded = Color(0xFF7A746B);
 
@@ -133,11 +141,13 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         due.add(_Line('${c.name} $what', days == 0 ? 'TODAY' : days == 1 ? 'TOMORROW' : 'IN ${days}D', card: c));
       }
     }
-    if (due.isNotEmpty) out['DUE & EXPIRING'] = due;
+    if (due.isNotEmpty && store.flag('todayDue')) out['DUE & EXPIRING'] = due;
 
     // this week: gym goals and stamp cards
     final week = <_Line>[];
-    final monday = today.subtract(Duration(days: now.weekday - 1));
+    // the week starts on Monday or Sunday, as set in Settings
+    final back = store.opt('weekStart') == 'sun' ? now.weekday % 7 : now.weekday - 1;
+    final monday = today.subtract(Duration(days: back));
     for (final c in store.activeCards) {
       if (c.type == 'member' && c.n('weekGoal') > 0) {
         final days = c.log
@@ -154,7 +164,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         if (left > 0) week.add(_Line(c.name, '${fmtNum(left)} PTS TO GO', card: c));
       }
     }
-    if (week.isNotEmpty) out['THIS WEEK'] = week;
+    if (week.isNotEmpty && store.flag('todayWeek')) out['THIS WEEK'] = week;
 
     // wallet totals
     final pts = store.activeCards.where((c) => c.type == 'points').fold<double>(0, (a, c) {
@@ -167,7 +177,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       if (gift > 0) _Line('Gift balances', aed(gift)),
       _Line('Cards', '${store.cards.length}'),
     ];
-    out['WALLET'] = wallet;
+    if (store.flag('todayWallet')) out['WALLET'] = wallet;
     return out;
   }
 
@@ -273,7 +283,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       Text('NO. ${now.year}${two(now.month)}${two(now.day)} · OFFLINE', style: m(18, color: _faded)),
       rule(),
     ];
-    if (sections.length == 1) {
+    if (sections.length <= (store.flag('todayWallet') ? 1 : 0)) {
       body.addAll([
         Center(child: Text('NOTHING ON TODAY.', style: m(24))),
         Center(child: Text('ENJOY IT.', style: m(20, color: _faded))),
@@ -286,7 +296,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       body.addAll(lines.map(line));
       body.add(rule());
     });
-    if (sug != null && sug.card.code.isNotEmpty) {
+    if (sug != null && sug.card.code.isNotEmpty && store.flag('todayNeed')) {
       body.addAll([
         Text('YOU\'LL PROBABLY NEED', style: pixel(9, color: _ink)),
         const SizedBox(height: 4),
@@ -305,7 +315,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             quiet: 4,
             hideNumber: store.flag('hideNumbers'),
             ink: _ink,
-            paper: _paper,
+            paper: paperOf(store),
           ),
         ),
         rule(),
@@ -319,7 +329,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
     return PhysicalShape(
       clipper: const _TornEdges(),
-      color: _paper,
+      color: paperOf(store),
       elevation: 6,
       shadowColor: Colors.black,
       child: Padding(

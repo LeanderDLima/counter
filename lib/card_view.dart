@@ -457,7 +457,7 @@ class _CardViewState extends State<CardView> {
         radius: cornerOf(c, 15),
         child: Stack(children: [
          // glossy plastic: a soft diagonal shine and a lit top edge
-         Positioned.fill(
+         if (store.flag('gloss')) Positioned.fill(
            child: IgnorePointer(
              child: DecoratedBox(
                decoration: BoxDecoration(
@@ -497,7 +497,7 @@ class _CardViewState extends State<CardView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: pixel(9, color: fg)),
-                    if (_embossed(c).isNotEmpty) ...[
+                    if (_embossed(c).isNotEmpty && store.flag('emboss')) ...[
                       const SizedBox(height: 10),
                       Row(children: [
                         Expanded(

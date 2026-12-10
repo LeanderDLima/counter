@@ -70,6 +70,6 @@ Future<void> maybeShowWhatsNew(BuildContext context, Store store) async {
   final seen = store.number('seenWhatsNew');
   if (seen >= whatsNewVersion) return;
   await store.put('seenWhatsNew', whatsNewVersion);
-  if (store.all.isEmpty || !context.mounted) return;
+  if (store.all.isEmpty || !store.flag('whatsNew') || !context.mounted) return;
   await showWhatsNew(context, store);
 }

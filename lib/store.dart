@@ -145,6 +145,19 @@ const defaultSettings = <String, Object>{
   'layout': 'data', // data | minimal | grid | stack
   'openSearch': true, // open the app straight into search, keyboard up
   'seenWhatsNew': 0, // last What's new sheet shown
+  'whatsNew': true, // show What's new after an update
+  'countOnOpen': true, // opening a card counts a visit (with undo)
+  'tabToday': true, // show the Today tab
+  'tabStats': true, // show the Stats tab
+  'todayDue': true, // Today receipt: due and expiring
+  'todayWeek': true, // Today receipt: this week
+  'todayWallet': true, // Today receipt: wallet totals
+  'todayNeed': true, // Today receipt: the card you'll probably need
+  'paper': 'cream', // receipt paper: cream | white | pink | mint
+  'gloss': true, // glossy plastic shine on cards
+  'emboss': true, // raised card number on cards
+  'shakeRoll': true, // shake the phone on LOOK to roll a random look
+  'weekStart': 'mon', // mon | sun
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'brightness': true,
   'awake': true,
