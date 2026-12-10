@@ -71,6 +71,20 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                         const SnackBar(content: Text('YOUR LAUNCHER DOESN\'T ALLOW PINNED SHORTCUTS')));
                   }
                 })),
+            item(Icons.widgets_outlined,
+                store.opt('widgetCard') == c.id ? 'Take off the home screen widget' : 'Show on the home screen widget',
+                () => go(() async {
+                  final on = store.opt('widgetCard') != c.id;
+                  await store.put('widgetCard', on ? c.id : '');
+                  await Launch.i.updateWidget(store);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(on
+                            ? 'ON THE WIDGET · LONG-PRESS YOUR HOME SCREEN → WIDGETS → COUNTER TO ADD IT'
+                            : 'THE WIDGET PICKS FOR YOU AGAIN')));
+                  }
+                }),
+                sub: 'Its barcode, right on your home screen'),
             item(Icons.nfc_rounded, 'Tap-to-open NFC tag', () => go(() => _nfc(context, c))),
             item(Icons.copy_rounded, 'Duplicate', () => go(() {
                   final d = c.copy();

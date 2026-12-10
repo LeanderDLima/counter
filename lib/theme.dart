@@ -176,6 +176,9 @@ bool clock24 = true;
 /// Set from settings: the currency label shown next to money.
 String currencyLabel = 'AED';
 
+/// Set from settings: the number under a barcode big (for cashiers) or small.
+bool bigCodeNumber = true;
+
 String clockLabel(DateTime d) {
   if (clock24) return '${two(d.hour)}:${two(d.minute)}';
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;

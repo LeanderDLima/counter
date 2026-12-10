@@ -1303,12 +1303,12 @@ class _CardViewState extends State<CardView> {
           Container(
             constraints: const BoxConstraints(minHeight: 44),
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pal.line))),
-            child: Row(children: [
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            // every value starts on the same line, long ones wrap under themselves
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Text(r[0], style: ui(14, color: Pal.muted))),
-              Flexible(
-                child: Text(r[1],
-                    textAlign: TextAlign.right,
-                    style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+              Expanded(
+                child: Text(r[1], style: ui(15, weight: FontWeight.w700, color: Colors.white)),
               ),
             ]),
           ),

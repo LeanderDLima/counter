@@ -150,6 +150,8 @@ const defaultSettings = <String, Object>{
   'simpleStart': true, // keep the add screen short for the first few cards
   'unlockEditions': true, // editions open as you show cards (off: all open)
   'konami': false, // the secret seal
+  'widgetCard': '', // the card on the home screen widget ('' = automatic)
+  'codeNumber': 'big', // the number under a barcode: big | small
   'autoBackup': false, // weekly .counter file into a folder you picked
   'autoBackupDir': '',
   'autoBackupAt': 0, // last automatic backup (ms)
@@ -398,6 +400,7 @@ class Store extends ChangeNotifier {
     CardItem.archiveHours = number('archiveHours');
     currencyLabel = opt('currency').trim().isEmpty ? 'AED' : opt('currency').trim();
     clock24 = flag('clock24');
+    bigCodeNumber = opt('codeNumber') != 'small';
     Perf.user.value = flag('calm');
   }
 

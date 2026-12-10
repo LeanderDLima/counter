@@ -257,6 +257,9 @@ class SettingsPage extends StatelessWidget {
                 _cycle('quiet', Icons.crop_free_rounded, amber, 'White border',
                     'Space around the barcode. Scanners need it to read',
                     const [8, 16, 24, 32], (v) => '$v PX'),
+                _cycle('codeNumber', Icons.pin_outlined, amber, 'Number under the code',
+                    'BIG: easy for a cashier to read and type. SMALL: the code gets the room. Tap it for full screen either way',
+                    const ['big', 'small'], (v) => v.toString().toUpperCase()),
               ]),
 
               _section('PRIVACY'),

@@ -180,10 +180,11 @@ class _BarcodeViewState extends State<BarcodeView> {
               imageFilter: dui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
               // in a clear typewriter face, in groups of four, so a cashier
               // can read it off and type it in
-              child: Text(groupedCode(widget.code),
+              child: Text(bigCodeNumber ? groupedCode(widget.code) : widget.code,
                   textAlign: TextAlign.center,
-                  style: mono(widget.numberSize * 1.7,
-                      color: widget.ink, spacing: 1.5, height: 1.0)),
+                  style: bigCodeNumber
+                      ? mono(widget.numberSize * 1.7, color: widget.ink, spacing: 1.5, height: 1.0)
+                      : pixel(widget.numberSize * 0.75, color: widget.ink, spacing: 2)),
             ),
           ),
         ],

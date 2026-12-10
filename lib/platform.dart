@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:barcode_widget/barcode_widget.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'store.dart';
 import 'summary.dart';
+import 'widgets.dart';
 
 /// Links into the app: counter://search, counter://scan, counter://add,
 /// counter://card/<id>. They come from app-icon shortcuts, the quick settings
@@ -79,7 +85,9 @@ class Launch {
       final p = await SharedPreferences.getInstance();
       final next = s.upcomingTickets.isNotEmpty ? s.upcomingTickets.first : null;
       final top = s.sortedByUse(s.activeCards);
-      final c = next ?? (top.isNotEmpty ? top.first : null);
+      // a card you put on the widget yourself wins; then a ticket; then your top card
+      final pinned = s.opt('widgetCard').isEmpty ? null : s.byId(s.opt('widgetCard'));
+      final c = pinned ?? next ?? (top.isNotEmpty ? top.first : null);
       await p.setString('widget_title', c == null ? 'COUNTER' : c.name);
       await p.setString(
           'widget_line',
@@ -88,6 +96,16 @@ class Launch {
               : '${next != null ? 'UP NEXT · ' : ''}${summaryOf(c)}');
       await p.setString('widget_id', c?.id ?? '');
       await p.setInt('widget_color', c?.color ?? s.accent.toARGB32());
+      // the barcode itself, drawn here and saved as a picture the widget shows
+      final png = c == null || c.code.trim().isEmpty ? null : await barcodePng(c.code, c.format);
+      final dir = await getApplicationSupportDirectory();
+      final f = File('${dir.path}/widget_code.png');
+      if (png != null) {
+        await f.writeAsBytes(png, flush: true);
+        await p.setString('widget_code', f.path);
+      } else {
+        await p.setString('widget_code', '');
+      }
       await _ch.invokeMethod<void>('widget');
     } catch (_) {}
   }
@@ -108,5 +126,29 @@ class PlatformSync {
       Launch.i.setShortcuts(store.sortedByUse(store.activeCards));
       Launch.i.updateWidget(store);
     });
+  }
+}
+
+
+/// A barcode as a PNG: black on white with a quiet border, for the widget.
+Future<Uint8List?> barcodePng(String code, String format) async {
+  try {
+    final square = isSquare(format);
+    final w = square ? 300.0 : 560.0, h = square ? 300.0 : 170.0;
+    const pad = 24.0;
+    final rec = ui.PictureRecorder();
+    final cv = Canvas(rec);
+    cv.drawRect(const Rect.fromLTWH(0, 0, 10000, 10000), Paint()..color = Colors.white);
+    final ink = Paint()..color = Colors.black;
+    for (final e in barcodeFor(format).make(code, width: w, height: h, drawText: false)) {
+      if (e is BarcodeBar && e.black) {
+        cv.drawRect(Rect.fromLTWH(e.left + pad, e.top + pad, e.width, e.height), ink);
+      }
+    }
+    final img = await rec.endRecording().toImage((w + pad * 2).toInt(), (h + pad * 2).toInt());
+    final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+    return bd?.buffer.asUint8List();
+  } catch (_) {
+    return null;
   }
 }
