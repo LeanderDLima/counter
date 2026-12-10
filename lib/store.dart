@@ -148,7 +148,8 @@ const defaultSettings = <String, Object>{
   'whatsNew': true, // show What's new after an update
   'countOnOpen': true, // opening a card counts a visit (with undo)
   'simpleStart': true, // keep the add screen short for the first few cards
-  'unlockEditions': true, // editions open as you show cards (off: all open)
+  'unlockEditions': false, // on: editions open as you show cards. Off (default): all open
+  'editionsOpenOnce': false, // one-time: everything unlocked for existing installs
   'konami': false, // the secret seal
   'widgetCard': '', // the card on the home screen widget ('' = automatic)
   'codeNumber': 'big', // the number under a barcode: big | small
@@ -339,6 +340,11 @@ class Store extends ChangeNotifier {
         if (s.settings['searchFirstOnce'] != true) {
           s.settings['openSearch'] = true;
           s.settings['searchFirstOnce'] = true;
+        }
+        // every look is open from the start; earning editions is opt-in now
+        if (s.settings['editionsOpenOnce'] != true) {
+          s.settings['unlockEditions'] = false;
+          s.settings['editionsOpenOnce'] = true;
         }
       } catch (_) {}
     }

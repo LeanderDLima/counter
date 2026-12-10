@@ -28,7 +28,7 @@ building anything big.
 - Undo bars now go away on their own after 5 seconds.
 - Edit card: one Save button instead of two on the last step.
 - Tickets: the punched holes stay holes when the ticket tilts (the thick edge and shine no longer fill them).
-- Earn editions: foil opens after 3 shows at the counter, then holo (10), polychrome (20), gold (35), negative (50) and glitch (75). Locked ones show how many to go. Cards that already have one keep it. Turn off in Settings → Cards.
+- (Now off by default: every edition is open from the start. Turn on Settings → Cards → Earn editions for the game.) Earn editions: foil opens after 3 shows at the counter, then holo (10), polychrome (20), gold (35), negative (50) and glitch (75). Locked ones show how many to go. Cards that already have one keep it. Turn off in Settings → Cards.
 - Monthly statement: last month as a long receipt (times shown, most used, busiest day, gift card spend, nights out). On Today in the first week of the month, always in Stats, or /statement.
 - A secret. ↑↑↓↓←→←→BA.
 - The preview while editing is the same shape as the real card (or ticket), and stickers grow and shrink with the card, so they sit in the same spot everywhere.

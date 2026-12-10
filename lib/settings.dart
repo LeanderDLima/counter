@@ -215,7 +215,7 @@ class SettingsPage extends StatelessWidget {
                 _toggle('countOnOpen', Icons.exposure_plus_1_rounded, Pal.ink, 'Count when opened',
                     'Opening a card counts a visit. Undo is always there'),
                 _toggle('unlockEditions', Icons.lock_open_rounded, Pal.ink, 'Earn editions',
-                    'Foil, holo, gold and the rest open as you show cards. Off: all open now'),
+                    'A little game: editions unlock as you show cards. Off: everything is open'),
                 _toggle('gloss', Icons.auto_awesome_outlined, Pal.ink, 'Glossy plastic',
                     'A soft shine across every card'),
                 _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
