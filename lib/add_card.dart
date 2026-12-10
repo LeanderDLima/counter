@@ -1476,7 +1476,10 @@ class _AddCardPageState extends State<AddCardPage> {
       if (!_keep.contains('PATTERN')) _pattern = pick(cardPatterns);
       if (!_keep.contains('FINISH')) _finish = pick(cardFinishes);
       if (!_keep.contains('FONT')) _font = pick(cardFonts);
-      if (!_keep.contains('SHINE')) _edition = r.nextDouble() < 0.35 ? 'base' : pick(cardEditions);
+      if (!_keep.contains('SHINE')) {
+        final open = cardEditions.where((e) => showsToUnlock(store, e) == 0 || e == _edition).toList();
+        _edition = r.nextDouble() < 0.35 ? 'base' : pick(open);
+      }
       if (!_keep.contains('SEAL')) _seal = r.nextDouble() < 0.4 ? 'none' : pick(cardSeals);
       if (!_keep.contains('STICKERS')) {
         final n = r.nextInt(3);
@@ -1672,7 +1675,7 @@ class _AddCardPageState extends State<AddCardPage> {
         _choice('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v)),
         _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
         _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
-        _choice('EDITION · THE SHINE', cardEditions, _edition, (v) => setState(() => _edition = v)),
+        _editionPicker(),
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Text(editionBlurb[_edition] ?? '', style: ui(13, color: Pal.muted)),
@@ -1682,7 +1685,7 @@ class _AddCardPageState extends State<AddCardPage> {
           Text('PRESSED INTO THE WAX', style: pixel(11, color: Pal.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final em in sealEmblems.keys)
+            for (final em in sealEmblems.keys.where((k) => k != 'pad' || store.flag('konami') || _sealEmblem == 'pad'))
               GestureDetector(
                 onTap: () => setState(() => _sealEmblem = em),
                 child: AnimatedContainer(
@@ -1988,6 +1991,63 @@ class _AddCardPageState extends State<AddCardPage> {
             ]),
           ]),
         ),
+      ]),
+    );
+  }
+
+  /// Editions you've earned, and the rest with how many shows they need.
+  Widget _editionPicker() {
+    final total = totalShows(store);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text('EDITION · THE SHINE', style: pixel(11, color: Pal.muted)),
+          const Spacer(),
+          if (store.flag('unlockEditions'))
+            Text('$total SHOWN', style: pixel(9, color: Pal.faint)),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final v in cardEditions)
+            Builder(builder: (context) {
+              // a card that already has an edition keeps it, earned or not
+              final left = v == _edition ? 0 : showsToUnlock(store, v);
+              final on = v == _edition;
+              return GestureDetector(
+                onTap: () {
+                  if (left > 0) {
+                    HapticFeedback.heavyImpact();
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(
+                          duration: const Duration(seconds: 3),
+                          content: Text('${v.toUpperCase()} OPENS AFTER $left MORE SHOWS AT THE COUNTER')));
+                    return;
+                  }
+                  haptic(store.flag('haptics'));
+                  setState(() => _edition = v);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: on ? _main : Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: on ? _main : Pal.line),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (left > 0) ...[
+                      const Icon(Icons.lock_rounded, size: 12, color: Pal.faint),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(left > 0 ? '${v.toUpperCase()} · $left' : v.toUpperCase(),
+                        style: pixel(9, color: on ? onColor(_main) : (left > 0 ? Pal.faint : Pal.ink))),
+                  ]),
+                ),
+              );
+            }),
+        ]),
       ]),
     );
   }

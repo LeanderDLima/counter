@@ -3,6 +3,7 @@ import 'dart:ui' as dui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'konami.dart';
 import 'pixel.dart';
 import 'sounds.dart';
 import 'store.dart';
@@ -142,6 +143,7 @@ class _SearchPageState extends State<SearchPage>
       _Cmd('Encrypted backup', '/backup', () => widget.act.command('backup')),
       _Cmd('Restore a backup', '/restore', () => widget.act.command('restore')),
       _Cmd('Import from Catima or a wallet pass', '/import', () => widget.act.command('import')),
+      _Cmd('Monthly statement', '/statement', () => widget.act.command('statement')),
       _Cmd('1-bit mode', '/1bit', () => widget.act.command('ultra')),
       _Cmd('1-bit mode', '/ultra', () => widget.act.command('ultra')),
       _Cmd('Grid view', '/grid', () => s.put('layout', 'grid')),
@@ -254,8 +256,14 @@ class _SearchPageState extends State<SearchPage>
                       child: TextField(
                         controller: _q,
                         focusNode: _focus,
-                        onChanged: (_) {
+                        onChanged: (v) {
                           sfx('key');
+                          if (isKonami(v)) {
+                            _q.clear();
+                            Navigator.of(context).pop();
+                            WidgetsBinding.instance.addPostFrameCallback((_) => widget.act.command('konami'));
+                            return;
+                          }
                           setState(() {});
                         },
                         textInputAction: TextInputAction.search,

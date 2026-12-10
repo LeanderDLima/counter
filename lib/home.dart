@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'add_card.dart';
 import 'autobackup.dart';
 import 'bulk.dart';
+import 'editions.dart';
+import 'konami.dart';
+import 'statement.dart';
 import 'backup.dart';
 import 'card_menu.dart';
 import 'demo.dart';
@@ -126,6 +129,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         break;
       case 'ultra':
         store.put('ultra', true);
+        break;
+      case 'konami':
+        playKonami(context, store);
+        break;
+      case 'statement':
+        openStatement(context, store);
         break;
     }
   }
@@ -550,7 +559,22 @@ class _CardsPageState extends State<CardsPage> {
 
   /// Counts a use, with a quick undo in case it was a mis-tap.
   void _used(CardItem c) {
+    final before = totalShows(store);
     store.markUsed(c);
+    final earned = store.flag('unlockEditions') ? editionEarned(before, before + 1) : null;
+    if (earned != null) {
+      // a new edition: this beats the usual "counted" bar
+      HapticFeedback.heavyImpact();
+      sfx('stamp');
+      final m = ScaffoldMessenger.of(context);
+      m.hideCurrentSnackBar();
+      final bar = m.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Text('NEW EDITION UNLOCKED · ${earned.toUpperCase()} · TRY IT IN EDIT → LOOK'),
+      ));
+      Timer(const Duration(seconds: 5), bar.close);
+      return;
+    }
     final m = ScaffoldMessenger.of(context);
     m.hideCurrentSnackBar();
     final bar = m.showSnackBar(SnackBar(

@@ -15,6 +15,29 @@ import 'theme.dart';
 
 const cardEditions = <String>['base', 'foil', 'holo', 'poly', 'negative', 'gold', 'glitch'];
 
+/// Editions are earned: every time you show a card counts. Turn this off in
+/// Settings → Cards to have them all from the start.
+const editionUnlock = <String, int>{
+  'base': 0, 'foil': 3, 'holo': 10, 'poly': 20, 'gold': 35, 'negative': 50, 'glitch': 75,
+};
+
+int totalShows(Store s) => s.all.fold(0, (a, c) => a + c.uses);
+
+/// How many more shows until [e] opens, or 0 if it's yours already.
+int showsToUnlock(Store s, String e) {
+  if (!s.flag('unlockEditions')) return 0;
+  final left = (editionUnlock[e] ?? 0) - totalShows(s);
+  return left > 0 ? left : 0;
+}
+
+/// The edition just earned by going from [before] to [after] shows, if any.
+String? editionEarned(int before, int after) {
+  for (final e in editionUnlock.entries) {
+    if (e.value > 0 && before < e.value && after >= e.value) return e.key;
+  }
+  return null;
+}
+
 const editionBlurb = <String, String>{
   'base': 'No shine',
   'foil': 'Cold blue sheen that slides as you tilt',

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'statement.dart';
 import 'store.dart';
+import 'today.dart';
 import 'theme.dart';
 import 'types.dart';
 import 'widgets.dart';
@@ -69,6 +71,23 @@ class _StatsPageState extends State<StatsPage> {
               Text('COUNTED ON THIS PHONE · NEVER UPLOADED',
                   style: pixel(9, color: Pal.muted)),
               const SizedBox(height: 16),
+              // last month as a long receipt
+              Pressable(
+                onTap: () => openStatement(context, store),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: paperOf(store), borderRadius: BorderRadius.circular(18)),
+                  child: Row(children: [
+                    const Icon(Icons.receipt_long_rounded, color: Color(0xFF16141A)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text('MONTHLY STATEMENT', style: mono(24, color: const Color(0xFF16141A))),
+                    ),
+                    Text('OPEN >', style: mono(20, color: const Color(0xFF16141A))),
+                  ]),
+                ),
+              ),
               if (store.flag('measure'))
                 Panel(
                   tag: 'S-00',

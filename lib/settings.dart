@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'autobackup.dart';
 import 'backup.dart';
+import 'konami.dart';
 import 'layouts.dart';
 import 'lock.dart';
 import 'platform.dart';
@@ -223,6 +224,8 @@ class SettingsPage extends StatelessWidget {
               _group([
                 _toggle('countOnOpen', Icons.exposure_plus_1_rounded, Pal.ink, 'Count when opened',
                     'Opening a card counts a visit. Undo is always there'),
+                _toggle('unlockEditions', Icons.lock_open_rounded, Pal.ink, 'Earn editions',
+                    'Foil, holo, gold and the rest open as you show cards. Off: all open now'),
                 _toggle('simpleStart', Icons.spa_outlined, Pal.ink, 'Simple at first',
                     'Until you have three cards, the extra looks wait behind MORE LOOKS'),
                 _toggle('gloss', Icons.auto_awesome_outlined, Pal.ink, 'Glossy plastic',
@@ -517,8 +520,10 @@ class SettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               Center(
-                  child: PixelArt(avatars[store.avatar % avatars.length],
-                      size: 28, ink: Pal.faint)),
+                  child: KonamiPad(
+                      store: store,
+                      child: PixelArt(avatars[store.avatar % avatars.length],
+                          size: 28, ink: Pal.faint))),
               const SizedBox(height: 8),
               Text('COUNTER 1.0 · OPEN SOURCE · GPL-3.0',
                   textAlign: TextAlign.center, style: pixel(9, color: Pal.faint)),

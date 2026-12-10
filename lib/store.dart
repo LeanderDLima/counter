@@ -148,6 +148,8 @@ const defaultSettings = <String, Object>{
   'whatsNew': true, // show What's new after an update
   'countOnOpen': true, // opening a card counts a visit (with undo)
   'simpleStart': true, // keep the add screen short for the first few cards
+  'unlockEditions': true, // editions open as you show cards (off: all open)
+  'konami': false, // the secret seal
   'autoBackup': false, // weekly .counter file into a folder you picked
   'autoBackupDir': '',
   'autoBackupAt': 0, // last automatic backup (ms)

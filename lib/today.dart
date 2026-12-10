@@ -9,6 +9,7 @@ import 'extras.dart';
 import 'fullscreen.dart';
 import 'perf.dart';
 import 'seats.dart';
+import 'statement.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -318,6 +319,23 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             hideNumber: store.flag('hideNumbers'),
             ink: _ink,
             paper: paperOf(store),
+          ),
+        ),
+        rule(),
+      ]);
+    }
+    if (statementReady(store)) {
+      // the first week of a month: last month's statement is waiting
+      body.addAll([
+        GestureDetector(
+          onTap: () => openStatement(context, store),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+            decoration: BoxDecoration(border: Border.all(color: _ink, width: 2)),
+            child: Row(children: [
+              Expanded(child: Text('LAST MONTH\'S STATEMENT IS READY', style: m(19))),
+              Text('OPEN >', style: m(19)),
+            ]),
           ),
         ),
         rule(),

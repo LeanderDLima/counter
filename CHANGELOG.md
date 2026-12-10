@@ -36,6 +36,9 @@ building anything big.
 - Undo bars now go away on their own after 5 seconds.
 - Edit card: one Save button instead of two on the last step.
 - Tickets: the punched holes stay holes when the ticket tilts (the thick edge and shine no longer fill them).
+- Earn editions: foil opens after 3 shows at the counter, then holo (10), polychrome (20), gold (35), negative (50) and glitch (75). Locked ones show how many to go. Cards that already have one keep it. Turn off in Settings → Cards.
+- Monthly statement: last month as a long receipt (times shown, most used, busiest day, gift card spend, nights out). On Today in the first week of the month, always in Stats, or /statement.
+- A secret. ↑↑↓↓←→←→BA.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 
