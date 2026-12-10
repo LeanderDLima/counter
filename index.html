@@ -184,10 +184,9 @@ body.printing { overflow: hidden; }
 .tcard .holo { position: absolute; inset: 0; mix-blend-mode: color-dodge; opacity: .14;
   background: repeating-linear-gradient(115deg, #cfd6e0 0 9%, #9fd8e6 9% 18%, #c9c0e8 18% 27%); background-size: 300% 300%;
   -webkit-mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; }
-.tcard .foil { position: absolute; inset: -30%; mix-blend-mode: screen; opacity: .32;
-  background: repeating-radial-gradient(circle at var(--sx,50%) var(--sy,50%), rgba(90,150,255,0) 0 14px, rgba(90,150,255,.55) 18px, rgba(200,225,255,.65) 21px, rgba(90,150,255,0) 26px);
-  -webkit-mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; mask: repeating-conic-gradient(#000 0 25%, transparent 0 50%) 0 0/4px 4px; }
-.tcard .foiltint { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(70,110,200,.18), rgba(20,30,60,0) 60%, rgba(120,170,255,.12)); mix-blend-mode: screen; }
+.tcard .foil { position: absolute; inset: 0; mix-blend-mode: screen;
+  background: linear-gradient(115deg, rgba(207,227,255,0) calc(var(--sx,50%) - 30%), rgba(207,227,255,.28) calc(var(--sx,50%) - 9%), rgba(242,248,255,.6) var(--sx,50%), rgba(207,227,255,.28) calc(var(--sx,50%) + 9%), rgba(207,227,255,0) calc(var(--sx,50%) + 30%)); }
+.tcard .foiltint { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(61,123,255,.25), rgba(156,196,255,.1) 50%, rgba(61,123,255,.22)); mix-blend-mode: screen; }
 .tcard .shine { position: absolute; inset: 0; background: radial-gradient(circle at var(--sx,50%) var(--sy,50%), rgba(255,255,255,.18), transparent 42%); }
 .tcard .gloss { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(135deg, rgba(255,255,255,.14), rgba(255,255,255,.03) 35%, transparent 36%, rgba(0,0,0,.16));
