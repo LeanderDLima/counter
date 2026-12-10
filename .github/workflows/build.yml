@@ -87,6 +87,22 @@ jobs:
             --title "COUNTER 1.0 (build ${{ github.run_number }})" \
             --notes "COUNTER.apk is the app. COUNTER-DEV.apk is a separate test app with sample cards already filled in; it installs next to COUNTER and never touches your real cards. On your phone: tap the file to download, open it, and allow installing from your browser when asked."
 
+      # Test builds from the check branch: published as a pre-release so they're easy
+      # to try, but never marked latest, so the website's Download stays on stable.
+      - name: Publish test build as a pre-release
+        if: github.ref == 'refs/heads/check'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # keep only the two newest test builds
+          for t in $(gh api "repos/${{ github.repository }}/releases?per_page=50" -q '[.[] | select(.prerelease)] | .[1:] | .[].tag_name'); do
+            gh release delete "$t" --cleanup-tag -y || true
+          done
+          TAG="test-${{ github.run_number }}"
+          gh release create "$TAG" COUNTER.apk COUNTER-DEV.apk --prerelease --target "${{ github.sha }}" \
+            --title "COUNTER test build ${{ github.run_number }}" \
+            --notes "Pre-release: the newest changes, not yet stable, so expect the odd rough edge. See CHANGELOG.md for what's in it. If you want the stable app, use the release marked Latest. COUNTER-DEV.apk is the separate test app with sample cards."
+
   shots:
     if: github.ref == 'refs/heads/shots'
     runs-on: ubuntu-latest
