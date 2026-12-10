@@ -83,9 +83,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" COUNTER.apk COUNTER-DEV.apk --latest \
-            --title "COUNTER 1.0 (build ${{ github.run_number }})" \
-            --notes "COUNTER.apk is the app. COUNTER-DEV.apk is a separate test app with sample cards already filled in; it installs next to COUNTER and never touches your real cards. On your phone: tap the file to download, open it, and allow installing from your browser when asked."
+          # stable releases carry only the real app; the DEV app lives on test pre-releases
+          gh release create "$TAG" COUNTER.apk --latest \
+            --title "COUNTER 1.0.${{ github.run_number }}" \
+            --notes "Download COUNTER.apk below. On your phone: tap it, open it, and allow installing from your browser when asked. See CHANGELOG.md for what's new."
 
       # Test builds from the check branch: published as a pre-release so they're easy
       # to try, but never marked latest, so the website's Download stays on stable.
@@ -94,8 +95,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # keep only the two newest test builds
-          for t in $(gh api "repos/${{ github.repository }}/releases?per_page=50" -q '[.[] | select(.prerelease)] | .[1:] | .[].tag_name'); do
+          # keep only the two newest test builds (older stable releases are left alone)
+          for t in $(gh api "repos/${{ github.repository }}/releases?per_page=50" -q '[.[] | select(.prerelease and (.tag_name | startswith("test-")))] | .[1:] | .[].tag_name'); do
             gh release delete "$t" --cleanup-tag -y || true
           done
           TAG="test-${{ github.run_number }}"
