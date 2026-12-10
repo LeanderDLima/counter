@@ -35,6 +35,7 @@ building anything big.
 - Details: values all start on the same line; long ones like a venue wrap neatly.
 - Home screen widget shows the barcode. Pick its card from the card's menu.
 - Tap phones to share a card (NFC): from the card's menu. While the sheet is open your phone acts like an NFC tag holding the card; the other phone needs COUNTER, NFC on and its screen unlocked. The QR code is one tap away if it doesn't work.
+- Corners (round, soft, sharp) now work on tickets too: the ticket page, the Tickets list and the small ticket stubs.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

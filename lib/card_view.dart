@@ -243,10 +243,10 @@ class _CardViewState extends State<CardView> {
                   if (c.type == 'ticket')
                     TiltCard(
                         enabled: store.flag('tilt') && store.flag('motion'),
-                        radius: 26,
+                        radius: cornerOf(c, 26),
                         edge: c.main,
                         depth: 6,
-                        clipper: const TicketClipper(notchY: 179),
+                        clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                         child: _stub(c))
                   else ...[
                     GestureDetector(
@@ -1076,18 +1076,18 @@ class _CardViewState extends State<CardView> {
       ],
     );
     return ClipPath(
-      clipper: const TicketClipper(notchY: 179),
+      clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
       child: Column(children: [
         SizedBox(
           height: 170,
           child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 26))),
             child: CardSurface(
               card: c,
               store: store,
               radius: 0,
               // the gold rim follows the ticket's rounded top
-              corners: const BorderRadius.vertical(top: Radius.circular(26)),
+              corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 26))),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1141,7 +1141,7 @@ class _CardViewState extends State<CardView> {
           padding: const EdgeInsets.fromLTRB(14, 6, 16, 16),
           decoration: BoxDecoration(
             color: paper,
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(cornerOf(c, 26))),
           ),
           child: !hasCode
               ? info

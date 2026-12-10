@@ -187,7 +187,7 @@ class _Stub extends StatelessWidget {
     return Pressable(
       onTap: () => openCard(context, store, c),
       child: ClipPath(
-      clipper: const TicketClipper(notchY: 157, radius: 24, notch: 9),
+      clipper: TicketClipper(notchY: 157, radius: cornerOf(c, 24), notch: 9),
       child: Column(children: [
         SizedBox(
           height: 150,
@@ -295,7 +295,7 @@ class _MiniStub extends StatelessWidget {
           width: (MediaQuery.of(context).size.width - 42) / 2,
           height: 150,
           child: ClipPath(
-            clipper: const TicketClipper(notchY: 104, radius: 16, notch: 7),
+            clipper: TicketClipper(notchY: 104, radius: cornerOf(c, 16), notch: 7),
             child: Column(children: [
               SizedBox(
                 height: 104,
