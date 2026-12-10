@@ -170,7 +170,7 @@ class FilesPanel extends StatelessWidget {
             x.data['files'] = l;
           });
         },
-        child: Tag('+ ADD', color: store.accent),
+        child: Tag('+ ADD', color: store.tint),
       ),
       child: files.isEmpty
           ? Text('Keep the confirmation email, a PDF or a screenshot with this card. Stored only on this phone.',

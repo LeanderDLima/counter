@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'autobackup.dart';
 import 'backup.dart';
+import 'konami.dart';
+import 'demo.dart' show kDev;
+import 'onboarding.dart' show LogoPainter;
+import 'layouts.dart';
 import 'lock.dart';
+import 'platform.dart';
 import 'printout.dart';
+import 'whatsnew.dart';
 import 'reminders.dart';
 import 'pixel.dart';
 import 'search.dart';
@@ -17,9 +25,14 @@ class SettingsPage extends StatelessWidget {
   final Store store;
   final SearchActions act;
 
+  // more air between sections, and the section name in your accent
   Widget _section(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(6, 26, 6, 10),
-        child: Text(t, style: pixel(10, color: Pal.muted)),
+        padding: const EdgeInsets.fromLTRB(6, 34, 6, 12),
+        child: Row(children: [
+          Container(width: 6, height: 6, color: store.tint),
+          const SizedBox(width: 8),
+          Text(t, style: pixel(10, color: Pal.muted)),
+        ]),
       );
 
   Widget _group(List<Widget> rows) => Container(
@@ -33,19 +46,20 @@ class SettingsPage extends StatelessWidget {
           child: Column(children: [
             for (var i = 0; i < rows.length; i++) ...[
               if (i > 0)
-                const Divider(height: 1, thickness: 1, color: Pal.line, indent: 62),
+                const Divider(height: 1, thickness: 1, color: Pal.line, indent: 70),
               rows[i],
             ],
           ]),
         ),
       );
 
+  // every settings icon follows your accent (made readable if it's too dark)
   Widget _icon(IconData i, Color c) => Container(
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-            color: alpha(c, 0.14), borderRadius: BorderRadius.circular(10)),
-        child: Icon(i, size: 19, color: c),
+            color: alpha(store.tint, 0.14), borderRadius: BorderRadius.circular(12)),
+        child: Icon(i, size: 20, color: store.tint),
       );
 
   Widget _row(IconData icon, Color col, String title, String sub,
@@ -53,10 +67,10 @@ class SettingsPage extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         child: Row(children: [
           _icon(icon, col),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,35 +156,10 @@ class SettingsPage extends StatelessWidget {
               Text('Settings',
                   style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
               const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F1A14),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: alpha(Pal.good, 0.35)),
-                ),
-                child: Row(children: [
-                  _icon(Icons.shield_outlined, Pal.good),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Private by design',
-                            style: ui(16, weight: FontWeight.w800, color: Colors.white)),
-                        const SizedBox(height: 3),
-                        Text('INTERNET PERMISSION: NONE · 0 TRACKERS',
-                            style: pixel(8, color: Pal.good)),
-                      ],
-                    ),
-                  ),
-                ]),
-              ),
-
               _section('YOUR MEMBER CARD'),
               MemberCard(
                 p: MemberProfile(
-                  color: store.accent,
+                  color: store.tint,
                   name: store.memberName,
                   signature: store.signature,
                   since: store.memberSince == 0
@@ -197,16 +186,10 @@ class SettingsPage extends StatelessWidget {
 
               _section('VIEW'),
               _group([
-                _cycle('layout', Icons.grid_view_rounded, Pal.ink, 'Home layout',
-                    'Data shows everything · Minimal is colour and name · Grid · Wallet stack',
-                    const ['data', 'minimal', 'grid', 'stack'], (v) => v.toString().toUpperCase()),
-                _toggle('ultra', Icons.contrast_rounded, Pal.ink, 'Ultra minimal',
-                    'Black and white, retro, only what you need'),
-                _cycle('saver', Icons.battery_saver_outlined, Pal.ink, 'Battery saver',
-                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
-                    (v) => v.toString().toUpperCase()),
-                _toggle('hz120', Icons.speed_rounded, Pal.ink, 'Force 120 Hz',
-                    'Smoothest, but warmer. Off lets your phone choose'),
+                LayoutPicker(store: store),
+                VisualsPicker(store: store),
+                _toggle('ultra', Icons.contrast_rounded, Pal.ink, '1-bit',
+                    'The whole app in black and white, no frills. Just your cards and codes'),
                 _cycle('memberEdition', Icons.auto_awesome_motion_outlined, Pal.ink, 'Member card shine',
                     'Balatro-style editions for your own card', cardEditions,
                     (v) => v.toString().toUpperCase()),
@@ -214,6 +197,38 @@ class SettingsPage extends StatelessWidget {
                     'Suggests the card you usually need around now, at the top'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
                     'The app opens straight into search with the keyboard up'),
+              ]),
+
+              _section('LOOK & FEEL'),
+              _group([
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: ColorWheel(
+                    value: store.accent,
+                    size: 150,
+                    compact: true,
+                    onChanged: store.setAccent,
+                  ),
+                ),
+              ]),
+
+              _section('CARDS'),
+              _group([
+                _toggle('countOnOpen', Icons.exposure_plus_1_rounded, Pal.ink, 'Count when opened',
+                    'Opening a card counts a visit. Undo is always there'),
+                _toggle('unlockEditions', Icons.lock_open_rounded, Pal.ink, 'Earn editions',
+                    'A little game: editions unlock as you show cards. Off: everything is open'),
+                _toggle('gloss', Icons.auto_awesome_outlined, Pal.ink, 'Glossy plastic',
+                    'A soft shine across every card'),
+                _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
+                    'The card number pressed into the plastic, like a bank card'),
+                _toggle('confirmDelete', Icons.delete_outline_rounded, Pal.ink, 'Ask before deleting',
+                    'Undo works either way'),
+                _cycle('archiveHours', Icons.history_rounded, Pal.ink, 'File tickets away',
+                    'How long after the start a ticket moves to past', const [2, 6, 12, 24],
+                    (v) => '${v}H'),
+                _toggle('scrapbook', Icons.photo_album_outlined, Pal.ink, 'Scrapbook',
+                    'Past tickets as a grid of stubs'),
               ]),
 
               _section('AT THE COUNTER'),
@@ -227,9 +242,12 @@ class SettingsPage extends StatelessWidget {
                 _cycle('rotate', Icons.screen_rotation_alt_rounded, amber, 'Rotate barcode',
                     'Turns long barcodes sideways so they are bigger', const ['off', 'on'],
                     (v) => v.toString().toUpperCase()),
-                _cycle('quiet', Icons.crop_free_rounded, amber, 'Quiet zone',
-                    'White margin around the barcode. Scanners need it',
+                _cycle('quiet', Icons.crop_free_rounded, amber, 'White border',
+                    'Space around the barcode. Scanners need it to read',
                     const [8, 16, 24, 32], (v) => '$v PX'),
+                _cycle('codeNumber', Icons.pin_outlined, amber, 'Number under the code',
+                    'BIG: easy for a cashier to read and type. SMALL: the code gets the room. Tap it for full screen either way',
+                    const ['big', 'small'], (v) => v.toString().toUpperCase()),
               ]),
 
               _section('PRIVACY'),
@@ -274,53 +292,37 @@ class SettingsPage extends StatelessWidget {
                 }),
                 _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
                     'Blur card numbers until you tap them'),
-              ]),
-
-              _section('LOOK & FEEL'),
-              _group([
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: ColorWheel(
-                    value: store.accent,
-                    size: 150,
-                    compact: true,
-                    onChanged: store.setAccent,
-                  ),
-                ),
-                _toggle('motion', Icons.animation_rounded, violet, 'Animations',
-                    'Drifting gradients, springs and transitions'),
-                _toggle('blur', Icons.blur_on_rounded, violet, 'Blur',
-                    'Behind search, and on cards that are not open'),
-                _toggle('dither', Icons.grain_rounded, violet, 'Pixel dither',
-                    'A fine pixel grid over every gradient'),
-                _toggle('tilt', Icons.screen_rotation_rounded, violet, 'Tilt with the phone',
-                    'Cards lean and shine as you move your phone'),
-                _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
-                    'Tiny beeps for taps, stamps and chests. Uses system volume'),
-              ]),
-
-              _section('POWER USER'),
-              _group([
-                _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
-                    'Type / in search to run actions'),
-                _toggle('raw', Icons.data_object_rounded, teal, 'Show raw data',
-                    'Exact values, timestamps and IDs on every card'),
-                _toggle('measure', Icons.timer_outlined, teal, 'Time to barcode',
-                    ttb == null
-                        ? 'Times app open to barcode. Never leaves the phone'
-                        : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
-                _row(Icons.list_alt_rounded, teal, 'Usage log',
-                    'Every time a card was shown, kept on this phone',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => UsageLogPage(store: store)))),
+                _cycle('autoLockMin', Icons.lock_clock_outlined, blue, 'Lock again after',
+                    'With app lock on: how long you can be away', const [0, 1, 5, 15],
+                    (v) => v == 0 ? 'RIGHT AWAY' : '$v MIN'),
               ]),
 
               _section('DATA'),
               _group([
+                _row(Icons.inventory_2_outlined, green, 'Archived cards',
+                    store.archived.isEmpty
+                        ? 'Cards you archive wait here, out of sight'
+                        : '${store.archived.length} put away. Tap to bring one back',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => ArchivedPage(store: store)))),
                 _row(Icons.save_alt_rounded, green, 'Export .counter file',
                     'Everything, with an optional password. Move phones, keep a copy',
                     onTap: () => runBackup(context, store)),
+                _row(
+                    Icons.event_repeat_rounded,
+                    green,
+                    'Automatic backups',
+                    store.flag('autoBackup')
+                        ? 'Every week into ${store.opt('autoBackupDir').split('/').where((x) => x.isNotEmpty).lastOrNull ?? 'your folder'} · last one ${backupAgo(store)}. Tap to change folder'
+                        : 'A .counter file every week, into a folder you pick. The newest five are kept',
+                    trailing: Switch(
+                      value: store.flag('autoBackup'),
+                      onChanged: (v) => v ? setUpAutoBackup(context, store) : store.put('autoBackup', false),
+                    ),
+                    onTap: () => setUpAutoBackup(context, store)),
+                _toggle('backupNudge', Icons.notifications_none_rounded, green, 'Backup reminder',
+                    'One nudge after a month without a backup'),
                 _row(Icons.file_open_outlined, green, 'Import .counter file',
                     'A full export or a single shared card', onTap: () => runRestore(context, store)),
                 _row(Icons.move_down_rounded, green, 'Import from Catima or a wallet pass',
@@ -353,12 +355,164 @@ class SettingsPage extends StatelessWidget {
                   if (ok == true) await store.eraseEverything();
                 }),
               ]),
+              const SizedBox(height: 14),
+              _group([
+                _row(Icons.auto_awesome_rounded, store.tint, 'What\'s new',
+                    'The latest changes in COUNTER',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => showWhatsNew(context, store)),
+                _toggle('whatsNew', Icons.notifications_active_outlined, store.tint, 'Show after updates',
+                    'Pop up What\'s new the first time you open a new version'),
+                _row(Icons.replay_rounded, store.tint, 'Replay the intro',
+                    'Watch the first-launch intro again. Your cards stay put',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: store.replayOnboarding),
+              ]),
+              // everything a normal day doesn't need, one tap away
+              MoreSettings(children: [
+              _section('HOME & TABS'),
+              _group([
+                _cycle('startTab', Icons.home_outlined, Pal.ink, 'Opens on',
+                    'The tab you land on. Open in search still pops search on top',
+                    const ['today', 'cards', 'tickets'], (v) => v.toString().toUpperCase()),
+                _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
+                _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
+                _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
+                    'The little clock and OFFLINE line at the top'),
+                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
+                _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
+                    'Swipe a card right to open, left for more'),
+              ]),
+
+              _section('TODAY RECEIPT'),
+              _group([
+                _toggle('todayDue', Icons.event_outlined, Pal.ink, 'Due and expiring', 'Points, renewals, books due this week'),
+                _toggle('todayWeek', Icons.date_range_outlined, Pal.ink, 'This week', 'Gym visits, stamps, points to go'),
+                _toggle('todayWallet', Icons.account_balance_wallet_outlined, Pal.ink, 'Wallet totals',
+                    'What your points and gift cards are worth'),
+                _toggle('todayNeed', Icons.qr_code_2_rounded, Pal.ink, 'You\'ll probably need',
+                    'The card you usually use around now, with its barcode'),
+                _cycle('paper', Icons.receipt_long_outlined, Pal.ink, 'Paper', 'The colour of the receipt',
+                    const ['cream', 'white', 'pink', 'mint'], (v) => v.toString().toUpperCase()),
+                _cycle('weekStart', Icons.calendar_view_week_outlined, Pal.ink, 'Week starts on',
+                    'For gym streaks and "this week"', const ['mon', 'sun'],
+                    (v) => v == 'sun' ? 'SUNDAY' : 'MONDAY'),
+              ]),
+
+              _section('REGION'),
+              _group([
+                _toggle('clock24', Icons.access_time_rounded, violet, '24-hour clock', '18:30 instead of 6:30 PM'),
+                _row(Icons.payments_outlined, violet, 'Currency',
+                    'For points value, gift balances and prices. Any currency works',
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12), border: Border.all(color: Pal.line)),
+                      child: Text(store.opt('currency'), style: pixel(10)),
+                    ),
+                    onTap: () => pickCurrency(context, store)),
+              ]),
+
+              _section('SOUND & EASE'),
+              _group([
+                _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
+                    'Tiny beeps for taps, stamps and chests'),
+                _cycle('soundSet', Icons.music_note_outlined, violet, 'Sound style', 'How the beeps sound',
+                    const ['square', 'soft', 'blip'], (v) => v.toString().toUpperCase()),
+                _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
+                    const [20, 40, 60, 80, 100], (v) => '$v%'),
+                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
+                _toggle('contrast', Icons.contrast_rounded, violet, 'High contrast', 'No blur, dither or tilt. Sharper edges'),
+                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
+              ]),
+
+              _section('POWER USER'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                child: Text('Fine-tune what Visuals sets for you, plus extras for tinkerers.',
+                    style: ui(13, color: Pal.muted)),
+              ),
+              _group([
+                _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
+                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
+                    (v) => v.toString().toUpperCase()),
+                _toggle('hz120', Icons.speed_rounded, teal, 'Force 120 Hz',
+                    'Smoothest, but warmer. Off lets your phone choose'),
+                _toggle('motion', Icons.animation_rounded, teal, 'Animations',
+                    'Drifting gradients, springs and transitions'),
+                _toggle('blur', Icons.blur_on_rounded, teal, 'Blur',
+                    'Behind search, and on cards that are not open'),
+                _toggle('dither', Icons.grain_rounded, teal, 'Pixel dither',
+                    'A fine pixel grid over every gradient'),
+                _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
+                    'Cards lean and shine as you move your phone'),
+                _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
+                    'Type / in search to run actions'),
+                _toggle('raw', Icons.data_object_rounded, teal, 'Show exact numbers',
+                    'Exact values, timestamps and IDs on every card'),
+                _toggle('measure', Icons.timer_outlined, teal, 'Speed check',
+                    ttb == null
+                        ? 'Times app open to barcode. Never leaves the phone'
+                        : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
+                _row(Icons.list_alt_rounded, teal, 'Usage log',
+                    'Every time a card was shown, kept on this phone',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => UsageLogPage(store: store)))),
+              ]),
+
+              ]),
+              const SizedBox(height: 8),
+              _section('PRIVATE BY DESIGN'),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F1A14),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: alpha(Pal.good, 0.35)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    _icon(Icons.shield_outlined, Pal.good),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text('Your cards never leave this phone.',
+                          style: ui(17, weight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
+                  for (final (head, line) in const [
+                    ('NO INTERNET PERMISSION', 'Android won\'t let COUNTER go online. Every build checks it.'),
+                    ('NO ACCOUNT', 'Nothing to sign up for. No email, no phone number.'),
+                    ('NO TRACKERS, NO ADS', 'No analytics, no crash reporting, nothing watching.'),
+                    ('ON-DEVICE SCANNING', 'Barcodes are read on the phone with open-source ZXing.'),
+                    ('YOUR BACKUPS', 'A .counter file only you hold, locked with a password if you like.'),
+                    ('OPEN SOURCE', 'GPL-3.0. Anyone can read every line.'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('\u2713 ', style: pixel(10, color: Pal.good)),
+                        Expanded(
+                          child: Text.rich(TextSpan(children: [
+                            TextSpan(text: '$head\n', style: pixel(9, color: Pal.good)),
+                            TextSpan(text: line, style: ui(14, color: Pal.muted)),
+                          ])),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              MakerCard(tint: store.tint),
               const SizedBox(height: 28),
               Center(
-                  child: PixelArt(avatars[store.avatar % avatars.length],
-                      size: 28, ink: Pal.faint)),
+                  child: KonamiPad(
+                      store: store,
+                      child: PixelArt(avatars[store.avatar % avatars.length],
+                          size: 28, ink: Pal.faint))),
               const SizedBox(height: 8),
-              Text('COUNTER 0.2 BETA · OPEN SOURCE · GPL-3.0',
+              Text('COUNTER ${appVersion()} · OPEN SOURCE · GPL-3.0',
                   textAlign: TextAlign.center, style: pixel(9, color: Pal.faint)),
             ],
           ),
@@ -398,7 +552,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _save() async {
     final s = widget.store;
     await s.saveProfile(
-      accent: s.accent,
+      accent: s.tint,
       name: _name.text,
       signature: _sig,
       dob: _dob,
@@ -418,7 +572,7 @@ class _ProfilePageState extends State<ProfilePage> {
       appBar: AppBar(
         title: const Text('MEMBER CARD'),
         actions: [
-          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: s.accent))),
+          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: s.tint))),
         ],
       ),
       body: ListView(
@@ -426,7 +580,7 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           MemberCard(
             p: MemberProfile(
-              color: s.accent,
+              color: s.tint,
               name: _name.text,
               signature: _sig,
               since: s.memberSince == 0
@@ -487,10 +641,10 @@ class _ProfilePageState extends State<ProfilePage> {
                   height: 64,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _avatar == i ? alpha(s.accent, 0.2) : Pal.surface,
+                    color: _avatar == i ? alpha(s.tint, 0.2) : Pal.surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                        color: _avatar == i ? s.accent : Pal.line, width: _avatar == i ? 2 : 1),
+                        color: _avatar == i ? s.tint : Pal.line, width: _avatar == i ? 2 : 1),
                   ),
                   child: PixelArt(avatars[i], size: 40, ink: Pal.ink),
                 ),
@@ -512,8 +666,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         color: _pattern == p ? Colors.white : Colors.transparent, width: 2),
                   ),
                   child: LiveGradient(
-                    a: s.accent,
-                    b: partnerOf(s.accent),
+                    a: s.tint,
+                    b: partnerOf(s.tint),
                     pattern: p,
                     animate: false,
                     borderRadius: 12,
@@ -521,7 +675,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       alignment: Alignment.bottomLeft,
                       child: Padding(
                         padding: const EdgeInsets.all(6),
-                        child: Text(p.toUpperCase(), style: pixel(8, color: onColor(s.accent))),
+                        child: Text(p.toUpperCase(), style: pixel(8, color: onColor(s.tint))),
                       ),
                     ),
                   ),
@@ -550,7 +704,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onColor: (c) => setState(() => _sigColor = c),
           ),
           const SizedBox(height: 24),
-          BigButton(label: 'Save', color: s.accent, onPressed: _save),
+          BigButton(label: 'Save', color: s.tint, onPressed: _save),
         ],
       ),
     );
@@ -669,4 +823,293 @@ class SignatureControls extends StatelessWidget {
       ]),
     ]);
   }
+}
+
+
+class ArchivedPage extends StatelessWidget {
+  const ArchivedPage({super.key, required this.store});
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        title: Text('Archived', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
+      ),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final l = store.archived;
+          if (l.isEmpty) {
+            return Center(child: Text('NOTHING ARCHIVED', style: pixel(12, color: Pal.muted)));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: l.length,
+            separatorBuilder: (_, i) => const SizedBox(height: 10),
+            itemBuilder: (context, i) {
+              final c = l[i];
+              return Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(16)),
+                child: Row(children: [
+                  Container(
+                      width: 14,
+                      height: 34,
+                      decoration: BoxDecoration(color: c.main, borderRadius: BorderRadius.circular(5))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(c.name, style: ui(16, color: Colors.white))),
+                  TextButton(
+                    onPressed: () => store.setArchived(c, false),
+                    child: Text('BRING BACK', style: pixel(10, color: store.tint)),
+                  ),
+                ]),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+
+const _currencies = [
+  'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'JOD',
+  'USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'SGD',
+  'INR', 'PKR', 'LKR', 'BDT', 'NPR', 'PHP', 'IDR', 'MYR',
+  'JPY', 'CNY', 'KRW', 'HKD', 'THB', 'TRY', 'ZAR', 'NGN',
+  'KES', 'BRL', 'MXN', 'RUB', 'SEK', 'NOK', 'DKK', 'PLN',
+];
+
+/// Pick any currency: the common ones as chips, or type your own code or symbol.
+Future<void> pickCurrency(BuildContext context, Store store) {
+  final custom = TextEditingController();
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Pal.surface,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 18, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Currency', style: ui(22, weight: FontWeight.w800, color: Colors.white)),
+        const SizedBox(height: 4),
+        Text('Only changes the label. COUNTER never converts money.', style: ui(13, color: Pal.muted)),
+        const SizedBox(height: 14),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in _currencies)
+                ChoiceChip(
+                  label: Text(c, style: pixel(10)),
+                  selected: store.opt('currency') == c,
+                  onSelected: (_) {
+                    store.put('currency', c);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: custom,
+              maxLength: 5,
+              textCapitalization: TextCapitalization.characters,
+              style: ui(16, color: Colors.white),
+              decoration: const InputDecoration(
+                  counterText: '', labelText: 'OR TYPE YOUR OWN', hintText: 'e.g. €, \$, PTS'),
+              onSubmitted: (v) {
+                if (v.trim().isEmpty) return;
+                store.put('currency', v.trim());
+                Navigator.pop(ctx);
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          FilledButton(
+            onPressed: () {
+              if (custom.text.trim().isEmpty) return;
+              store.put('currency', custom.text.trim());
+              Navigator.pop(ctx);
+            },
+            child: const Text('USE'),
+          ),
+        ]),
+      ]),
+    ),
+  );
+}
+
+
+/// "More settings": the less-used sections, folded away until you want them.
+class MoreSettings extends StatefulWidget {
+  const MoreSettings({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  State<MoreSettings> createState() => _MoreSettingsState();
+}
+
+class _MoreSettingsState extends State<MoreSettings> {
+  static bool _open = false; // stays open while the app is open
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = Theme.of(context).colorScheme.primary;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 26),
+      GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _open = !_open);
+        },
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Pal.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Pal.line),
+          ),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: alpha(tint, 0.14), borderRadius: BorderRadius.circular(12)),
+              child: Icon(Icons.tune_rounded, size: 20, color: tint),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('More settings', style: ui(16, weight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(height: 2),
+                Text('Tabs, Today receipt, region, sound and power user', style: ui(13, color: Pal.muted)),
+              ]),
+            ),
+            AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: const Icon(Icons.expand_more_rounded, color: Pal.muted),
+            ),
+          ]),
+        ),
+      ),
+      if (_open) ...widget.children,
+    ]);
+  }
+}
+
+
+const _kBuild = String.fromEnvironment('BUILD');
+
+/// "1.0.81", or "TEST 81" on test builds, or "DEV" when built by hand.
+String appVersion() =>
+    _kBuild.isEmpty ? (kDev ? 'DEV' : '1.0') : (kDev ? 'TEST $_kBuild' : '1.0.$_kBuild');
+
+/// The maker's card at the bottom of settings: who built it and where the code lives.
+class MakerCard extends StatelessWidget {
+  const MakerCard({super.key, required this.tint});
+  final Color tint;
+
+  static const _repo = 'https://github.com/LeanderDLima/counter';
+
+  Future<void> _open(BuildContext context, String url) async {
+    HapticFeedback.selectionClick();
+    final ok = await Launch.i.openUrl(url);
+    if (!ok && context.mounted) {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('LINK COPIED')));
+      }
+    }
+  }
+
+  Widget _link(BuildContext context, String label, String url) => Expanded(
+        child: Pressable(
+          onTap: () => _open(context, url),
+          child: Container(
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Pal.surface2,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Pal.line),
+            ),
+            child: Text(label, style: pixel(8, color: Colors.white)),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Pal.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: alpha(tint, 0.35)),
+      ),
+      child: Stack(children: [
+        // a faint pixel grid, like the website
+        Positioned.fill(child: CustomPaint(painter: _GridPainter(alpha(tint, 0.06)))),
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const SizedBox(width: 22, height: 22, child: CustomPaint(painter: LogoPainter(1))),
+              const SizedBox(width: 10),
+              Text('COUNTER', style: pixel(10, color: Colors.white)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: alpha(tint, 0.15), borderRadius: BorderRadius.circular(6)),
+                child: Text(appVersion(), style: pixel(8, color: tint)),
+              ),
+            ]),
+            const SizedBox(height: 22),
+            Text('MADE BY', style: pixel(8, color: Pal.muted)),
+            const SizedBox(height: 4),
+            Text('Leander', style: mono(44, color: Colors.white)),
+            const SizedBox(height: 2),
+            Text('@LeanderDLima · built by one person, in the open',
+                style: ui(13, color: Pal.muted)),
+            const SizedBox(height: 18),
+            Row(children: [
+              _link(context, 'SOURCE', _repo),
+              const SizedBox(width: 8),
+              _link(context, 'RELEASES', '$_repo/releases'),
+              const SizedBox(width: 8),
+              _link(context, 'REPORT BUG', '$_repo/issues/new'),
+            ]),
+            const SizedBox(height: 10),
+            Text('LINKS OPEN IN YOUR BROWSER. COUNTER ITSELF NEVER GOES ONLINE.',
+                textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    const step = 16.0;
+    for (var x = step; x < size.width; x += step) {
+      for (var y = step; y < size.height; y += step) {
+        canvas.drawRect(Rect.fromLTWH(x, y, 2, 2), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) => old.color != color;
 }

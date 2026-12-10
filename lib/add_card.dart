@@ -1,19 +1,28 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
+import 'decor.dart';
 import 'editions.dart';
 import 'faces.dart';
 import 'fields.dart';
 import 'files.dart';
 import 'pixel.dart';
+import 'quickadd.dart';
 import 'sounds.dart';
 import 'stamps.dart';
 import 'scan.dart';
 import 'seats.dart';
 import 'backup.dart';
+import 'bulk.dart';
+import 'cardbg.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -21,7 +30,7 @@ import 'types.dart';
 import 'widgets.dart';
 
 Future<void> openAddCard(BuildContext context, Store store,
-    {CardItem? editing, String? type, bool scan = false, bool fromImage = false}) {
+    {CardItem? editing, String? type, bool scan = false, bool fromImage = false, Uint8List? sharedImage}) {
   final motion = store.flag('motion');
   return Navigator.of(context).push(PageRouteBuilder<void>(
     transitionDuration: Duration(milliseconds: motion ? 460 : 0),
@@ -31,7 +40,8 @@ Future<void> openAddCard(BuildContext context, Store store,
         editing: editing,
         type: type,
         scan: scan,
-        fromImage: fromImage),
+        fromImage: fromImage || sharedImage != null,
+        sharedImage: sharedImage),
     transitionsBuilder: (context, a, b, child) {
       final v = Curves.easeOutCubic.transform(a.value);
       return Opacity(
@@ -49,12 +59,14 @@ class AddCardPage extends StatefulWidget {
       this.editing,
       this.type,
       this.scan = false,
-      this.fromImage = false});
+      this.fromImage = false,
+      this.sharedImage});
   final Store store;
   final CardItem? editing;
   final String? type;
   final bool scan;
   final bool fromImage;
+  final Uint8List? sharedImage;
 
   @override
   State<AddCardPage> createState() => _AddCardPageState();
@@ -67,6 +79,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String? _type;
   bool _pendingScan = false;
   bool _pendingImage = false;
+  late Uint8List? _shared = widget.sharedImage;
   bool _tried = false;
 
   final _name = TextEditingController();
@@ -96,6 +109,34 @@ class _AddCardPageState extends State<AddCardPage> {
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
+  String _sealEmblem = 'c';
+  List<Map<String, dynamic>> _mine = [];
+  final Map<String, Offset> _place = {};
+  final Map<String, (double, double)> _fx = {};
+  // your own front picture: what's shown, the cropped original, and pixels across (0 = smooth)
+  String _bg = '', _bgSrc = '';
+  int _bgPx = 0;
+  String? _picked; // the sticker being resized on the board
+
+  /// Until someone has a few cards, the LOOK step shows colour and pattern
+  /// only, with everything else behind MORE LOOKS.
+  bool _allLooks = false;
+  bool get _simpleLook => !_allLooks;
+
+  /// One line saying what's set behind MORE LOOKS, so nothing feels hidden.
+  String get _lookSummary {
+    final bits = <String>[
+      if (_finish != 'gradient') _finish,
+      if (_edition != 'base') _edition,
+      if (_seal != 'none') '$_seal seal',
+      if (_stickers.length + _mine.length > 0) '${_stickers.length + _mine.length} sticker${_stickers.length + _mine.length == 1 ? '' : 's'}',
+      if (_font != 'modern') '$_font font',
+    ];
+    return bits.isEmpty ? 'Finish, font, shine, wax seal, stickers and your own icon.' : bits.join(' · ').toUpperCase();
+  }
+  final Set<String> _keep = {}; // parts the dice leaves alone
+  late bool _more = widget.editing != null; // editing shows everything
+  StreamSubscription<AccelerometerEvent>? _shakeSub;
   List<Map<String, dynamic>> _custom = [];
   bool _nameWheel = false;
   String _iconMode = 'type'; // type | draw | picture
@@ -134,6 +175,17 @@ class _AddCardPageState extends State<AddCardPage> {
       _edition = e.s('edition', 'base');
       _seal = e.s('seal', 'none');
       _stickers = stickersOf(e).toList();
+      _sealEmblem = e.s('sealEmblem', 'c');
+      _bg = e.s('bg');
+      _bgSrc = e.s('bgSrc', _bg);
+      _bgPx = e.n('bgPx').toInt();
+      _mine = mineOf(e).toList();
+      for (final k in ['seal', 's0', 's1', 's2', 's3', 'm0', 'm1']) {
+        final f = placeOf(e, k);
+        if (f != null) _place[k] = f;
+        final fx = e.data['fx'];
+        if (fx is Map && fx[k] != null) _fx[k] = fxOf(e, k);
+      }
       final nc = e.data['nameColor'];
       if (nc is int) _nameColor = nc;
       _stampDesign = e.n('stampDesign', 1).toInt();
@@ -208,6 +260,7 @@ class _AddCardPageState extends State<AddCardPage> {
 
   @override
   void dispose() {
+    _shakeSub?.cancel();
     _name.dispose();
     _code.dispose();
     _note.dispose();
@@ -266,11 +319,24 @@ class _AddCardPageState extends State<AddCardPage> {
     return true;
   }
 
-  Future<void> _fromImage() async {
+  /// The picture to read: a shared screenshot, or one picked from the gallery.
+  /// `picked` is false when the person backed out of the picker.
+  Future<({bool picked, ScanResult? result})> _readPicked() async {
+    final shared = _shared;
+    if (shared != null) {
+      // a screenshot shared into COUNTER from another app
+      _shared = null;
+      return (picked: true, result: await scanImageBytes(shared));
+    }
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (x == null || !mounted) return;
-    final r = await scanImageFile(x.path);
-    if (!mounted) return;
+    if (x == null) return (picked: false, result: null);
+    return (picked: true, result: await scanImageFile(x.path));
+  }
+
+  Future<void> _fromImage() async {
+    final got = await _readPicked();
+    if (!got.picked || !mounted) return;
+    final r = got.result;
     if (r == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('NO BARCODE FOUND. TRY A SHARPER SCREENSHOT OR TYPE IT.')));
@@ -310,6 +376,27 @@ class _AddCardPageState extends State<AddCardPage> {
         _go(2);
       }
       return;
+    }
+    // same barcode already on another card? Ask before making a twin.
+    final code = _code.text.trim();
+    if (code.isNotEmpty) {
+      final twin = store.all.where((c) => c.code.trim() == code && c.id != widget.editing?.id).firstOrNull;
+      if (twin != null) {
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: Pal.surface,
+            title: Text('Already in your wallet', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
+            content: Text('${twin.name} has this exact barcode. Save a second copy anyway?',
+                style: ui(15, color: Pal.muted)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
+              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('SAVE ANYWAY', style: pixel(11, color: store.tint))),
+            ],
+          ),
+        );
+        if (go != true || !mounted) return;
+      }
     }
     final t = _type!;
     final e = widget.editing;
@@ -439,6 +526,17 @@ class _AddCardPageState extends State<AddCardPage> {
     data['edition'] = _edition;
     data['seal'] = _seal;
     data['stickers'] = _stickers;
+    data['sealEmblem'] = _sealEmblem;
+    data['mine'] = _mine;
+    data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
+    data['fx'] = {for (final e in _fx.entries) e.key: [e.value.$1, e.value.$2]};
+    if (_bg.isEmpty) {
+      data..remove('bg')..remove('bgSrc')..remove('bgPx');
+    } else {
+      data['bg'] = _bg;
+      data['bgSrc'] = _bgSrc;
+      data['bgPx'] = _bgPx;
+    }
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -498,6 +596,17 @@ class _AddCardPageState extends State<AddCardPage> {
     data['edition'] = _edition;
     data['seal'] = _seal;
     data['stickers'] = _stickers;
+    data['sealEmblem'] = _sealEmblem;
+    data['mine'] = _mine;
+    data['place'] = {for (final e in _place.entries) e.key: [e.value.dx, e.value.dy]};
+    data['fx'] = {for (final e in _fx.entries) e.key: [e.value.$1, e.value.$2]};
+    if (_bg.isEmpty) {
+      data..remove('bg')..remove('bgSrc')..remove('bgPx');
+    } else {
+      data['bg'] = _bg;
+      data['bgSrc'] = _bgSrc;
+      data['bgPx'] = _bgPx;
+    }
     if (_custom.isEmpty) {
       data.remove('fields');
     } else {
@@ -533,7 +642,7 @@ class _AddCardPageState extends State<AddCardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final acc = store.accent;
+    final acc = store.tint;
     return PopScope(
       canPop: _step == 0 || (_editing && _step == 1),
       onPopInvokedWithResult: (didPop, _) {
@@ -548,12 +657,30 @@ class _AddCardPageState extends State<AddCardPage> {
               child: Row(children: [
                 IconButton(
                   tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () async {
+                    // a new card with something typed in: check before throwing it away
+                    if (!_editing && (_name.text.trim().isNotEmpty || _code.text.trim().isNotEmpty)) {
+                      final leave = await showDialog<bool>(
+                        context: context,
+                        builder: (d) => AlertDialog(
+                          title: Text('LEAVE THIS CARD?', style: pixel(13)),
+                          content: Text('What you typed won\'t be saved.', style: ui(15, color: Pal.muted)),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('KEEP GOING')),
+                            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('LEAVE')),
+                          ],
+                        ),
+                      );
+                      if (leave != true || !context.mounted) return;
+                    }
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
                   icon: const Icon(Icons.close_rounded),
                 ),
                 Text(_editing ? 'EDIT CARD' : 'NEW CARD', style: pixel(13)),
                 const Spacer(),
-                if (_editing)
+                // the big Save button takes over on the last step
+                if (_editing && _step != 3)
                   TextButton(
                     onPressed: _save,
                     child: Text('SAVE', style: pixel(12, color: _main)),
@@ -602,7 +729,7 @@ class _AddCardPageState extends State<AddCardPage> {
             if (_step > 0) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: _miniFace(_preview()),
+                child: _shapedPreview(_preview()),
               ),
             ],
             Expanded(
@@ -661,18 +788,114 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
-  Widget _miniFace(CardItem c) {
+  List<String> _boardKeys() => [
+        if (_seal != 'none') 'seal',
+        for (var i = 0; i < _stickers.length; i++) 's$i',
+        for (var i = 0; i < _mine.length; i++) 'm$i',
+      ];
+
+  Widget _fxSlider(String label, double v, double min, double max, ValueChanged<double> on) => Row(children: [
+        SizedBox(width: 48, child: Text(label, style: pixel(9, color: Pal.muted))),
+        Expanded(
+          child: Slider(value: v.clamp(min, max), min: min, max: max, activeColor: _main, onChanged: on),
+        ),
+      ]);
+
+  /// The real card layout (tag, icon, name) without the stickers, so you place
+  /// them around what's actually there.
+  Widget _boardFace(CardItem c) {
+    // laid out exactly like the card page (and a ticket's top), at the same
+    // size, so where you drop a sticker is where it stays
+    final fg = faceInk(c);
+    final t = typeOf(c.type);
+    if (c.type == 'ticket') {
+      return CardSurface(
+        card: c,
+        store: store,
+        radius: 18,
+        decor: false,
+        animate: false,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Tag(store.labelOf(c, ticketKindOf(c).label), color: alpha(Colors.black, 0.35), fg: Colors.white),
+                const Spacer(),
+                Text(c.name.isEmpty ? 'Your ticket' : c.name,
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: nameStyle(c, 32, nameInk(c))),
+                const SizedBox(height: 6),
+                Text('AUTO-ARCHIVES AFTER THE SHOW', style: pixel(7, color: fg)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Align(alignment: Alignment.topRight, child: ticketIcon(c, 72, fg)),
+          ]),
+        ),
+      );
+    }
+    final code = c.code.replaceAll(RegExp(r'\s'), '');
+    final tail = code.length > 4 ? code.substring(code.length - 4) : code;
+    return CardSurface(
+      card: c,
+      store: store,
+      radius: 18,
+      decor: false,
+      animate: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Tag(store.labelOf(c, t.label), color: alpha(Colors.black, 0.35), fg: Colors.white),
+              const Spacer(),
+              Text(c.name.isEmpty ? 'Your card' : c.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle(c, 40, nameInk(c))),
+              const SizedBox(height: 6),
+              Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(9, color: fg)),
+              if (code.isNotEmpty && store.flag('emboss')) ...[
+                const SizedBox(height: 10),
+                Text('•••• $tail', maxLines: 1, style: mono(22, color: alpha(fg, 0.92))),
+              ],
+            ]),
+          ),
+          Align(
+            alignment: Alignment.topRight,
+            child: customIconOf(c) != null || pictureOf(c) != null
+                ? CardChip.of(c, size: 64)
+                : PixelArt(t.art, size: 56, ink: fg, accent: fg),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Width over height of the real thing: a card, or a ticket's top.
+  double _aspectOf(CardItem c) =>
+      c.type == 'ticket' ? (MediaQuery.of(context).size.width - 32) / 170 : 1.586;
+
+  /// The preview in the same shape as the real card, so stickers land where
+  /// they will on the card page.
+  Widget _shapedPreview(CardItem c) => Center(
+        child: SizedBox(
+          height: c.type == 'ticket' ? 112 : 140,
+          child: AspectRatio(aspectRatio: _aspectOf(c), child: _miniFace(c, fill: true)),
+        ),
+      );
+
+  Widget _miniFace(CardItem c, {bool fill = false}) {
     final fg = faceInk(c);
     final t = typeOf(c.type);
     return SizedBox(
-      height: 104,
+      height: fill ? null : 104,
       child: CardSurface(
         card: c,
         store: store,
         radius: cornerOf(c, 22),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Row(children: [
+          // icon top right and name bottom left, like the real card
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -683,7 +906,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   Text(c.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: nameStyle(c, 28, nameInk(c))),
+                      style: nameStyle(c, fill ? 22 : 28, nameInk(c))),
                   Text(summaryOf(c),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -692,9 +915,9 @@ class _AddCardPageState extends State<AddCardPage> {
               ),
             ),
             customIconOf(c) != null || pictureOf(c) != null
-                ? CardChip.of(c, size: 56)
+                ? CardChip.of(c, size: fill ? 44 : 56)
                 : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art,
-                    size: 56, ink: fg, accent: fg),
+                    size: fill ? 44 : 56, ink: fg, accent: fg),
           ]),
         ),
       ),
@@ -704,10 +927,13 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _body() {
     switch (_step) {
       case 0:
+        _shakeToRoll(false);
         return _typeStep();
       case 1:
+        _shakeToRoll(false);
         return _codeStep();
       case 2:
+        _shakeToRoll(false);
         return _detailStep();
       default:
         return _lookStep();
@@ -715,6 +941,53 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   // ---------- step 0: type ----------
+  Guess? _guess;
+
+  /// Type the store's name and COUNTER picks the type and a colour.
+  Widget _quickAdd() {
+    final g = _guess;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.bolt_rounded, color: Pal.muted, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              style: ui(17, color: Colors.white),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                hintText: 'Quick add: type the store name',
+                hintStyle: ui(16, color: Pal.faint),
+              ),
+              onChanged: (v) => setState(() => _guess = guessType(v)),
+              onSubmitted: (_) => _useGuess(),
+            ),
+          ),
+          if (g != null)
+            TextButton(
+              onPressed: _useGuess,
+              child: Text('${typeOf(g.type).label} →', style: pixel(11, color: store.tint)),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  void _useGuess() {
+    final g = _guess ?? guessType(_name.text);
+    if (g == null) return;
+    _pickType(g.type);
+    if (g.color != null) setState(() => _main = Color(g.color!));
+  }
+
   Widget _typeStep() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -723,10 +996,43 @@ class _AddCardPageState extends State<AddCardPage> {
             style: ui(30, weight: FontWeight.w800, color: Colors.white, spacing: -0.8)),
         const SizedBox(height: 6),
         Text(
-            _pendingScan
+            _shared != null
+                ? 'Got your screenshot. Pick a type and COUNTER reads the barcode.'
+                : _pendingScan
                 ? 'Pick a type, then the scanner opens.'
                 : 'Each type gets its own screen and its own fields.',
             style: ui(15, color: Pal.muted)),
+        const SizedBox(height: 14),
+        if (!_editing) _quickAdd(),
+        if (!_editing) ...[
+          const SizedBox(height: 10),
+          Pressable(
+            onTap: () async {
+              final nav = Navigator.of(context);
+              nav.pop();
+              await openBulkAdd(nav.context, store);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                color: Pal.panel,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: alpha(store.tint, 0.5)),
+              ),
+              child: Row(children: [
+                Icon(Icons.collections_rounded, color: store.tint, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(text: 'Add several at once. ', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+                    TextSpan(text: 'Pick barcode screenshots and name them.', style: ui(15, color: Pal.muted)),
+                  ])),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+              ]),
+            ),
+          ),
+        ],
         const SizedBox(height: 18),
         GridView.count(
           shrinkWrap: true,
@@ -734,13 +1040,13 @@ class _AddCardPageState extends State<AddCardPage> {
           crossAxisCount: 2,
           mainAxisSpacing: 14,
           crossAxisSpacing: 12,
-          childAspectRatio: 0.72,
+          childAspectRatio: 0.62,
           children: [
             for (var i = 0; i < cardTypes.length; i++)
               _TypeTile(
                 t: cardTypes[i],
                 selected: _type == cardTypes[i].id,
-                accent: store.accent,
+                accent: store.tint,
                 index: i,
                 motion: store.flag('motion'),
                 onTap: () => _pickType(cardTypes[i].id),
@@ -780,13 +1086,13 @@ class _AddCardPageState extends State<AddCardPage> {
         Text(
             _type == 'ticket'
                 ? 'Scan the QR on your ticket, or skip if it has none.'
-                : 'Scan it, pick a screenshot, or type the number.',
+                : 'Pick a screenshot of the barcode, scan it, or type the number.',
             style: ui(15, color: Pal.muted)),
         const SizedBox(height: 16),
         Row(children: [
-          source(iconScan, 'SCAN', _scan),
-          const SizedBox(width: 10),
           source(iconCards, 'SCREENSHOT', _fromImage),
+          const SizedBox(width: 10),
+          source(iconScan, 'CAMERA', _scan),
           const SizedBox(width: 10),
           source(iconPlus, 'TYPE IT', () {}),
         ]),
@@ -956,6 +1262,8 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _detailStep() {
     final t = _type ?? 'points';
     final fields = <Widget>[];
+    // how many of [fields] show before "More details"
+    var essentials = const {'points': 2, 'stamps': 3, 'member': 2, 'gift': 2, 'id': 2}[t] ?? 2;
     switch (t) {
       case 'points':
         fields.addAll([
@@ -1106,6 +1414,7 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. P2 blue zone, metro red line'),
           _field('bookedBy', 'BOOKED BY', hint: 'e.g. Leander'),
         ]);
+        essentials = fields.length - 9; // "THE BASICS" and below are optional
         break;
     }
     return ListView(
@@ -1126,32 +1435,225 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           ),
         ),
-        ...fields,
-        TextField(
-          controller: _note,
-          maxLines: 2,
-          style: ui(16),
-          decoration: const InputDecoration(
-              labelText: 'NOTE (OPTIONAL)',
-              hintText: 'Locker number, what you usually order…'),
+        ...fields.take(essentials),
+        // the rest waits behind one tap, so a new card takes seconds
+        Pressable(
+          onTap: () => setState(() => _more = !_more),
+          child: Container(
+            margin: const EdgeInsets.only(top: 4, bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: Pal.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _more ? _main : Pal.line),
+            ),
+            child: Row(children: [
+              Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Pal.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(_more ? 'Fewer details' : 'More details',
+                    style: ui(16, weight: FontWeight.w700, color: Colors.white)),
+              ),
+              Text('OPTIONAL',
+                  style: pixel(9, color: Pal.muted)),
+            ]),
+          ),
         ),
-        const SizedBox(height: 12),
-        FieldsEditor(
-          fields: _custom,
-          color: _main,
-          cardType: t,
-          onChanged: (l) => setState(() => _custom = l),
-        ),
+        if (_more) ...[
+          ...fields.skip(essentials),
+          TextField(
+            controller: _note,
+            maxLines: 2,
+            style: ui(16),
+            decoration: const InputDecoration(
+                labelText: 'NOTE (OPTIONAL)',
+                hintText: 'Locker number, what you usually order…'),
+          ),
+          const SizedBox(height: 12),
+          FieldsEditor(
+            fields: _custom,
+            color: _main,
+            cardType: t,
+            onChanged: (l) => setState(() => _custom = l),
+          ),
+        ],
       ],
     );
   }
 
   // ---------- step 3: look ----------
+  // ---------- your own stickers ----------
+  Future<void> _drawSticker() async {
+    var cols = List<int>.filled(16 * 16, 0);
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Pal.surface,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+          physics: const ClampingScrollPhysics(),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Draw a sticker', style: ui(20, weight: FontWeight.w800, color: Colors.white)),
+            const SizedBox(height: 4),
+            Text('Pick a colour and paint. FILL pours into a space, MIRROR paints both sides.',
+                style: ui(13, color: Pal.muted)),
+            const SizedBox(height: 14),
+            ColorPixelEditor(accent: _main, onChanged: (c) => cols = c),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('USE THIS STICKER')),
+          ]),
+        ),
+      ),
+    );
+    if (ok == true && cols.any((v) => v != 0)) {
+      setState(() => _mine.add({'k': 'px', 'n': 16, 'c': cols}));
+    }
+  }
+
+  Future<void> _photoSticker() async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200);
+    if (x == null || !mounted) return;
+    final bytes = await x.readAsBytes();
+    if (!mounted) return;
+    final px = await pixelate(bytes, size: 16, levels: 5);
+    if (!mounted) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Pal.surface,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Pixelate it?', style: ui(20, weight: FontWeight.w800, color: Colors.white)),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(ctx, 'px'),
+                child: Column(children: [
+                  if (px != null) MySticker(data: {'k': 'px', 'n': 16, 'c': px}, size: 90),
+                  const SizedBox(height: 8),
+                  Text('PIXEL', style: pixel(11, color: Colors.white)),
+                ]),
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(ctx, 'img'),
+                child: Column(children: [
+                  MySticker(data: {'k': 'img', 'b': base64Encode(bytes)}, size: 90),
+                  const SizedBox(height: 8),
+                  Text('AS IT IS', style: pixel(11, color: Colors.white)),
+                ]),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final Map<String, dynamic>? st = choice == 'px' && px != null ? {'k': 'px', 'n': 16, 'c': px} : photoSticker(bytes);
+    if (st != null) setState(() => _mine.add(st));
+  }
+
+  // ---------- randomize ----------
+  static const _rollParts = ['COLOUR', 'PATTERN', 'FINISH', 'FONT', 'SHINE', 'SEAL', 'STICKERS'];
+
+  void _roll() {
+    final r = math.Random();
+    T pick<T>(List<T> l) => l[r.nextInt(l.length)];
+    HapticFeedback.mediumImpact();
+    sfx('stamp');
+    setState(() {
+      if (!_keep.contains('COLOUR')) {
+        _main = HSVColor.fromAHSV(1, r.nextDouble() * 360, 0.55 + r.nextDouble() * 0.35, 0.65 + r.nextDouble() * 0.3)
+            .toColor();
+        _second = null;
+      }
+      if (!_keep.contains('PATTERN')) _pattern = pick(cardPatterns);
+      if (!_keep.contains('FINISH')) _finish = pick(cardFinishes);
+      if (!_keep.contains('FONT')) _font = pick(cardFonts);
+      if (!_keep.contains('SHINE')) {
+        final open = cardEditions.where((e) => showsToUnlock(store, e) == 0 || e == _edition).toList();
+        _edition = r.nextDouble() < 0.35 ? 'base' : pick(open);
+      }
+      if (!_keep.contains('SEAL')) _seal = r.nextDouble() < 0.4 ? 'none' : pick(cardSeals);
+      if (!_keep.contains('STICKERS')) {
+        final n = r.nextInt(3);
+        final all = List<int>.generate(stampDesigns.length, (i) => i)..shuffle(r);
+        _stickers = all.take(n).toList();
+      }
+    });
+  }
+
+  /// Shake belongs to search now, so the LOOK step only rolls with the dice
+  /// button. This just makes sure no old listener is left running.
+  void _shakeToRoll(bool on) {
+    _shakeSub?.cancel();
+    _shakeSub = null;
+  }
+
+  Widget _rollBar() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(20)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Feeling lucky?', style: ui(17, weight: FontWeight.w700, color: Colors.white)),
+              const SizedBox(height: 2),
+              Text('Roll a random look. Tap a part to keep it.',
+                  style: ui(13, color: Pal.muted)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Pressable(
+            onTap: _roll,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: store.tint, borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                const Icon(Icons.casino_rounded, color: Colors.black, size: 20),
+                const SizedBox(width: 6),
+                Text('ROLL', style: pixel(12, color: Colors.black)),
+              ]),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final p in _rollParts)
+            GestureDetector(
+              onTap: () => setState(() => _keep.contains(p) ? _keep.remove(p) : _keep.add(p)),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _keep.contains(p) ? Colors.white : Colors.transparent,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: _keep.contains(p) ? Colors.white : Pal.surface2),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(_keep.contains(p) ? Icons.lock_rounded : Icons.lock_open_rounded,
+                      size: 12, color: _keep.contains(p) ? Colors.black : Pal.muted),
+                  const SizedBox(width: 4),
+                  Text(p, style: pixel(9, color: _keep.contains(p) ? Colors.black : Pal.muted)),
+                ]),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   Widget _lookStep() {
     final second = _second ?? partnerOf(_main);
+    _shakeToRoll(true);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        _rollBar(),
         Row(children: [
           Text('COLOUR', style: pixel(11, color: Pal.muted)),
           const Spacer(),
@@ -1232,16 +1734,58 @@ class _AddCardPageState extends State<AddCardPage> {
           ],
         ),
         const SizedBox(height: 22),
-        _choice('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v)),
+        _bgPicker(),
+        // the first few cards keep this page short; the rest is one tap away
+        if (_simpleLook)
+          Pressable(
+            onTap: () => setState(() => _allLooks = true),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('MORE LOOKS', style: pixel(11, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text(_lookSummary, style: ui(13, color: Pal.muted, height: 1.3)),
+                  ]),
+                ),
+                const Icon(Icons.expand_more_rounded, color: Pal.muted),
+              ]),
+            ),
+          )
+        else ...[
+        _swatches('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v), (c, v) => c.data['finish'] = v),
         _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
         _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
-        _choice('EDITION · THE SHINE', cardEditions, _edition, (v) => setState(() => _edition = v)),
+        _editionPicker(),
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Text(editionBlurb[_edition] ?? '', style: ui(13, color: Pal.muted)),
         ),
-        _choice('SEAL', cardSeals, _seal, (v) => setState(() => _seal = v)),
-        Text('STICKERS · UP TO 3', style: pixel(11, color: Pal.muted)),
+        _choice('WAX SEAL', cardSeals, _seal, (v) => setState(() => _seal = v)),
+        if (_seal != 'none') ...[
+          Text('PRESSED INTO THE WAX', style: pixel(11, color: Pal.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final em in sealEmblems.keys.where((k) => k != 'pad' || store.flag('konami') || _sealEmblem == 'pad'))
+              GestureDetector(
+                onTap: () => setState(() => _sealEmblem = em),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _sealEmblem == em ? Colors.white : Pal.line, width: _sealEmblem == em ? 2 : 1),
+                  ),
+                  child: WaxSeal(color: sealColor(_seal), emblem: em, size: 44),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 16),
+        ],
+        Text('STICKERS · UP TO 4', style: pixel(11, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, children: [
           for (var i = 0; i < stampDesigns.length; i++)
@@ -1251,7 +1795,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 setState(() {
                   if (_stickers.contains(i)) {
                     _stickers.remove(i);
-                  } else if (_stickers.length < 3) {
+                  } else if (_stickers.length < 4) {
                     _stickers.add(i);
                   }
                 });
@@ -1271,6 +1815,66 @@ class _AddCardPageState extends State<AddCardPage> {
               ),
             ),
         ]),
+        const SizedBox(height: 16),
+        Text('YOUR OWN STICKERS · UP TO 2', style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (var i = 0; i < _mine.length; i++)
+            GestureDetector(
+              onTap: () => setState(() {
+                _mine.removeAt(i);
+                _place.remove('m$i');
+                _fx.remove('m$i');
+              }),
+              child: Stack(clipBehavior: Clip.none, children: [
+                MySticker(data: _mine[i], size: 44),
+                const Positioned(right: -6, top: -6, child: Icon(Icons.cancel, size: 18, color: Pal.muted)),
+              ]),
+            ),
+          if (_mine.length < 2) ...[
+            OutlinedButton.icon(onPressed: _drawSticker, icon: const Icon(Icons.brush_rounded, size: 18), label: const Text('DRAW')),
+            OutlinedButton.icon(onPressed: _photoSticker, icon: const Icon(Icons.photo_rounded, size: 18), label: const Text('PHOTO')),
+          ],
+        ]),
+        if (_seal != 'none' || _stickers.isNotEmpty || _mine.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Text('PLACE THEM · DRAG ANYWHERE', style: pixel(11, color: Pal.muted)),
+          const SizedBox(height: 10),
+          ArrangeBoard(
+            aspect: _aspectOf(_preview()),
+            background: _boardFace(_preview()),
+            place: _place,
+            fx: _fx,
+            selected: _picked,
+            onSelect: (k) => setState(() => _picked = k),
+            items: {
+              if (_seal != 'none') 'seal': WaxSeal(color: sealColor(_seal), emblem: _sealEmblem, size: 30),
+              for (var i = 0; i < _stickers.length; i++) 's$i': builtInSticker(_stickers[i]),
+              for (var i = 0; i < _mine.length; i++) 'm$i': MySticker(data: _mine[i], size: 34),
+            },
+            onMoved: (k, f) => setState(() => _place[k] = f),
+          ),
+          const SizedBox(height: 8),
+          if (_picked == null || !_boardKeys().contains(_picked))
+            Text('TAP ONE TO CHANGE ITS SIZE OR TURN IT', style: pixel(9, color: Pal.muted))
+          else ...[
+            _fxSlider('SIZE', (_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$1, 0.6, 1.8,
+                (v) => setState(() => _fx[_picked!] = (v, (_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$2))),
+            _fxSlider('TURN', (_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$2, -45, 45,
+                (v) => setState(() => _fx[_picked!] = ((_fx[_picked] ?? (1.0, defaultTurn(_picked!))).$1, v))),
+          ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => setState(() {
+                _place.clear();
+                _fx.clear();
+                _picked = null;
+              }),
+              child: Text('RESET SPOTS', style: pixel(10, color: Pal.muted)),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _multi('backText', 'BACK OF THE CARD', 'Anything: a note, a member number, a joke'),
         Text('NAME COLOUR', style: pixel(11, color: Pal.muted)),
@@ -1422,6 +2026,7 @@ class _AddCardPageState extends State<AddCardPage> {
               ]),
             ),
           ]),
+        ],
       ],
     );
   }
@@ -1472,6 +2077,170 @@ class _AddCardPageState extends State<AddCardPage> {
         ),
       ]),
     );
+  }
+
+  /// Your own picture on the front: upload, fit, and pick how pixelly.
+  Widget _bgPicker() {
+    Future<void> pick() async {
+      final got = await pickCardBackground(context);
+      if (got == null || !mounted) return;
+      setState(() {
+        _bgSrc = got;
+        _bg = _bgPx > 0 ? pixelateBackground(got, _bgPx) : got;
+      });
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('YOUR OWN PICTURE · FRONT', style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        if (_bg.isEmpty)
+          OutlinedButton.icon(
+            onPressed: pick,
+            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+            label: const Text('UPLOAD A PICTURE'),
+          )
+        else ...[
+          Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 110,
+                height: 110 / cardAspect,
+                child: Image.memory(base64Decode(_bg),
+                    fit: BoxFit.cover, filterQuality: _bgPx > 0 ? FilterQuality.none : FilterQuality.medium),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                OutlinedButton(onPressed: pick, child: const Text('CHANGE')),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _bg = '';
+                    _bgSrc = '';
+                  }),
+                  child: Text('REMOVE', style: pixel(10, color: Pal.muted)),
+                ),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text('PIXELS ACROSS', style: pixel(9, color: Pal.faint)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final n in const [0, 96, 64, 32, 16])
+              GestureDetector(
+                onTap: () {
+                  haptic(store.flag('haptics'));
+                  setState(() {
+                    _bgPx = n;
+                    _bg = n == 0 ? _bgSrc : pixelateBackground(_bgSrc, n);
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _bgPx == n ? _main : Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _bgPx == n ? _main : Pal.line),
+                  ),
+                  child: Text(n == 0 ? 'SMOOTH' : '$n×${(n / cardAspect).round()}',
+                      style: pixel(9, color: _bgPx == n ? onColor(_main) : Pal.ink)),
+                ),
+              ),
+          ]),
+        ],
+      ]),
+    );
+  }
+
+  /// Choices shown as little cards wearing each option, so you see the
+  /// metal, the glass or the holo before you pick it.
+  Widget _swatches(String title, List<String> values, String current, ValueChanged<String> set,
+      void Function(CardItem c, String v) apply,
+      {Map<String, int> locked = const {}}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: pixel(11, color: Pal.muted)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 12, children: [
+          for (final v in values)
+            Builder(builder: (context) {
+              final on = v == current;
+              final left = locked[v] ?? 0;
+              final p = _preview()..data.remove('bg');
+              apply(p, v);
+              return GestureDetector(
+                onTap: () {
+                  if (left > 0) {
+                    HapticFeedback.heavyImpact();
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(
+                          duration: const Duration(seconds: 3),
+                          content: Text('${v.toUpperCase()} OPENS AFTER $left MORE SHOWS AT THE COUNTER')));
+                    return;
+                  }
+                  haptic(store.flag('haptics'));
+                  set(v);
+                },
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: on ? Colors.white : Colors.transparent, width: 2),
+                    ),
+                    child: SizedBox(
+                      width: 86,
+                      height: 86 / 1.586,
+                      child: Stack(children: [
+                        Positioned.fill(
+                          child: CardSurface(card: p, store: store, radius: 9, decor: false, animate: false),
+                        ),
+                        if (left > 0)
+                          Positioned.fill(
+                            child: Container(
+                              decoration: BoxDecoration(color: alpha(Colors.black, 0.6), borderRadius: BorderRadius.circular(9)),
+                              alignment: Alignment.center,
+                              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.lock_rounded, size: 14, color: Pal.muted),
+                                Text('$left TO GO', style: pixel(7, color: Pal.muted)),
+                              ]),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(v.toUpperCase(), style: pixel(8, color: on ? Colors.white : Pal.muted)),
+                ]),
+              );
+            }),
+        ]),
+      ]),
+    );
+  }
+
+  /// Editions you've earned, and the rest with how many shows they need.
+  Widget _editionPicker() {
+    final total = totalShows(store);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _swatches(
+        store.flag('unlockEditions') ? 'EDITION · THE SHINE · $total SHOWN' : 'EDITION · THE SHINE',
+        cardEditions,
+        _edition,
+        (v) => setState(() => _edition = v),
+        (c, v) => c.data['edition'] = v,
+        // a card that already has an edition keeps it, earned or not
+        locked: {for (final e in cardEditions) if (e != _edition) e: showsToUnlock(store, e)},
+      ),
+    ]);
   }
 
   Widget _choice(String title, List<String> values, String current, ValueChanged<String> set) {
@@ -1735,6 +2504,11 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  const SizedBox(height: 4),
+                  Text('e.g. ${t.examples}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono(15, color: widget.accent)),
                 ],
               ),
             ),

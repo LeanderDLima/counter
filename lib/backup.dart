@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'files.dart';
+import 'platform.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -37,6 +38,9 @@ Uint8List plainCounter(String json) =>
     Uint8List.fromList([...ascii.encode(_plain), ...GZipEncoder().encodeBytes(utf8.encode(json))]);
 
 String readPlainCounter(Uint8List b) => utf8.decode(GZipDecoder().decodeBytes(b.sublist(5)));
+
+/// Everything, packed, for the automatic backups.
+Future<Map<String, dynamic>> packEverything(Store store) => _pack(store, store.all);
 
 /// The backup map plus attached files, for one card or all of them.
 Future<Map<String, dynamic>> _pack(Store store, List<CardItem> cards, {bool everything = true}) async {
@@ -202,6 +206,7 @@ Future<void> runBackup(BuildContext context, Store store) async {
       fileName: 'COUNTER-${now.year}-${two(now.month)}-${two(now.day)}.counter',
       bytes: bytes,
     );
+    if (uri != null) store.put('lastBackupAt', DateTime.now().millisecondsSinceEpoch);
     if (uri != null && context.mounted) {
       _say(context,
           'SAVED · ${(bytes.length / 1024).toStringAsFixed(0)} KB${pw.isEmpty ? '' : ' · KEEP THE PASSWORD SAFE'}');
@@ -542,7 +547,7 @@ String encodeShared(CardItem c) {
   final data = Map<String, dynamic>.from(c.data)
     ..removeWhere((k, v) => const {
           'files', 'logo', 'pix', 'spends', 'stampLog', 'done', 'dimAsked',
-          'vault', 'pinned', 'folder', 'seats',
+          'vault', 'pinned', 'folder', 'seats', 'bg', 'bgSrc', 'bgPx',
         }.contains(k));
   final j = jsonEncode({
     't': c.type,
@@ -611,4 +616,49 @@ void showShareQr(BuildContext context, CardItem c) {
       ),
     ),
   );
+}
+
+
+/// Tap phones to share: while this sheet is open, the phone acts like an NFC
+/// tag holding the card. The other phone just needs COUNTER and NFC on.
+Future<void> showNfcShare(BuildContext context, CardItem c) async {
+  final state = await Launch.i.nfcState();
+  if (!context.mounted) return;
+  if (state != 'on') {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(state == 'off'
+            ? 'TURN ON NFC IN YOUR PHONE\'S SETTINGS, OR USE THE QR CODE'
+            : 'THIS PHONE CAN\'T SHARE BY NFC · USE THE QR CODE')));
+    if (state != 'off') showShareQr(context, c);
+    return;
+  }
+  final link = 'counter://shared/${encodeShared(c).substring(sharePrefix.length)}';
+  await Launch.i.nfcShare(link);
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (s) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('TAP PHONES · ${c.name.toUpperCase()}', style: pixel(12)),
+          const SizedBox(height: 18),
+          Icon(Icons.contactless_rounded, size: 72, color: Color(c.color)),
+          const SizedBox(height: 18),
+          Text('Hold the back of this phone against the other one. It needs COUNTER and NFC on, and its screen unlocked.',
+              textAlign: TextAlign.center, style: ui(15, color: Pal.muted, height: 1.4)),
+          const SizedBox(height: 14),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(s);
+              showShareQr(context, c);
+            },
+            child: Text('NOT WORKING? SHOW THE QR CODE', style: pixel(9, color: Pal.muted)),
+          ),
+        ]),
+      ),
+    ),
+  );
+  await Launch.i.nfcShare(null);
 }

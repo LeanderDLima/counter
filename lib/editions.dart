@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'decor.dart';
 import 'perf.dart';
 import 'pixel.dart';
 import 'stamps.dart';
@@ -14,29 +16,56 @@ import 'theme.dart';
 
 const cardEditions = <String>['base', 'foil', 'holo', 'poly', 'negative', 'gold', 'glitch'];
 
+/// Editions are earned: every time you show a card counts. Turn this off in
+/// Settings → Cards to have them all from the start.
+const editionUnlock = <String, int>{
+  'base': 0, 'foil': 3, 'holo': 10, 'poly': 20, 'gold': 35, 'negative': 50, 'glitch': 75,
+};
+
+int totalShows(Store s) => s.all.fold(0, (a, c) => a + c.uses);
+
+/// How many more shows until [e] opens, or 0 if it's yours already.
+int showsToUnlock(Store s, String e) {
+  if (!s.flag('unlockEditions')) return 0;
+  final left = (editionUnlock[e] ?? 0) - totalShows(s);
+  return left > 0 ? left : 0;
+}
+
+/// The edition just earned by going from [before] to [after] shows, if any.
+String? editionEarned(int before, int after) {
+  for (final e in editionUnlock.entries) {
+    if (e.value > 0 && before < e.value && after >= e.value) return e.key;
+  }
+  return null;
+}
+
 const editionBlurb = <String, String>{
   'base': 'No shine',
   'foil': 'Cold blue sheen that slides as you tilt',
-  'holo': 'Rainbow bands, like a rare trading card',
-  'poly': 'Colours slowly shift through the spectrum',
+  'holo': 'A holographic film, pink to cyan as you tilt',
+  'poly': 'Every colour at once, rolling through the rainbow as you tilt',
   'negative': 'Everything inverted',
   'gold': 'Warm gold sheen and a gold rim',
   'glitch': 'Scanlines and a colour split',
 };
 
 /// Seals sit in a corner of the card, like a wax stamp.
-const cardSeals = <String>['none', 'gold', 'red', 'blue', 'purple'];
+const cardSeals = <String>['none', 'gold', 'red', 'blue', 'purple', 'green', 'pink'];
 
 Color sealColor(String s) {
   switch (s) {
     case 'gold':
-      return const Color(0xFFF2C14E);
+      return const Color(0xFFE8B03C);
     case 'red':
-      return const Color(0xFFE5484D);
+      return const Color(0xFFE04A48);
     case 'blue':
-      return const Color(0xFF4C8DF6);
+      return const Color(0xFF3C9AF0);
     case 'purple':
-      return const Color(0xFFA56BFF);
+      return const Color(0xFF9E6BE6);
+    case 'green':
+      return const Color(0xFF5FB85A);
+    case 'pink':
+      return const Color(0xFFD95FC8);
     default:
       return Colors.transparent;
   }
@@ -60,12 +89,16 @@ class TiltScope extends InheritedWidget {
 List<int> stickersOf(CardItem c) {
   final l = c.data['stickers'];
   if (l is! List) return const [];
-  return l.whereType<num>().map((e) => e.toInt()).take(3).toList();
+  return l.whereType<num>().map((e) => e.toInt()).take(4).toList();
 }
 
 /// Wraps a card surface with its edition, seal and stickers.
 class EditionLayer extends StatefulWidget {
-  const EditionLayer({super.key, required this.card, required this.radius, required this.child, this.decor = true});
+  const EditionLayer(
+      {super.key, required this.card, required this.radius, required this.child, this.decor = true, this.corners});
+
+  /// Corners when they aren't all the same (a ticket's top, rounded only on top).
+  final BorderRadius? corners;
   final CardItem card;
   final double radius;
   final Widget child;
@@ -92,7 +125,8 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
 
   void _sync() {
     if (!mounted) return;
-    final animated = _ed != 'base' && _ed != 'negative' && !Perf.calm;
+    // the sheen sits still and only moves when you tilt the phone
+    const animated = false;
     if (animated && !_t.isAnimating) _t.repeat();
     if (!animated && _t.isAnimating) _t.stop();
   }
@@ -126,13 +160,17 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
     final ed = _ed;
     final seal = c.s('seal', 'none');
     final stickers = widget.decor ? stickersOf(c) : const <int>[];
-    if (ed == 'base' && (seal == 'none' || !widget.decor) && stickers.isEmpty) return widget.child;
+    final mine = widget.decor ? mineOf(c) : const <Map<String, dynamic>>[];
+    if (ed == 'base' && (seal == 'none' || !widget.decor) && stickers.isEmpty && mine.isEmpty) {
+      return widget.child;
+    }
     final tilt = TiltScope.of(context);
     return AnimatedBuilder(
       animation: _t,
       builder: (context, _) {
-        final v = _t.value;
-        Widget body = widget.child;
+        final v = (0.5 + tilt.dx * 0.35 + tilt.dy * 0.2).clamp(0.0, 1.0);
+        // cache the card underneath so the moving sheen doesn't redraw it every frame
+        Widget body = RepaintBoundary(child: widget.child);
         if (ed == 'negative') {
           body = ColorFiltered(
             colorFilter: const ColorFilter.matrix([
@@ -144,54 +182,28 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
             child: body,
           );
         } else if (ed == 'poly') {
-          body = ColorFiltered(colorFilter: ColorFilter.matrix(_hue(v * 360)), child: body);
+          body = ColorFiltered(colorFilter: ColorFilter.matrix(_hue(v * 540)), child: body);
         }
         final shift = (v * 2 - 1) + tilt.dx * 1.4;
         Widget? sheen;
         switch (ed) {
           case 'foil':
-            sheen = DecoratedBox(
-              decoration: BoxDecoration(
-                backgroundBlendMode: BlendMode.screen,
-                gradient: LinearGradient(
-                  begin: Alignment(-1.0 + shift, -1),
-                  end: Alignment(1.0 + shift, 1),
-                  colors: const [
-                    Color(0x00000000),
-                    Color(0x553D7BFF),
-                    Color(0x88BFE6FF),
-                    Color(0x553D7BFF),
-                    Color(0x00000000),
-                  ],
-                  stops: const [0.25, 0.42, 0.5, 0.58, 0.75],
-                ),
-              ),
-            );
+            // cold blue rings that swirl out from a point that follows the tilt
+            sheen = CustomPaint(painter: _FoilRings(v, tilt));
             break;
           case 'holo':
-            sheen = DecoratedBox(
-              decoration: BoxDecoration(
-                backgroundBlendMode: BlendMode.overlay,
-                gradient: LinearGradient(
-                  begin: Alignment(-1.0 + shift, -1 + tilt.dy),
-                  end: Alignment(1.0 + shift, 1 + tilt.dy),
-                  tileMode: TileMode.mirror,
-                  colors: const [
-                    Color(0xAAFF5C8A),
-                    Color(0xAAFFD84D),
-                    Color(0xAA5CFF9D),
-                    Color(0xAA4DC3FF),
-                    Color(0xAAB36BFF),
-                  ],
-                ),
-              ),
-            );
+            // a holographic film: pink and cyan bands through a fine grid
+            sheen = CustomPaint(painter: _Holo(tilt));
+            break;
+          case 'poly':
+            // the whole card turns through the rainbow, with a bright sheen and sparkles
+            sheen = CustomPaint(painter: _PolySheen(tilt));
             break;
           case 'gold':
             sheen = DecoratedBox(
               decoration: BoxDecoration(
                 backgroundBlendMode: BlendMode.softLight,
-                borderRadius: BorderRadius.circular(widget.radius),
+                borderRadius: (widget.corners ?? BorderRadius.circular(widget.radius)),
                 border: Border.all(color: const Color(0xFFF2C14E), width: 3),
                 gradient: LinearGradient(
                   begin: Alignment(-1.0 + shift, -1),
@@ -210,32 +222,208 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
             break;
         }
         return ClipRRect(
-          borderRadius: BorderRadius.circular(widget.radius),
+          borderRadius: (widget.corners ?? BorderRadius.circular(widget.radius)),
           child: Stack(fit: StackFit.passthrough, children: [
             body,
             if (sheen != null) Positioned.fill(child: IgnorePointer(child: sheen)),
-            for (var i = 0; i < stickers.length; i++)
-              Positioned(
-                right: 12.0 + i * 30,
-                bottom: 10.0 + (i.isOdd ? 8 : 0),
-                child: IgnorePointer(
-                  child: Transform.rotate(
-                    angle: (i - 1) * 0.16,
-                    child: PostageStamp(design: stampOf(stickers[i]), size: 34),
-                  ),
-                ),
+            // stickers and the seal sit where you dragged them (fractions of the card)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: LayoutBuilder(builder: (context, box) {
+                  final w = box.maxWidth, h = box.maxHeight;
+                  Widget at(String key, Widget child) {
+                    final f = placeOf(c, key) ?? defaultPlace(key);
+                    return Positioned(left: f.dx * w - 20, top: f.dy * h - 20,
+                        child: SizedBox(width: 40, height: 40, child: Center(child: withFx(child, fxOf(c, key), k: decorScale(h)))));
+                  }
+                  return Stack(children: [
+                    for (var i = 0; i < stickers.length; i++)
+                      at('s$i', PostageStamp(design: stampOf(stickers[i]), size: 34)),
+                    for (var i = 0; i < mine.length; i++)
+                      at('m$i', MySticker(data: mine[i], size: 34)),
+                    if (widget.decor && seal != 'none')
+                      at('seal', WaxSeal(color: sealColor(seal), emblem: c.s('sealEmblem', 'c'), size: 30)),
+                  ]);
+                }),
               ),
-            if (widget.decor && seal != 'none')
-              Positioned(
-                left: 10,
-                bottom: 10,
-                child: IgnorePointer(child: SealBadge(color: sealColor(seal), size: 26)),
-              ),
+            ),
           ]),
         );
       },
     );
   }
+}
+
+/// Foil: the card goes cool blue-silver, and one soft band of light slides
+/// across it as you tilt. Three draws a frame, so it stays cheap and cool.
+class _FoilRings extends CustomPainter {
+  _FoilRings(this.t, this.tilt);
+  final double t;
+  final Offset tilt;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    // the blue metal
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height),
+            const [Color(0x403D7BFF), Color(0x1A9CC4FF), Color(0x383D7BFF)]),
+    );
+    // the shine: a wide soft band and a thin bright one inside it
+    final x = size.width * (0.5 - tilt.dx * 0.9 - tilt.dy * 0.3);
+    final w = size.width * 0.45;
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = ui.Gradient.linear(
+          Offset(x - w, 0),
+          Offset(x + w, size.height * 0.35),
+          const [Color(0x00CFE3FF), Color(0x55CFE3FF), Color(0xAAF2F8FF), Color(0x55CFE3FF), Color(0x00CFE3FF)],
+          const [0, 0.38, 0.5, 0.62, 1],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FoilRings old) => old.tilt != tilt;
+}
+
+/// Holographic: diagonal pink, cyan and violet bands that slide with the
+/// tilt, seen through a fine grid like a holo sticker's film.
+class _Holo extends CustomPainter {
+  _Holo(this.tilt);
+  final Offset tilt;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final shift = tilt.dx * 0.9 + tilt.dy * 0.5;
+    final band = size.width * 0.55;
+    canvas.saveLayer(r, Paint()..blendMode = BlendMode.screen);
+    canvas.drawRect(
+      r,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(shift * band, 0),
+          Offset(shift * band + band, band * 0.6),
+          const [Color(0x00FF4F7B), Color(0xA6FF4F7B), Color(0x8C5FE3FF), Color(0xA6A86BFF), Color(0x00FF4F7B)],
+          const [0, 0.28, 0.5, 0.72, 1],
+          TileMode.mirror,
+        ),
+    );
+    // the film: cut a fine grid out of the colour
+    final cut = Paint()
+      ..blendMode = BlendMode.dstOut
+      ..color = const Color(0x99000000)
+      ..strokeWidth = 1.3;
+    for (var x = 0.0; x < size.width; x += 4) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), cut);
+    }
+    for (var y = 0.0; y < size.height; y += 4) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), cut);
+    }
+    canvas.restore();
+    // one soft streak of light that follows the phone
+    final c = Offset(size.width * (0.5 - tilt.dx * 0.6), size.height * (0.4 - tilt.dy * 0.6));
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = ui.Gradient.radial(c, size.shortestSide * 0.7,
+            const [Color(0x40FFFFFF), Color(0x00FFFFFF)]),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _Holo old) => old.tilt != tilt;
+}
+
+/// Polychrome's sheen: saturated rainbow bands over the hue-turned card,
+/// and a few sparkles that blink as the light catches them.
+class _PolySheen extends CustomPainter {
+  _PolySheen(this.tilt);
+  final Offset tilt;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final band = size.width * 0.8;
+    final shift = tilt.dx * 1.2 - tilt.dy * 0.6;
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.overlay
+        ..shader = ui.Gradient.linear(
+          Offset(shift * band, band * 0.5),
+          Offset(shift * band + band, 0),
+          const [
+            Color(0x99FF4040), Color(0x99FFD23F), Color(0x9944E07A),
+            Color(0x9940C8FF), Color(0x998A5CFF), Color(0x99FF4FD8), Color(0x99FF4040),
+          ],
+          null,
+          TileMode.repeated,
+        ),
+    );
+    // sparkles: fixed spots, each lit at its own angle
+    final rnd = math.Random(7);
+    final star = Paint()..color = Colors.white;
+    for (var i = 0; i < 14; i++) {
+      final p = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+      final phase = rnd.nextDouble() * math.pi * 2;
+      final k = 1.5 + rnd.nextDouble() * 1.5; // drawn every time so spots never move
+      final a = (math.sin(phase + tilt.dx * 6 + tilt.dy * 4) * 0.5 + 0.5);
+      if (a < 0.55) continue;
+      star.color = Colors.white.withValues(alpha: (a - 0.55) * 2);
+      canvas.drawRect(Rect.fromCenter(center: p, width: k, height: k * 4), star);
+      canvas.drawRect(Rect.fromCenter(center: p, width: k * 4, height: k), star);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PolySheen old) => old.tilt != tilt;
+}
+
+class _HoloFacets extends CustomPainter {
+  _HoloFacets(this.t, this.tilt);
+  final double t;
+  final Offset tilt;
+
+  static const _cols = [
+    Color(0xFFFF9EC4), Color(0xFFFFE39E), Color(0xFFA8FFD0), Color(0xFF9ED8FF), Color(0xFFD1A8FF),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide / 3.2;
+    final h = s * 0.866;
+    final shift = t * 5 + tilt.dx * 3 + tilt.dy * 2;
+    final p = Paint()..blendMode = BlendMode.softLight;
+    var row = 0;
+    for (var y = -h; y < size.height + h; y += h, row++) {
+      var i = 0;
+      for (var x = -s + (row.isOdd ? s / 2 : 0); x < size.width + s; x += s / 2, i++) {
+        final up = (i + row).isEven;
+        final path = Path();
+        if (up) {
+          path..moveTo(x, y + h)..lineTo(x + s / 2, y)..lineTo(x + s, y + h);
+        } else {
+          path..moveTo(x, y)..lineTo(x + s, y)..lineTo(x + s / 2, y + h);
+        }
+        path.close();
+        final k = ((x + y) / s * 0.35 + shift + (up ? 0.5 : 0)) % _cols.length;
+        final a = _cols[k.floor() % _cols.length], b = _cols[(k.floor() + 1) % _cols.length];
+        p.color = Color.lerp(a, b, k - k.floor())!.withValues(alpha: 0.85);
+        canvas.drawPath(path, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HoloFacets old) => old.t != t || old.tilt != tilt;
 }
 
 class _Glitch extends CustomPainter {

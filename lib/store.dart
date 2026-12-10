@@ -143,7 +143,33 @@ class CardItem {
 /// Settings with their defaults.
 const defaultSettings = <String, Object>{
   'layout': 'data', // data | minimal | grid | stack
-  'openSearch': false, // open the app straight into search
+  'openSearch': true, // open the app straight into search, keyboard up
+  'seenWhatsNew': 0, // last What's new sheet shown
+  'whatsNew': true, // show What's new after an update
+  'countOnOpen': true, // opening a card counts a visit (with undo)
+  'simpleStart': true, // keep the add screen short for the first few cards
+  'unlockEditions': false, // on: editions open as you show cards. Off (default): all open
+  'editionsOpenOnce': false, // one-time: everything unlocked for existing installs
+  'konami': false, // the secret seal
+  'widgetCard': '', // the card on the home screen widget ('' = automatic)
+  'codeNumber': 'big', // the number under a barcode: big | small
+  'autoBackup': false, // weekly .counter file into a folder you picked
+  'autoBackupDir': '',
+  'autoBackupAt': 0, // last automatic backup (ms)
+  'lastBackupAt': 0, // last backup of any kind (ms)
+  'backupNudge': true, // remind after 30 days without a backup
+  'backupNudgedAt': 0,
+  'tabToday': true, // show the Today tab
+  'tabStats': true, // show the Stats tab
+  'todayDue': true, // Today receipt: due and expiring
+  'todayWeek': true, // Today receipt: this week
+  'todayWallet': true, // Today receipt: wallet totals
+  'todayNeed': true, // Today receipt: the card you'll probably need
+  'paper': 'cream', // receipt paper: cream | white | pink | mint
+  'gloss': true, // glossy plastic shine on cards
+  'emboss': true, // raised card number on cards
+  'weekStart': 'mon', // mon | sun
+  'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'brightness': true,
   'awake': true,
   'haptics': true,
@@ -197,8 +223,20 @@ class Store extends ChangeNotifier {
   List<CardItem> all = [];
 
   /// Cards you can see right now. Vault cards only show while it's open.
-  List<CardItem> get cards =>
-      vaultOpen ? all : all.where((c) => c.data['vault'] != true).toList();
+  List<CardItem> get cards => all
+      .where((c) => c.data['archived'] != true && (vaultOpen || c.data['vault'] != true))
+      .toList();
+
+  /// Cards you've put away: kept, just out of sight.
+  List<CardItem> get archived => all.where((c) => c.data['archived'] == true).toList();
+
+  Future<void> setArchived(CardItem c, bool on) => update(c, (x) {
+        if (on) {
+          x.data['archived'] = true;
+        } else {
+          x.data.remove('archived');
+        }
+      });
 
   /// The vault opens with fingerprint/face/PIN and closes when you leave.
   bool vaultOpen = false;
@@ -236,6 +274,9 @@ class Store extends ChangeNotifier {
   }
   bool onboarded = false;
   Color accent = const Color(0xFFE5484D);
+
+  /// The accent as the app uses it: [accent] made readable on black.
+  Color get tint => readable(accent);
   String memberName = '';
   Set<int> signature = {};
   int memberSince = 0;
@@ -295,6 +336,16 @@ class Store extends ChangeNotifier {
         m.forEach((k, v) {
           if (v is Object && defaultSettings.containsKey(k)) s.settings[k] = v;
         });
+        // 1.0 build 26: search-first becomes the default for everyone, once
+        if (s.settings['searchFirstOnce'] != true) {
+          s.settings['openSearch'] = true;
+          s.settings['searchFirstOnce'] = true;
+        }
+        // every look is open from the start; earning editions is opt-in now
+        if (s.settings['editionsOpenOnce'] != true) {
+          s.settings['unlockEditions'] = false;
+          s.settings['editionsOpenOnce'] = true;
+        }
       } catch (_) {}
     }
     try {
@@ -357,6 +408,9 @@ class Store extends ChangeNotifier {
     CardItem.archiveHours = number('archiveHours');
     currencyLabel = opt('currency').trim().isEmpty ? 'AED' : opt('currency').trim();
     clock24 = flag('clock24');
+    bigCodeNumber = opt('codeNumber') != 'small';
+    showCodes = flag('showTags');
+    Perf.user.value = flag('calm');
   }
 
   // ---------- cards ----------
@@ -414,6 +468,10 @@ class Store extends ChangeNotifier {
     final p = c.type == 'ticket' ? 'T' : 'C';
     return '$p-${two2(i)}';
   }
+
+  /// A card's label: its code and kind (C-03 · MEMBERSHIP), or just the
+  /// kind when codes are switched off.
+  String labelOf(CardItem c, String kind) => flag('showTags') ? '${tagOf(c)} · $kind' : kind;
 
   static String two2(int n) => n.toString().padLeft(2, '0');
 
@@ -573,6 +631,12 @@ class Store extends ChangeNotifier {
     await _p.setStringList(
         'signature', signature.map((e) => e.toString()).toList());
     await _p.setInt('memberSince', memberSince);
+    notifyListeners();
+  }
+
+  /// Shows the intro again. Your cards stay; finishing it re-issues your member card.
+  void replayOnboarding() {
+    onboarded = false;
     notifyListeners();
   }
 

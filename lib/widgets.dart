@@ -5,6 +5,7 @@ import 'dart:ui' as dui;
 
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
@@ -68,6 +69,19 @@ Barcode barcodeFor(String f) {
   }
 }
 
+/// A long number split into groups of four for reading out. Codes that
+/// already have spaces or letters mixed in are left as they are.
+String groupedCode(String code) {
+  final t = code.trim();
+  if (t.length < 8 || t.contains(' ') || !RegExp(r'^[0-9]+$').hasMatch(t)) return t;
+  final b = StringBuffer();
+  for (var i = 0; i < t.length; i++) {
+    if (i > 0 && i % 4 == 0) b.write(' ');
+    b.write(t[i]);
+  }
+  return b.toString();
+}
+
 /// Always black on white: scanners need the contrast.
 class BarcodeView extends StatefulWidget {
   const BarcodeView({
@@ -81,7 +95,11 @@ class BarcodeView extends StatefulWidget {
     this.rotate = false,
     this.ink = Colors.black,
     this.paper = Colors.white,
+    this.onNumberTap,
   });
+
+  /// Tap the number (when it isn't hidden): used for the big cashier number.
+  final VoidCallback? onNumberTap;
 
   final String code;
   final String format;
@@ -130,23 +148,29 @@ class _BarcodeViewState extends State<BarcodeView> {
         ),
       ),
     );
-    if (rotate) {
-      code = SizedBox(
-        height: widget.height * 2.6,
-        child: RotatedBox(quarterTurns: 1, child: code),
+    final drawn = code;
+    // a wider white border takes room from the code, never from the screen:
+    // a QR shrinks to whatever width is left
+    code = LayoutBuilder(builder: (context, box) {
+      final room = box.maxWidth.isFinite ? box.maxWidth : 400.0;
+      if (rotate) {
+        return SizedBox(
+          height: widget.height * 2.6,
+          child: RotatedBox(quarterTurns: 1, child: drawn),
+        );
+      }
+      final side = math.min(widget.height * 1.9, room);
+      return SizedBox(
+        height: square ? side : widget.height,
+        width: square ? side : double.infinity,
+        child: drawn,
       );
-    } else {
-      code = SizedBox(
-        height: square ? widget.height * 1.9 : widget.height,
-        width: square ? widget.height * 1.9 : double.infinity,
-        child: code,
-      );
-    }
+    });
     final hidden = widget.hideNumber && !_reveal;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-          widget.quiet + 4, widget.quiet, widget.quiet + 4, 12),
+          widget.quiet + 4, widget.quiet, widget.quiet + 4, math.max(12, widget.quiet * 0.6)),
       decoration: BoxDecoration(
           color: widget.paper, borderRadius: BorderRadius.circular(18)),
       child: Column(
@@ -155,16 +179,19 @@ class _BarcodeViewState extends State<BarcodeView> {
           Center(child: code),
           const SizedBox(height: 10),
           GestureDetector(
-            onTap: widget.hideNumber
-                ? () => setState(() => _reveal = !_reveal)
-                : null,
+            onTap: widget.hideNumber && !_reveal
+                ? () => setState(() => _reveal = true)
+                : widget.onNumberTap ?? (widget.hideNumber ? () => setState(() => _reveal = false) : null),
             child: ImageFiltered(
               enabled: hidden,
               imageFilter: dui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-              child: Text(widget.code,
+              // in a clear typewriter face, in groups of four, so a cashier
+              // can read it off and type it in
+              child: Text(bigCodeNumber ? groupedCode(widget.code) : widget.code,
                   textAlign: TextAlign.center,
-                  style: pixel(widget.numberSize,
-                      color: widget.ink, spacing: 2)),
+                  style: bigCodeNumber
+                      ? mono(widget.numberSize * 1.7, color: widget.ink, spacing: 1.5, height: 1.0)
+                      : pixel(widget.numberSize * 0.75, color: widget.ink, spacing: 2)),
             ),
           ),
         ],
@@ -531,7 +558,8 @@ class Panel extends StatelessWidget {
         children: [
           if (tag != null || title != null) ...[
             Row(children: [
-              if (tag != null) ...[
+              // the C-01 / S-02 style codes follow Settings → Card IDs
+              if (tag != null && showCodes) ...[
                 Tag(tag!, color: Pal.ink),
                 const SizedBox(width: 8)
               ],
@@ -1539,7 +1567,11 @@ Color codePaperOf(CardItem c) {
 
 class TiltCard extends StatefulWidget {
   const TiltCard(
-      {super.key, required this.child, this.enabled = true, this.radius = 24, this.edge, this.depth = 8});
+      {super.key, required this.child, this.enabled = true, this.radius = 24, this.edge, this.depth = 8, this.clipper});
+
+  /// The card's real outline when it isn't a plain rounded rectangle (a
+  /// ticket with punched holes), so the thick edge and shine follow it.
+  final CustomClipper<Path>? clipper;
   final Widget child;
   final bool enabled;
   final double radius;
@@ -1552,7 +1584,31 @@ class TiltCard extends StatefulWidget {
   State<TiltCard> createState() => _TiltCardState();
 }
 
-class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
+class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  // where the sensor says the card should be; a ticker glides _x/_y there
+  // every frame while it moves, then stops so a still phone costs nothing
+  double _tx = 0, _ty = 0;
+  Duration _last = Duration.zero;
+  late final Ticker _glide = createTicker(_frame);
+
+  void _frame(Duration t) {
+    final dt = _last == Duration.zero ? 0.016 : (t - _last).inMicroseconds / 1e6;
+    _last = t;
+    final k = 1 - math.exp(-dt * 16); // quick but soft: most of the way in ~0.1s
+    final nx = _x + (_tx - _x) * k, ny = _y + (_ty - _y) * k;
+    final settled = (_tx - nx).abs() < 0.002 && (_ty - ny).abs() < 0.002;
+    if (mounted) {
+      setState(() {
+        _x = settled ? _tx : nx;
+        _y = settled ? _ty : ny;
+      });
+    }
+    if (settled) {
+      _glide.stop();
+      _last = Duration.zero;
+    }
+  }
+
   StreamSubscription<AccelerometerEvent>? _sub;
   double _x = 0, _y = 0; // smoothed
   double? _bx, _by; // baseline, how you were holding it when it opened
@@ -1605,18 +1661,17 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
           .listen((e) {
         _bx ??= e.x;
         _by ??= e.y;
-        final tx = ((e.x - _bx!) / 9.8).clamp(-1.0, 1.0);
-        final ty = ((e.y - _by!) / 9.8).clamp(-1.0, 1.0);
-        // low-pass so it glides instead of jittering
-        final nx = _x + (tx - _x) * 0.22;
-        final ny = _y + (ty - _y) * 0.22;
+        // a little more gain, so small turns of the wrist show
+        final tx = ((e.x - _bx!) / 9.8 * 1.35).clamp(-1.0, 1.0);
+        final ty = ((e.y - _by!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
         if (Perf.saver.value) return;
-        if ((nx - _x).abs() > 0.0015 || (ny - _y).abs() > 0.0015) {
-          if (mounted) setState(() {
-            _x = nx;
-            _y = ny;
-          });
+        // ignore sensor noise; a real move starts the glide
+        final dead = Perf.idle.value ? 0.02 : 0.006;
+        if ((tx - _tx).abs() > dead || (ty - _ty).abs() > dead) {
+          _tx = tx;
+          _ty = ty;
+          if (!_glide.isActive) _glide.start();
         }
       }, onError: (_) {});
     } catch (_) {}
@@ -1626,8 +1681,14 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
+    _glide.dispose();
     super.dispose();
   }
+
+  /// Cut to the card's outline: punched holes stay holes.
+  Widget _shape(Widget child) => widget.clipper != null
+      ? ClipPath(clipper: widget.clipper, child: child)
+      : ClipRRect(borderRadius: BorderRadius.circular(widget.radius), child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -1636,12 +1697,12 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
     Widget slab(int i) => Positioned.fill(
           child: Transform.translate(
             offset: Offset(-_x * d * i / 3, d * i / 3 * (1 - _y * 0.6)),
-            child: DecoratedBox(
+            child: _shape(DecoratedBox(
               decoration: BoxDecoration(
                 color: Color.lerp(edge, Colors.black, 0.25 + i * 0.12),
                 borderRadius: BorderRadius.circular(widget.radius),
               ),
-            ),
+            )),
           ),
         );
     if (!widget.enabled) {
@@ -1660,21 +1721,20 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver {
       child: Stack(clipBehavior: Clip.none, children: [
         if (edge != null)
           for (var i = 3; i >= 1; i--) slab(i),
-        TiltScope(x: _x, y: _y, child: widget.child),
+        // the card itself is drawn once and reused while it tilts; only
+        // effects that follow the tilt (foil, holo) redraw
+        TiltScope(x: _x, y: _y, child: RepaintBoundary(child: widget.child)),
         Positioned.fill(
           child: IgnorePointer(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(widget.radius),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment((-_x * 2).clamp(-1.2, 1.2), (_y * 2 - 0.4).clamp(-1.2, 1.2)),
-                    radius: 0.9,
-                    colors: [alpha(Colors.white, 0.28), alpha(Colors.white, 0)],
-                  ),
+            child: _shape(DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment((-_x * 2).clamp(-1.2, 1.2), (_y * 2 - 0.4).clamp(-1.2, 1.2)),
+                  radius: 0.9,
+                  colors: [alpha(Colors.white, 0.28), alpha(Colors.white, 0)],
                 ),
               ),
-            ),
+            )),
           ),
         ),
       ]),

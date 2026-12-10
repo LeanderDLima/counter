@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:barcode_widget/barcode_widget.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'store.dart';
 import 'summary.dart';
+import 'widgets.dart';
 
 /// Links into the app: counter://search, counter://scan, counter://add,
 /// counter://card/<id>. They come from app-icon shortcuts, the quick settings
@@ -20,6 +26,15 @@ class Launch {
     });
   }
   static final Launch i = Launch._();
+
+  /// Opens a web page in the phone's browser. COUNTER itself never goes online.
+  Future<bool> openUrl(String url) async {
+    try {
+      return await _ch.invokeMethod<bool>('open', {'url': url}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static const _ch = MethodChannel('counter/launch');
   final _ctl = StreamController<String>.broadcast();
@@ -64,13 +79,70 @@ class Launch {
     }
   }
 
+  /// NFC on this phone: 'on', 'off' (switched off in settings) or 'none'.
+  Future<String> nfcState() async {
+    try {
+      return await _ch.invokeMethod<String>('nfcCan') ?? 'none';
+    } catch (_) {
+      return 'none';
+    }
+  }
+
+  /// While sharing, this phone answers NFC like a tag holding [link].
+  Future<void> nfcShare(String? link) async {
+    try {
+      await _ch.invokeMethod<void>(link == null ? 'nfcStop' : 'nfcShare', {'link': link});
+    } catch (_) {}
+  }
+
+  /// Shows (or with null, ends) a ticket's night as a live notification.
+  /// [steps] are the timeline's steps; Android picks the next one itself.
+  Future<void> live(CardItem? c, List<({String label, DateTime at, String sub})> steps,
+      {List<String> show = liveParts}) async {
+    try {
+      if (c == null) {
+        await _ch.invokeMethod<void>('liveStop');
+        return;
+      }
+      await _ch.invokeMethod<void>('live', {
+        'id': c.id,
+        'name': c.name,
+        'color': c.color,
+        'where': [c.s('venue'), c.s('screen')].where((x) => x.isNotEmpty).join(' · '),
+        'labels': [for (final s in steps) s.label],
+        'times': [for (final s in steps) s.at.millisecondsSinceEpoch],
+        'seats': c.s('seats'),
+        'show': show.join(','),
+      });
+    } catch (_) {}
+  }
+
+  /// 'yes' when Android lets COUNTER show Live Updates, 'no' when it's
+  /// switched off for COUNTER, 'old' on phones before Android 16.
+  Future<String> liveAllowed() async {
+    try {
+      return await _ch.invokeMethod<String>('liveAllowed') ?? 'old';
+    } catch (_) {
+      return 'old';
+    }
+  }
+
+  /// Opens the phone's page for COUNTER's live notifications.
+  Future<void> liveSettings() async {
+    try {
+      await _ch.invokeMethod<void>('liveSettings');
+    } catch (_) {}
+  }
+
   /// Refreshes the home screen widget with the next ticket or top card.
   Future<void> updateWidget(Store s) async {
     try {
       final p = await SharedPreferences.getInstance();
       final next = s.upcomingTickets.isNotEmpty ? s.upcomingTickets.first : null;
       final top = s.sortedByUse(s.activeCards);
-      final c = next ?? (top.isNotEmpty ? top.first : null);
+      // a card you put on the widget yourself wins; then a ticket; then your top card
+      final pinned = s.opt('widgetCard').isEmpty ? null : s.byId(s.opt('widgetCard'));
+      final c = pinned ?? next ?? (top.isNotEmpty ? top.first : null);
       await p.setString('widget_title', c == null ? 'COUNTER' : c.name);
       await p.setString(
           'widget_line',
@@ -78,7 +150,17 @@ class Launch {
               ? 'ADD YOUR FIRST CARD'
               : '${next != null ? 'UP NEXT · ' : ''}${summaryOf(c)}');
       await p.setString('widget_id', c?.id ?? '');
-      await p.setInt('widget_color', c?.color ?? s.accent.toARGB32());
+      await p.setInt('widget_color', c?.color ?? s.tint.toARGB32());
+      // the barcode itself, drawn here and saved as a picture the widget shows
+      final png = c == null || c.code.trim().isEmpty ? null : await barcodePng(c.code, c.format);
+      final dir = await getApplicationSupportDirectory();
+      final f = File('${dir.path}/widget_code.png');
+      if (png != null) {
+        await f.writeAsBytes(png, flush: true);
+        await p.setString('widget_code', f.path);
+      } else {
+        await p.setString('widget_code', '');
+      }
       await _ch.invokeMethod<void>('widget');
     } catch (_) {}
   }
@@ -101,3 +183,39 @@ class PlatformSync {
     });
   }
 }
+
+
+/// A barcode as a PNG: black on white with a quiet border, for the widget.
+Future<Uint8List?> barcodePng(String code, String format) async {
+  try {
+    final square = isSquare(format);
+    final w = square ? 300.0 : 560.0, h = square ? 300.0 : 170.0;
+    const pad = 24.0;
+    final rec = ui.PictureRecorder();
+    final cv = Canvas(rec);
+    cv.drawRect(const Rect.fromLTWH(0, 0, 10000, 10000), Paint()..color = Colors.white);
+    final ink = Paint()..color = Colors.black;
+    for (final e in barcodeFor(format).make(code, width: w, height: h, drawText: false)) {
+      if (e is BarcodeBar && e.black) {
+        cv.drawRect(Rect.fromLTWH(e.left + pad, e.top + pad, e.width, e.height), ink);
+      }
+    }
+    final img = await rec.endRecording().toImage((w + pad * 2).toInt(), (h + pad * 2).toInt());
+    final bd = await img.toByteData(format: ui.ImageByteFormat.png);
+    return bd?.buffer.asUint8List();
+  } catch (_) {
+    return null;
+  }
+}
+
+
+/// What a live ticket notification can show; all on unless you turn some off.
+const liveParts = ['countdown', 'bar', 'venue', 'seats', 'lock', 'chip'];
+const liveLabels = {
+  'countdown': 'Countdown',
+  'bar': 'Progress bar',
+  'venue': 'Venue',
+  'seats': 'Seats',
+  'lock': 'On lock screen',
+  'chip': 'Time in status bar',
+};

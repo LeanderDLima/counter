@@ -1,0 +1,125 @@
+# Changelog
+
+Newest first. Small improvements land on the `check` branch first and only reach
+Releases when Leander says so.
+
+## Waiting for Leander
+
+Ideas that need a decision before anyone builds them. Nightly runs add here instead of
+building anything big.
+
+> Rule for all of this: restraint. Keep 3–4 signature moments (the receipt, the real card,
+> the seal, 1-bit) perfect and let everything else be quiet. Fun is best when it's rare.
+
+- F-Droid submission (needs the signing secrets first)
+- iOS version (needs Apple's $99/year developer account for TestFlight or the App Store)
+- Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
+- Smoother card tilt: glide between sensor readings (animate at screen refresh) without bringing back the heat. Leander to confirm on build 67 first
+
+## Next release (after build 25)
+
+- Stickers: up to 4, each with its own size and turn (tap one on the board). They start in spots that keep clear of the name, tag and icon, and the board now shows your real card behind them.
+- Draw a sticker in colour: 16×16 pixels, 12 colours plus the card's own, with fill, mirror, erase and undo.
+- The back of the card looks like a real one: magnetic stripe, signature strip with fine lines, a little hologram.
+- Cashier number: the code under every barcode is in a clearer font, in groups of four. Tap it for a full-screen number the cashier can type in.
+- First-card screen: three big ways to add (screenshot first), plus a tip for people moving from Google or Samsung Wallet.
+- Simple at first: until you have three cards, the extra looks wait behind MORE LOOKS (Settings → Cards to turn off).
+- Automatic backups: a .counter file every week into a folder you pick, newest five kept. And one reminder after a month without any backup.
+- Undo bars now go away on their own after 5 seconds.
+- Edit card: one Save button instead of two on the last step.
+- Tickets: the punched holes stay holes when the ticket tilts (the thick edge and shine no longer fill them).
+- (Now off by default: every edition is open from the start. Turn on Settings → Cards → Earn editions for the game.) Earn editions: foil opens after 3 shows at the counter, then holo (10), polychrome (20), gold (35), negative (50) and glitch (75). Locked ones show how many to go. Cards that already have one keep it. Turn off in Settings → Cards.
+- Monthly statement: last month as a long receipt (times shown, most used, busiest day, gift card spend, nights out). On Today in the first week of the month, always in Stats, or /statement.
+- A secret. ↑↑↓↓←→←→BA.
+- The preview while editing is the same shape as the real card (or ticket), and stickers grow and shrink with the card, so they sit in the same spot everywhere.
+- Gold edition on tickets: the gold rim follows the ticket's rounded top instead of being cut off at the corners.
+- Number under the code: BIG (for cashiers) or SMALL, in Settings → At the counter.
+- Details: values all start on the same line; long ones like a venue wrap neatly.
+- Home screen widget shows the barcode. Pick its card from the card's menu.
+- Tap phones to share a card (NFC): from the card's menu. While the sheet is open your phone acts like an NFC tag holding the card; the other phone needs COUNTER, NFC on and its screen unlocked. The QR code is one tap away if it doesn't work.
+- Corners (round, soft, sharp) now work on tickets too: the ticket page, the Tickets list and the small ticket stubs.
+- Holo and polychrome redone in the trading-card style: holo is a pink-to-cyan film with a fine grid that slides as you tilt; polychrome turns the whole card through the rainbow with bright bands and sparkles that catch the light.
+- Card IDs off now really hides them: on tickets, in the Tickets list, and the S-02 style codes on every panel, not just the card face.
+- Shake to roll is gone: shaking is for search, and the dice button still rolls a look.
+- A bigger white border no longer pushes QR codes off the screen: the code shrinks to fit instead.
+- Stats: a card shown even once gets at least one block, and dark card colours are lifted so their bars are visible.
+- Foil redone: cool blue metal with one soft shine that slides as you tilt (no more rings), and much cheaper to draw.
+- Cooler phone: tilt only redraws when the change is big enough to see, and even less when the phone is lying still.
+- Ticket timeline rebuilt: the whole night as steps down the page (leave, doors, the show, home), with the next one counting down and the line filling as time passes. Each kind gets its own steps: ads & trailers and film starts for movies, kick-off and half-time for sport, curtain up and the interval for theatre.
+- Live on your lock screen: a switch on the ticket puts a live notification up that counts down to the next step, with a progress bar for the night. On Android 16 it asks to be a Live Update (status bar chip and lock screen; Samsung's Now Bar where Samsung allows it). It moves on by itself and goes away after Home.
+- Stickers stay where you drop them: the PLACE THEM board is now laid out exactly like the card page (same padding, name size, number and icon), so nothing shifts after saving.
+- 1-bit: the big EXIT button at the bottom is now a small EXIT box at the top next to the clock, so the list gets the room.
+- Stats rebuilt: one period picker (7D, 30D, 90D, ALL) drives the page, and numbers compare themselves with the period before (▲ 23%). Shows, active days %, streak and best streak, % of your wallet used; a share-of-shows bar by card type; most used as % of shows; when you show cards (busiest day, morning/afternoon/evening/night %); wallet worth split into points and gift cards; sleeping cards you haven't shown in 60 days. Time to barcode keeps the top spot, now with % under 2s, a line of your last times and whether you're getting faster.
+- Your accent colour now themes the app itself: every Settings icon, section markers, the selected tab, filter chips, switches and the Stats period picker (cards keep their own colours). Too-dark accents are lifted automatically to a readable shade of the same colour, and switch knobs pick black or white to suit.
+- Settings has more room to breathe: bigger icons, more space per row and between sections.
+- Cards is just cards now: the "Up next" ticket no longer sits on top. Tickets live in Tickets, and Today still prints the day's tickets.
+- Your own picture on a card's front: upload any photo, drag and pinch it into the card's shape (with a thirds guide), then keep it smooth or turn it into pixels (96, 64, 32 or 16 across). Editions, seals and stickers still sit on top. Pictures stay out of share QR codes.
+- Tilt feels more responsive: the card glides to where the phone is every frame instead of jumping in steps, follows smaller turns of the wrist, and stops drawing the moment the phone is still.
+- Onboarding redone in the website's pixel look: the logo builds itself pixel by pixel, three little feature tiles, rounded pixel buttons and fields on black with a faint dot grid. At the end your member card starts as chunky 8-bit pixels and sharpens into the real card as the app takes over.
+- Closing a new card you've started asks before throwing away what you typed.
+- Settings → Replay the intro: watch the first-launch intro again without losing any cards (finishing it re-issues your member card).
+- Your own stickers (drawn or photo) now sit in the same perforated paper stamp as the built-in ones, at the same size.
+- 1-bit is even lighter: the clock redraws once a minute (on the minute) instead of every second, so the screen can idle at its lowest refresh rate. Taps still respond instantly.
+- Essentials first, everywhere: the Look step always shows colour, pattern and your own picture up top, with finish, font, shine, seal and stickers behind MORE LOOKS (which says what's set, e.g. "METAL · HOLO · GOLD SEAL"). Settings keeps the everyday sections up top and folds Tabs, Today receipt, Region, Sound and Power user under More settings.
+- Finish and edition buttons are little cards wearing that finish or shine, so you see metal, glass, holo or gold before you pick. Locked editions show how many shows to go.
+- Live ticket notification fixed up for Android 16: COUNTER is now built for Android 16 and uses its official Live Update request, so it can appear in Samsung's Live notifications list. If live notifications are off for COUNTER, the ticket says so and takes you to the right settings page.
+- Choose what the live notification shows: countdown, progress bar, venue, seats, lock screen and the time in the status bar chip (tap the sliders icon next to the switch).
+- Stats, Most used: full card names on their own line with the bar underneath, so long names don't get cut or touch the bar.
+- Settings: groups that sat flush against each other now have a gap.
+- Settings: a new maker card at the bottom with the real version number and quick links to the source, releases and bug reports.
+- Match tickets: the score counter is gone; the panel just shows the two teams and your gate and block.
+- Due dates track uses the card's own colour instead of turning red (the warning strip still flags it).
+- 1-bit mode: search moved to the bottom, right above ADD and SCAN, and it rests on the keyboard while you type. No more blinking cursor.
+- Live ticket notification is a plain dark card, like a normal phone banner, with a cleaner, solid pixel C icon.
+- Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
+- Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
+
+- Smoother tilt: the card is drawn once and reused while it moves, so only foil and holo effects redraw. Tickets and edition cards were the laggiest.
+- Editions (foil, holo, gold, polychrome, glitch) no longer animate on their own. The shine stays put and only moves when you tilt the phone.
+- The wax seal is smaller and now sits in the bottom-right corner by default, so it no longer covers the name or the line under it. You can still drag it anywhere under PLACE THEM.
+
+**Adding cards**
+- Barcode reading moved to open-source ZXing. No Google code left in the app.
+- "From a screenshot" is the first option, with extra clean-up passes for blurry or angled screenshots.
+- Share a screenshot from any app straight into COUNTER.
+- Add several cards at once from screenshots.
+- Quick add: type a store name and COUNTER picks the type and a colour.
+- Warning when the same barcode is already in your wallet.
+- Forms show the essentials first; the rest is under "More details".
+- Each card type shows examples ("e.g. LuLu, Share, Carrefour").
+
+**Cards**
+- Cards look like real cards: 85.6 × 54 mm shape, small corners, glossy plastic, a raised number, "member since", a signature panel on the back.
+- Wax seals redrawn as pressed pixel wax with the COUNTER C, in 6 colours (new: green, pink), plus 5 other emblems.
+- Your own stickers: draw one, or use a photo (pixelated or as it is).
+- Drag the seal and stickers anywhere on the card.
+- Roll a random look with the dice, or shake the phone. Lock the parts you like.
+- Foil shows swirling rings, holo shows prism triangles, both follow the tilt.
+- Archive cards instead of deleting them.
+
+**Today**
+- Tap the barcode on the receipt to show it full screen.
+- Dots on the receipt fill the gap and values line up on the right.
+- "DUE SOON" heading (the pixel font drew & like $).
+
+**Settings**
+- Layout picker with previews: Detailed list, Clean list, Tiles, Wallet.
+- One Visuals switch: Calm, Balanced, Full. The detailed switches live in Power user.
+- Ultra minimal is now called 1-bit, and opens with the keyboard up.
+- Opens in search by default, every time you come back to the app.
+- New switches: hide Today or Stats, pick what Today shows, receipt paper colour, week start, count when opened, glossy plastic, raised number, shake to roll, What's new.
+- Surfaced settings that existed but had no switch: start tab, status strip, card IDs, swipe, ask before deleting, ticket archive time, scrapbook, auto-lock time, 24-hour clock, sound style, volume, bigger text, high contrast, calm mode.
+- Any currency: tap a common one or type your own.
+- "Private by design" and "Made by Leander" moved to the end of Settings.
+- What's new appears once after an update.
+
+**Fixes**
+- Onboarding: patterns stay inside their tiles, with a live preview of your card.
+- Tilt sensor only runs while a card is on screen.
+- UNDO is readable on every snackbar.
+
+## 1.0 build 25 — 9 Dec 2026
+
+- Today tab with the daily receipt.
+- PARK tab and the location permission removed.
+- Smooth tilt again.

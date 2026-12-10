@@ -40,6 +40,12 @@ def patch_manifest():
     perms += (
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+        '    <!-- Tap phones to share a card: this phone acts as an NFC tag for a moment. -->\n'
+        '    <uses-permission android:name="android.permission.NFC" />\n'
+        '    <!-- Android 16 Live Updates: a ticket counting down in the status bar -->\n'
+        '    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />\n'
+        '    <uses-feature android:name="android.hardware.nfc" android:required="false" />\n'
+        '    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />\n'
 
     )
     if "android.permission.CAMERA" not in s:
@@ -77,6 +83,11 @@ def patch_manifest():
             '                <category android:name="android.intent.category.DEFAULT" />\n'
             '                <data android:mimeType="application/octet-stream" />\n'
             '            </intent-filter>\n'
+            '            <intent-filter android:label="Add to COUNTER">\n'
+            '                <action android:name="android.intent.action.SEND" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <data android:mimeType="image/*" />\n'
+            '            </intent-filter>\n'
         )
         s = s.replace("        </activity>", links + "        </activity>", 1)
         parts = (
@@ -89,6 +100,12 @@ def patch_manifest():
             '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n'
             '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/counter_widget_info" />\n'
             '        </receiver>\n'
+            '        <receiver android:name=".CounterLive" android:exported="false" />\n'
+            '        <service android:name=".CounterNfc" android:exported="true"\n'
+            '            android:permission="android.permission.BIND_NFC_SERVICE">\n'
+            '            <intent-filter><action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" /></intent-filter>\n'
+            '            <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/counter_nfc" />\n'
+            '        </service>\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
             '            <intent-filter>\n'
@@ -148,6 +165,9 @@ def patch_gradle():
         # newer androidx and notification libraries compile against API 37
         s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 37")
         s = s.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 37")
+        # built for Android 16, so Live Updates (Samsung's Live notifications) can list COUNTER
+        s = s.replace("targetSdk = flutter.targetSdkVersion", "targetSdk = 36")
+        s = s.replace("targetSdkVersion flutter.targetSdkVersion", "targetSdkVersion 36")
         # local notifications need core library desugaring
         if "CoreLibraryDesugaring" not in s:
             if name.endswith(".kts"):
@@ -208,7 +228,8 @@ class MainActivity : FlutterFragmentActivity() {{
                     val bytes = s.readBytes()
                     if (bytes.size > 40 * 1024 * 1024) null else {{
                         pendingFile = bytes
-                        "counter://file"
+                        if (i.action == Intent.ACTION_SEND && (i.type ?: "").startsWith("image/")) "counter://image"
+                        else "counter://file"
                     }}
                 }}
             }} catch (e: Exception) {{
@@ -275,8 +296,59 @@ class MainActivity : FlutterFragmentActivity() {{
                     result.success(null)
                 }}
                 "pin" -> result.success(pin(call.argument<String>("id"), call.argument<String>("name")))
+                "open" -> {{
+                    try {{
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url"))))
+                        result.success(true)
+                    }} catch (e: Exception) {{
+                        result.success(false)
+                    }}
+                }}
                 "widget" -> {{
                     CounterWidget.refresh(this)
+                    result.success(null)
+                }}
+                "nfcCan" -> {{
+                    val a = android.nfc.NfcAdapter.getDefaultAdapter(this)
+                    val hce = packageManager.hasSystemFeature("android.hardware.nfc.hce")
+                    result.success(if (a == null || !hce) "none" else if (!a.isEnabled) "off" else "on")
+                }}
+                "nfcShare" -> {{
+                    CounterNfc.link = call.argument<String>("link")
+                    result.success(null)
+                }}
+                "live" -> {{
+                    CounterLive.start(this, call.argument<String>("id") ?: "", call.argument<String>("name") ?: "",
+                        (call.argument<Number>("color") ?: 0).toInt(), call.argument<String>("where") ?: "",
+                        call.argument<List<String>>("labels") ?: listOf(),
+                        (call.argument<List<Number>>("times") ?: listOf()).map {{ it.toLong() }},
+                        call.argument<String>("seats") ?: "", call.argument<String>("show") ?: "")
+                    result.success(null)
+                }}
+                "liveAllowed" -> {{
+                    // can COUNTER's notifications become Live Updates on this phone?
+                    val nm = getSystemService(android.app.NotificationManager::class.java)
+                    result.success(if (Build.VERSION.SDK_INT >= 36) (if (nm.canPostPromotedNotifications()) "yes" else "no") else "old")
+                }}
+                "liveSettings" -> {{
+                    try {{
+                        val i = if (Build.VERSION.SDK_INT >= 36)
+                            Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS")
+                        else Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        startActivity(i)
+                    }} catch (e: Exception) {{
+                        startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                    }}
+                    result.success(null)
+                }}
+                "liveStop" -> {{
+                    CounterLive.stop(this)
+                    result.success(null)
+                }}
+                "nfcStop" -> {{
+                    CounterNfc.link = null
                     result.success(null)
                 }}
                 else -> result.notImplemented()
@@ -368,10 +440,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.view.View
 import android.widget.RemoteViews
 
-/** Home screen widget: your next ticket, or your most used card. Tap to show it. */
+/** Home screen widget: the barcode of your pinned card, next ticket or most used card. */
 class CounterWidget : AppWidgetProvider() {{
     override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {{
         ids.forEach {{ draw(context, mgr, it) }}
@@ -398,6 +472,15 @@ class CounterWidget : AppWidgetProvider() {{
             v.setTextViewText(R.id.w_title, title)
             v.setTextViewText(R.id.w_line, line)
             v.setInt(R.id.w_bar, "setBackgroundColor", color)
+            // the barcode, drawn by the app as a picture
+            val path = p.getString("flutter.widget_code", "") ?: ""
+            val bmp = if (path.isEmpty()) null else try {{ BitmapFactory.decodeFile(path) }} catch (e: Exception) {{ null }}
+            if (bmp != null) {{
+                v.setImageViewBitmap(R.id.w_code, bmp)
+                v.setViewVisibility(R.id.w_code, View.VISIBLE)
+            }} else {{
+                v.setViewVisibility(R.id.w_code, View.GONE)
+            }}
             val link = if (cid.isEmpty()) "counter://search" else "counter://card/" + cid
             val i = Intent(Intent.ACTION_VIEW, Uri.parse(link), context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -409,54 +492,283 @@ class CounterWidget : AppWidgetProvider() {{
 }}
 """
 
+NFC = """package PKG
+
+import android.nfc.cardemulation.HostApduService
+import android.os.Bundle
+
+/**
+ * Tap phones to share a card. While the share sheet is open, this phone
+ * answers like an NFC tag (NFC Forum Type 4) holding one link,
+ * counter://shared/<the card>. The other phone reads it the way it reads any
+ * tag and opens COUNTER. Nothing else is ever served, and nothing goes online.
+ */
+class CounterNfc : HostApduService() {
+    companion object {
+        @Volatile var link: String? = null
+    }
+
+    private var file = 0 // 1 = capability container, 2 = the link
+    private val ok = byteArrayOf(0x90.toByte(), 0x00)
+    private val nope = byteArrayOf(0x6A.toByte(), 0x82.toByte())
+
+    private val cc = byteArrayOf(
+        0x00, 0x0F, 0x20, 0x00, 0xFF.toByte(), 0x00, 0xFF.toByte(),
+        0x04, 0x06, 0xE1.toByte(), 0x04, 0x7F, 0xFF.toByte(), 0x00, 0xFF.toByte()
+    )
+
+    private fun ndef(): ByteArray {
+        val uri = (link ?: "").toByteArray(Charsets.UTF_8)
+        val payload = byteArrayOf(0x00) + uri // 0x00: no prefix, the whole link follows
+        val rec = if (payload.size < 256) {
+            byteArrayOf(0xD1.toByte(), 0x01, payload.size.toByte(), 0x55) + payload
+        } else {
+            val n = payload.size
+            byteArrayOf(0xC1.toByte(), 0x01, (n shr 24).toByte(), (n shr 16).toByte(), (n shr 8).toByte(), n.toByte(), 0x55) + payload
+        }
+        return byteArrayOf((rec.size shr 8).toByte(), rec.size.toByte()) + rec
+    }
+
+    override fun processCommandApdu(apdu: ByteArray, extras: Bundle?): ByteArray {
+        if (link == null || apdu.size < 4) return nope
+        val ins = apdu[1].toInt() and 0xFF
+        val p1 = apdu[2].toInt() and 0xFF
+        if (ins == 0xA4) {
+            // SELECT: the NDEF app by its AID, or one of its two files by id
+            if (p1 == 0x04) {
+                file = 0
+                return ok
+            }
+            if (apdu.size >= 7) {
+                val id = ((apdu[5].toInt() and 0xFF) shl 8) or (apdu[6].toInt() and 0xFF)
+                file = when (id) {
+                    0xE103 -> 1
+                    0xE104 -> 2
+                    else -> 0
+                }
+                return if (file == 0) nope else ok
+            }
+            return nope
+        }
+        if (ins == 0xB0) {
+            // READ BINARY: a slice of the selected file
+            val data = when (file) {
+                1 -> cc
+                2 -> ndef()
+                else -> return nope
+            }
+            val off = (p1 shl 8) or (apdu[3].toInt() and 0xFF)
+            var len = if (apdu.size > 4) apdu[4].toInt() and 0xFF else 0
+            if (len == 0) len = 256
+            if (off >= data.size) return ok
+            val end = minOf(data.size, off + len)
+            return data.copyOfRange(off, end) + ok
+        }
+        return nope
+    }
+
+    override fun onDeactivated(reason: Int) {
+        file = 0
+    }
+}
+"""
+
+LIVE = """package PKG
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+
+/**
+ * A ticket's night as one ongoing notification: what's next and a countdown
+ * to it, with a progress bar across the whole evening. Asks Android 16 to
+ * promote it to a Live Update (status bar chip, lock screen, Samsung's Now
+ * Bar where allowed). Wakes itself at each step to move on, and goes away
+ * after the last one. All on the phone.
+ */
+class CounterLive : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        draw(context)
+    }
+
+    companion object {
+        private const val CH = "counter_live"
+        private const val NID = 4417
+        private const val PREFS = "counter_live"
+
+        fun start(ctx: Context, id: String, name: String, color: Int, where: String, labels: List<String>, times: List<Long>,
+                  seats: String, show: String) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("id", id).putString("name", name).putInt("color", color).putString("where", where)
+                .putString("seats", seats).putString("show", show)
+                .putString("labels", labels.joinToString("\u0001")).putString("times", times.joinToString(","))
+                .apply()
+            draw(ctx)
+        }
+
+        fun stop(ctx: Context) {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+            (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NID)
+            (ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(wake(ctx))
+        }
+
+        private fun wake(ctx: Context): PendingIntent =
+            PendingIntent.getBroadcast(ctx, NID, Intent(ctx, CounterLive::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        private fun hm(t: Long): String {
+            val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
+            return String.format("%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+        }
+
+        fun draw(ctx: Context) {
+            val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val id = p.getString("id", null) ?: return
+            val name = p.getString("name", "") ?: ""
+            val where = p.getString("where", "") ?: ""
+            val seats = p.getString("seats", "") ?: ""
+            // what you chose to see: countdown, bar, venue, seats, lock screen, status chip
+            val show = (p.getString("show", "countdown,bar,venue,seats,lock,chip") ?: "").split(",").toSet()
+            val color = p.getInt("color", 0xFFE5484D.toInt())
+            val labels = (p.getString("labels", "") ?: "").split("\u0001")
+            val times = (p.getString("times", "") ?: "").split(",").mapNotNull { it.toLongOrNull() }
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val now = System.currentTimeMillis()
+            if (times.isEmpty() || now >= times.last()) {
+                stop(ctx)
+                return
+            }
+            val next = times.indexOfFirst { it > now }
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(NotificationChannel(CH, "Tickets, live", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    description = "A ticket counting down to the next step of your night"
+                })
+            }
+            val open = PendingIntent.getActivity(ctx, NID,
+                Intent(Intent.ACTION_VIEW, Uri.parse("counter://card/" + id), ctx, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val total = (times.last() - times.first()).coerceAtLeast(1)
+            val done = ((now - times.first()).coerceIn(0, total) * 1000 / total).toInt()
+            val label = labels.getOrElse(next) { "" }
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else Notification.Builder(ctx)
+            val line = buildList {
+                add(label + " at " + hm(times[next]))
+                if ("venue" in show && where.isNotEmpty()) add(where)
+                if ("seats" in show && seats.isNotEmpty()) add(seats)
+            }.joinToString(" · ")
+            b.setSmallIcon(R.drawable.ic_counter_live)
+                .setContentTitle(name)
+                .setContentText(line)
+                // plain dark card like a normal Samsung banner: dark grey, white C in a dark circle
+                .setColor(0xFF2B2B2B.toInt())
+                .setColorized(false)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen("countdown" in show)
+                .setWhen(times[next])
+                .setUsesChronometer("countdown" in show)
+                .setContentIntent(open)
+                .setCategory(Notification.CATEGORY_EVENT)
+                .setVisibility(if ("lock" in show) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_PRIVATE)
+                .setTimeoutAfter(times.last() - now + 60000)
+            if ("bar" in show) b.setProgress(1000, done, false)
+            if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
+            // Android 16: ask to be a Live Update (status bar chip, lock screen, Samsung's
+            // Live notifications), with the next time in the chip
+            if (Build.VERSION.SDK_INT >= 36) {
+                b.setRequestPromotedOngoing(true)
+                if ("chip" in show) b.setShortCriticalText(hm(times[next]))
+            } else {
+                b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            }
+            try {
+                nm.notify(NID, b.build())
+            } catch (e: SecurityException) {
+                return
+            }
+            // wake at the next step to move on
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val at = times[next] + 1000
+            if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC, at, wake(ctx))
+            else am.set(AlarmManager.RTC, at, wake(ctx))
+        }
+    }
+}
+"""
+
 RES = {
     "layout/counter_widget.xml": """<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:background="@drawable/counter_widget_bg"
     android:padding="12dp">
-    <FrameLayout
-        android:id="@+id/w_bar"
-        android:layout_width="6dp"
-        android:layout_height="match_parent"
-        android:background="#E5484D" />
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="vertical"
-        android:paddingStart="12dp">
-        <TextView
-            android:id="@+id/w_line"
-            android:layout_width="wrap_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/w_bar"
+            android:layout_width="6dp"
+            android:layout_height="match_parent"
+            android:background="#E5484D" />
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:textColor="#9C988F"
-            android:textSize="11sp" />
-        <TextView
-            android:id="@+id/w_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="#ECE8DF"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:text="TAP TO SHOW"
-            android:textColor="#6F6B66"
-            android:textSize="9sp" />
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="12dp">
+            <TextView
+                android:id="@+id/w_line"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:maxLines="1"
+                android:textColor="#9C988F"
+                android:textSize="11sp" />
+            <TextView
+                android:id="@+id/w_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#ECE8DF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
+    <ImageView
+        android:id="@+id/w_code"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:adjustViewBounds="true"
+        android:background="@drawable/counter_widget_code_bg"
+        android:contentDescription="Barcode"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
 </LinearLayout>
+""",
+    "drawable/counter_widget_code_bg.xml": """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+    <corners android:radius="12dp" />
+</shape>
 """,
     "drawable/counter_widget_bg.xml": """<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
@@ -473,12 +785,32 @@ RES = {
         android:pathData="M4,1h4v1h2v1h-2v-1h-4v1h-1v1h-1v4h1v1h1v1h4v-1h2v1h-2v1h-4v-1h-2v-1h-1v-1h-1v-4h1v-1h1v-1h2z" />
 </vector>
 """,
+    "drawable/ic_counter_live.xml": """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M6,2h2v2h-2zM8,2h2v2h-2zM10,2h2v2h-2zM12,2h2v2h-2zM14,2h2v2h-2zM16,2h2v2h-2zM4,4h2v2h-2zM6,4h2v2h-2zM8,4h2v2h-2zM10,4h2v2h-2zM12,4h2v2h-2zM14,4h2v2h-2zM16,4h2v2h-2zM18,4h2v2h-2zM2,6h2v2h-2zM4,6h2v2h-2zM6,6h2v2h-2zM16,6h2v2h-2zM18,6h2v2h-2zM20,6h2v2h-2zM2,8h2v2h-2zM4,8h2v2h-2zM2,10h2v2h-2zM4,10h2v2h-2zM2,12h2v2h-2zM4,12h2v2h-2zM2,14h2v2h-2zM4,14h2v2h-2zM2,16h2v2h-2zM4,16h2v2h-2zM6,16h2v2h-2zM16,16h2v2h-2zM18,16h2v2h-2zM20,16h2v2h-2zM4,18h2v2h-2zM6,18h2v2h-2zM8,18h2v2h-2zM10,18h2v2h-2zM12,18h2v2h-2zM14,18h2v2h-2zM16,18h2v2h-2zM18,18h2v2h-2zM6,20h2v2h-2zM8,20h2v2h-2zM10,20h2v2h-2zM12,20h2v2h-2zM14,20h2v2h-2zM16,20h2v2h-2z" />
+</vector>
+""",
+    "xml/counter_nfc.xml": """<?xml version="1.0" encoding="utf-8"?>
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/counter_nfc"
+    android:requireDeviceUnlock="false">
+    <aid-group android:category="other" android:description="@string/counter_nfc">
+        <aid-filter android:name="D2760000850101" />
+    </aid-group>
+</host-apdu-service>
+""",
+    "values/counter_strings.xml": """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="counter_nfc">COUNTER card sharing</string>
+</resources>
+""",
     "xml/counter_widget_info.xml": """<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
-    android:minHeight="60dp"
+    android:minHeight="110dp"
     android:targetCellWidth="4"
-    android:targetCellHeight="1"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/counter_widget"
     android:resizeMode="horizontal|vertical"
@@ -518,6 +850,8 @@ def patch_activity():
     folder = os.path.dirname(path)
     open(os.path.join(folder, "CounterTile.kt"), "w", encoding="utf-8").write(TILE.format(pkg=pkg))
     open(os.path.join(folder, "CounterWidget.kt"), "w", encoding="utf-8").write(WIDGET.format(pkg=pkg))
+    open(os.path.join(folder, "CounterNfc.kt"), "w", encoding="utf-8").write(NFC.replace("PKG", pkg))
+    open(os.path.join(folder, "CounterLive.kt"), "w", encoding="utf-8").write(LIVE.replace("PKG", pkg))
     res = os.path.join(ANDROID, "app", "src", "main", "res")
     for rel, body in RES.items():
         target = os.path.join(res, rel)

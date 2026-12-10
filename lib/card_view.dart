@@ -20,6 +20,8 @@ import 'extras.dart';
 import 'faces.dart';
 import 'fields.dart';
 import 'perf.dart';
+import 'reminders.dart';
+import 'platform.dart';
 import 'fullscreen.dart';
 import 'store.dart';
 import 'summary.dart';
@@ -243,9 +245,10 @@ class _CardViewState extends State<CardView> {
                   if (c.type == 'ticket')
                     TiltCard(
                         enabled: store.flag('tilt') && store.flag('motion'),
-                        radius: 26,
+                        radius: cornerOf(c, 26),
                         edge: c.main,
                         depth: 6,
+                        clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                         child: _stub(c))
                   else ...[
                     GestureDetector(
@@ -255,7 +258,7 @@ class _CardViewState extends State<CardView> {
                       },
                       child: TiltCard(
                           enabled: store.flag('tilt') && store.flag('motion'),
-                          radius: cornerOf(c, 26),
+                          radius: cornerOf(c, 16),
                           edge: c.main,
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(end: _flipped ? math.pi : 0),
@@ -286,6 +289,7 @@ class _CardViewState extends State<CardView> {
                       rotate: store.opt('rotate') == 'on',
                       ink: codeInkOf(c),
                       paper: codePaperOf(c),
+                      onNumberTap: () => showCashierNumber(context, c.code, codeInkOf(c), codePaperOf(c)),
                     ),
                     FieldsPanel(store: store, card: c, onlyBig: true),
                   ],
@@ -364,16 +368,32 @@ class _CardViewState extends State<CardView> {
     final made = DateTime.fromMillisecondsSinceEpoch(c.created);
     final last = c.lastUsed == null ? null : DateTime.fromMillisecondsSinceEpoch(c.lastUsed!);
     final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note;
-    return SizedBox(
-      height: 150,
+    return AspectRatio(
+      aspectRatio: 1.586,
       child: CardSurface(
         card: c,
         store: store,
-        radius: cornerOf(c, 25),
+        radius: cornerOf(c, 15),
         decor: false,
         child: Stack(children: [
           Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.55))),
-          Positioned(left: 0, right: 0, top: 16, height: 26, child: const ColoredBox(color: Color(0xFF0B0A0D))),
+          // the magnetic stripe, with a faint sheen
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 16,
+            height: 28,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF1A181E), Color(0xFF0B0A0D), Color(0xFF16141A)],
+                  stops: [0, 0.55, 1],
+                ),
+              ),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 50, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -390,13 +410,44 @@ class _CardViewState extends State<CardView> {
                       maxLines: 2,
                       style: pixel(7, color: alpha(Colors.white, 0.75), height: 1.5)),
                 ),
-                if (store.signature.isNotEmpty)
-                  CustomPaint(
-                    size: const Size(84, 84 * sigRows / sigCols),
-                    painter: SignaturePainter(store.signature,
-                        color: store.sigColor != 0 ? Color(store.sigColor) : Colors.white,
-                        style: store.sigStyle),
-                  ),
+                const SizedBox(width: 10),
+                // the signature strip from the back of a real card, with its
+                // fine guilloche lines and a little hologram beside it
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text('AUTHORISED SIGNATURE', style: pixel(5, color: alpha(Colors.white, 0.6))),
+                  const SizedBox(height: 3),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      width: 104,
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
+                      child: CustomPaint(
+                        painter: _SigStripes(alpha(c.main, 0.22)),
+                        child: store.signature.isEmpty
+                            ? const SizedBox.expand()
+                            : CustomPaint(
+                                size: const Size(92, 28),
+                                painter: SignaturePainter(store.signature,
+                                    color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
+                                    style: store.sigStyle),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        gradient: const SweepGradient(colors: [
+                          Color(0xFFB8E0FF), Color(0xFFF7C8F0), Color(0xFFFFF1B8), Color(0xFFC8FFD9), Color(0xFFB8E0FF),
+                        ]),
+                      ),
+                      child: Center(child: Text('C', style: pixel(9, color: alpha(Colors.black, 0.35)))),
+                    ),
+                  ]),
+                ]),
               ]),
             ]),
           ),
@@ -405,24 +456,72 @@ class _CardViewState extends State<CardView> {
     );
   }
 
+  /// The card number as it would be embossed on plastic: last 8, in fours.
+  String _embossed(CardItem c) {
+    final d = c.code.replaceAll(RegExp(r'\s'), '');
+    if (d.isEmpty) return '';
+    final tail = d.length > 8 ? d.substring(d.length - 8) : d;
+    final groups = <String>[];
+    for (var i = 0; i < tail.length; i += 4) {
+      groups.add(tail.substring(i, math.min(i + 4, tail.length)));
+    }
+    return '${d.length > 8 ? '•••• ' : ''}${groups.join(' ')}';
+  }
+
   Widget _face(CardItem c, CardType t) {
     final fg = faceInk(c);
+    final made = DateTime.fromMillisecondsSinceEpoch(c.created);
+    final hide = store.flag('hideNumbers');
+    // raised digits: a light edge on top, a shadow under, like embossed plastic
+    TextStyle emboss(double size) => mono(size, color: alpha(fg, 0.92)).copyWith(
+          letterSpacing: 2,
+          shadows: [
+            Shadow(color: alpha(Colors.white, 0.45), offset: const Offset(-0.6, -0.8)),
+            Shadow(color: alpha(Colors.black, 0.55), offset: const Offset(0.8, 1.1), blurRadius: 0.6),
+          ],
+        );
     return Container(
-      height: 150,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(cornerOf(c, 26)),
-        border: Border.all(color: alpha(c.main, 0.7)),
+        borderRadius: BorderRadius.circular(cornerOf(c, 16)),
+        // a crisp card edge: dark outline, like a real card against a table
+        border: Border.all(color: alpha(Colors.black, 0.65), width: 1.5),
         boxShadow: [
           BoxShadow(
               color: alpha(c.main, 0.3), blurRadius: 50, offset: const Offset(0, 20))
         ],
       ),
-      child: CardSurface(
+      child: AspectRatio(
+       aspectRatio: 1.586, // a real card: 85.6 x 54 mm
+       child: CardSurface(
         card: c,
         store: store,
-        radius: cornerOf(c, 25),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        radius: cornerOf(c, 15),
+        child: Stack(children: [
+         // glossy plastic: a soft diagonal shine and a lit top edge
+         if (store.flag('gloss')) Positioned.fill(
+           child: IgnorePointer(
+             child: DecoratedBox(
+               decoration: BoxDecoration(
+                 borderRadius: BorderRadius.circular(cornerOf(c, 15)),
+                 gradient: LinearGradient(
+                   begin: Alignment.topLeft,
+                   end: Alignment.bottomRight,
+                   stops: const [0, 0.35, 0.36, 1],
+                   colors: [alpha(Colors.white, 0.16), alpha(Colors.white, 0.04), Colors.transparent, alpha(Colors.black, 0.12)],
+                 ),
+                 // the light rim just inside the edge, brightest along the top
+                 border: Border(
+                   top: BorderSide(color: alpha(Colors.white, 0.45), width: 2),
+                   left: BorderSide(color: alpha(Colors.white, 0.28), width: 2),
+                   right: BorderSide(color: alpha(Colors.white, 0.16), width: 2),
+                   bottom: BorderSide(color: alpha(Colors.black, 0.3), width: 2),
+                 ),
+               ),
+             ),
+           ),
+         ),
+         Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -430,7 +529,7 @@ class _CardViewState extends State<CardView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Tag(store.flag('showTags') ? '${store.tagOf(c)} · ${t.label}' : t.label,
+                    Tag(store.labelOf(c, t.label),
                         color: alpha(Colors.black, 0.35), fg: Colors.white),
                     const Spacer(),
                     Text(c.name,
@@ -442,6 +541,18 @@ class _CardViewState extends State<CardView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: pixel(9, color: fg)),
+                    if (_embossed(c).isNotEmpty && store.flag('emboss')) ...[
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Expanded(
+                          child: Text(hide ? '•••• ••••' : _embossed(c),
+                              maxLines: 1, overflow: TextOverflow.clip, style: emboss(22)),
+                        ),
+                        Text('MEMBER SINCE\n${two(made.month)}/${(made.year % 100).toString().padLeft(2, '0')}',
+                            textAlign: TextAlign.right,
+                            style: pixel(6, color: alpha(fg, 0.7), height: 1.4)),
+                      ]),
+                    ],
                   ],
                 ),
               ),
@@ -449,11 +560,13 @@ class _CardViewState extends State<CardView> {
                 alignment: Alignment.topRight,
                 child: customIconOf(c) != null || pictureOf(c) != null
                     ? CardChip.of(c, size: 64)
-                    : PixelArt(t.art, size: 64, ink: fg, accent: fg),
+                    : PixelArt(t.art, size: 56, ink: fg, accent: fg),
               ),
             ],
           ),
-        ),
+         ),
+        ]),
+       ),
       ),
     );
   }
@@ -881,7 +994,8 @@ class _CardViewState extends State<CardView> {
           Text('NOTHING DUE', style: mono(40, color: Pal.muted))
         else ...[
           _big2(inDays(daysUntil(due)), label.isEmpty ? 'DUE' : label.toUpperCase(),
-              color: daysUntil(due) <= 3 ? Pal.warn : Colors.white),
+              // the card's own colour; the warning strip above already says it's soon
+              color: daysUntil(due) <= 3 ? readable(c.main) : Colors.white),
           Text(dateLabel(due), style: pixel(10, color: Pal.muted)),
           const SizedBox(height: 16),
           () {
@@ -895,7 +1009,7 @@ class _CardViewState extends State<CardView> {
                 TrackNode(iconExit, 'DUE'),
               ],
               reached: reached,
-              color: d <= 3 ? Pal.warn : c.main,
+              color: readable(c.main),
               motion: store.flag('motion'),
             );
           }(),
@@ -965,16 +1079,18 @@ class _CardViewState extends State<CardView> {
       ],
     );
     return ClipPath(
-      clipper: const TicketClipper(notchY: 179),
+      clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
       child: Column(children: [
         SizedBox(
           height: 170,
           child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 26))),
             child: CardSurface(
               card: c,
               store: store,
               radius: 0,
+              // the gold rim follows the ticket's rounded top
+              corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 26))),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -982,7 +1098,7 @@ class _CardViewState extends State<CardView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Tag('${store.tagOf(c)} · ${ticketKindOf(c).label}${admit > 0 ? ' · ADMIT $admit' : ''}',
+                        Tag('${store.labelOf(c, ticketKindOf(c).label)}${admit > 0 ? ' · ADMIT $admit' : ''}',
                             color: alpha(Colors.black, 0.35), fg: Colors.white),
                         const Spacer(),
                         Text(c.name,
@@ -1028,7 +1144,7 @@ class _CardViewState extends State<CardView> {
           padding: const EdgeInsets.fromLTRB(14, 6, 16, 16),
           decoration: BoxDecoration(
             color: paper,
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(cornerOf(c, 26))),
           ),
           child: !hasCode
               ? info
@@ -1192,12 +1308,12 @@ class _CardViewState extends State<CardView> {
           Container(
             constraints: const BoxConstraints(minHeight: 44),
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pal.line))),
-            child: Row(children: [
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            // every value starts on the same line, long ones wrap under themselves
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Text(r[0], style: ui(14, color: Pal.muted))),
-              Flexible(
-                child: Text(r[1],
-                    textAlign: TextAlign.right,
-                    style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+              Expanded(
+                child: Text(r[1], style: ui(15, weight: FontWeight.w700, color: Colors.white)),
               ),
             ]),
           ),
@@ -1257,30 +1373,7 @@ class _CardViewState extends State<CardView> {
           big = hm(st.end);
       }
     }
-    // progress across the whole evening: doors → start → end
-    var frac = 0.0;
-    var startAt = 0.0;
-    if (st.start != null) {
-      final from = st.doors!, to = st.end!;
-      final total = to.difference(from).inSeconds;
-      if (total > 0) {
-        frac = (now.difference(from).inSeconds / total).clamp(0.0, 1.0);
-        startAt = (st.start!.difference(from).inSeconds / total).clamp(0.0, 1.0);
-      }
-    }
-    final leaveBy = st.doors?.subtract(const Duration(minutes: 30));
-    Widget time(String label, DateTime? t, CrossAxisAlignment al, {bool on = false}) => Column(
-          crossAxisAlignment: al,
-          children: [
-            Text(label, style: ui(12, weight: FontWeight.w600, color: Pal.muted)),
-            const SizedBox(height: 2),
-            Text(hm(t),
-                style: ui(26,
-                    weight: FontWeight.w800,
-                    color: on ? Colors.white : alpha(Colors.white, 0.75),
-                    spacing: -0.6)),
-          ],
-        );
+    final leaveBy = st.doors?.subtract(Duration(minutes: c.n('travel', 30).toInt()));
     Widget tile(String label, String value) => Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
@@ -1365,66 +1458,11 @@ class _CardViewState extends State<CardView> {
               style: ui(14, weight: FontWeight.w600, color: c.main)),
         ],
         const SizedBox(height: 22),
-        Row(children: [
-          Expanded(child: time('Doors', st.doors, CrossAxisAlignment.start, on: stage >= 1)),
-          Expanded(child: time('Starts', st.start, CrossAxisAlignment.center, on: stage >= 2)),
-          Expanded(child: time('Ends ~', st.end, CrossAxisAlignment.end, on: stage >= 3)),
-        ]),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 26,
-          child: LayoutBuilder(builder: (context, box) {
-            final w = box.maxWidth;
-            return Stack(clipBehavior: Clip.none, alignment: Alignment.centerLeft, children: [
-              Container(
-                height: 6,
-                decoration: BoxDecoration(
-                  color: Pal.line,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 600),
-                curve: Curves.easeOutCubic,
-                width: w * frac,
-                height: 6,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [alpha(c.main, 0.5), c.main]),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              for (final f in [0.0, startAt, 1.0])
-                Positioned(
-                  left: (w * f - 5).clamp(0.0, w - 10),
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: frac >= f ? c.main : Pal.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: frac >= f ? c.main : Pal.muted, width: 2),
-                    ),
-                  ),
-                ),
-              if (st.start != null && stage < 3)
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 600),
-                  curve: Curves.easeOutCubic,
-                  left: (w * frac - 13).clamp(0.0, w - 26),
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: c.main,
-                      shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: alpha(c.main, 0.6), blurRadius: 12)],
-                    ),
-                    child: Icon(k.icon, size: 15, color: onColor(c.main)),
-                  ),
-                ),
-            ]);
-          }),
-        ),
+        if (st.start != null) ...[
+          TicketTimeline(card: c, steps: ticketSteps(c, st), now: now),
+          const SizedBox(height: 8),
+          LiveToggle(store: store, card: c, steps: ticketSteps(c, st)),
+        ],
         if (stage == 2 && _dimmed) ...[
           const SizedBox(height: 12),
           Text('Screen dimmed so you don\'t light up the row behind you',
@@ -1907,4 +1945,327 @@ class _BurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BurstPainter old) => old.t != t;
+}
+
+
+/// Fine diagonal lines on a card's signature strip.
+class _SigStripes extends CustomPainter {
+  _SigStripes(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 0.8;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (var x = -size.height; x < size.width; x += 4) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _SigStripes old) => old.color != color;
+}
+
+
+// ---------------------------------------------------------------------------
+// The night, step by step: leave, doors, the show, home. Each kind of ticket
+// gets its own steps (kick-off and half-time, curtain up and the interval…).
+// ---------------------------------------------------------------------------
+
+typedef TicketStep = ({String label, DateTime at, String sub});
+
+List<TicketStep> ticketSteps(CardItem c, ShowTimes st) {
+  final s = st.start!, d = st.doors!, e = st.end!;
+  final travel = Duration(minutes: c.n('travel', 30).toInt());
+  final show = e.difference(s);
+  final seats = seatListOf(c);
+  String where(List<String> keys) =>
+      keys.map(c.s).where((x) => x.isNotEmpty).join(' · ');
+  final out = <TicketStep>[
+    (label: 'Leave', at: d.subtract(travel), sub: c.s('venue').isEmpty ? 'About ${travel.inMinutes} min to get there' : 'For ${c.s('venue')}'),
+  ];
+  switch (ticketKindOf(c).id) {
+    case 'movie':
+      final ads = Duration(minutes: c.n('ads', 20).toInt());
+      out.addAll([
+        (label: 'Doors open', at: d, sub: where(['screen'])),
+        (label: 'Ads & trailers', at: s, sub: 'About ${ads.inMinutes} min. No need to rush'),
+        (label: 'Film starts', at: s.add(ads), sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Credits', at: e, sub: ''),
+      ]);
+      break;
+    case 'sport':
+      out.addAll([
+        (label: 'Gates open', at: d, sub: where(['gate', 'stand'])),
+        (label: 'Kick-off', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Half-time', at: s.add(show * 0.46), sub: ''),
+        (label: 'Full time', at: e, sub: ''),
+      ]);
+      break;
+    case 'theatre':
+      out.addAll([
+        (label: 'House opens', at: d, sub: where(['level'])),
+        (label: 'Curtain up', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Interval', at: s.add(show * 0.45), sub: 'About 20 min'),
+        (label: 'Curtain down', at: e, sub: ''),
+      ]);
+      break;
+    case 'concert':
+      out.addAll([
+        (label: 'Doors', at: d, sub: where(['zone'])),
+        (label: 'Show starts', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Ends', at: e, sub: 'Roughly'),
+      ]);
+      break;
+    case 'park':
+      out.addAll([
+        (label: 'Gates open', at: s, sub: where(['zone'])),
+        (label: 'Closes', at: e, sub: ''),
+      ]);
+      break;
+    default:
+      out.addAll([
+        (label: 'Doors', at: d, sub: ''),
+        (label: 'Starts', at: s, sub: seats.isEmpty ? '' : 'Seats ${seats.join(' ')}'),
+        (label: 'Ends', at: e, sub: 'Roughly'),
+      ]);
+  }
+  out.add((label: 'Home', at: e.add(travel), sub: 'About ${travel.inMinutes} min'));
+  // drop doors when they're the same as the start (no separate doors time)
+  return out.where((x) => !(x.label.startsWith('Doors') && !x.at.isBefore(s))).toList();
+}
+
+class TicketTimeline extends StatelessWidget {
+  const TicketTimeline({super.key, required this.card, required this.steps, required this.now});
+  final CardItem card;
+  final List<TicketStep> steps;
+  final DateTime now;
+
+  /// How far through the gap between step i and the next we are, 0..1.
+  double _p(int i) {
+    if (i >= steps.length - 1) return now.isBefore(steps[i].at) ? 0 : 1;
+    final a = steps[i].at, b = steps[i + 1].at;
+    final t = b.difference(a).inSeconds;
+    if (t <= 0) return now.isBefore(a) ? 0 : 1;
+    return (now.difference(a).inSeconds / t).clamp(0.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final col = card.main;
+    final next = steps.indexWhere((x) => x.at.isAfter(now));
+    return Column(children: [
+      for (var i = 0; i < steps.length; i++)
+        SizedBox(
+          height: 58,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 66,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(hm(steps[i].at),
+                    style: mono(24, color: !steps[i].at.isAfter(now) ? Colors.white : (i == next ? Colors.white : Pal.muted))),
+              ),
+            ),
+            SizedBox(
+              width: 30,
+              child: CustomPaint(
+                painter: _RailPainter(
+                  color: col,
+                  first: i == 0,
+                  last: i == steps.length - 1,
+                  // upper half: the end of the previous gap; lower half: the start of this one
+                  upper: i == 0 ? 0 : ((_p(i - 1) - 0.5) * 2).clamp(0.0, 1.0),
+                  lower: (_p(i) * 2).clamp(0.0, 1.0),
+                  state: !steps[i].at.isAfter(now) ? 2 : (i == next ? 1 : 0),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(steps[i].label,
+                      style: ui(16, weight: FontWeight.w800, color: !steps[i].at.isAfter(now) || i == next ? Colors.white : alpha(Colors.white, 0.6))),
+                  if (i == next)
+                    Text('in ${_inWords(steps[i].at.difference(now))}', style: ui(13, weight: FontWeight.w700, color: col))
+                  else if (steps[i].sub.isNotEmpty)
+                    Text(steps[i].sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(13, color: Pal.muted)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+    ]);
+  }
+
+  static String _inWords(Duration d) {
+    if (d.inDays >= 1) return '${d.inDays}d ${d.inHours % 24}h';
+    if (d.inHours >= 1) return '${d.inHours}h ${d.inMinutes % 60}m';
+    if (d.inMinutes >= 1) return '${d.inMinutes} min';
+    return 'under a minute';
+  }
+}
+
+class _RailPainter extends CustomPainter {
+  _RailPainter({required this.color, required this.first, required this.last, required this.upper, required this.lower, required this.state});
+  final Color color;
+  final bool first, last;
+  final double upper, lower;
+  final int state; // 0 to come, 1 next, 2 done
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 2, y = 18.0;
+    final off = Paint()..color = Pal.line..strokeWidth = 3;
+    final on = Paint()..color = color..strokeWidth = 3;
+    if (!first) {
+      canvas.drawLine(Offset(x, 0), Offset(x, y), off);
+      canvas.drawLine(Offset(x, 0), Offset(x, y * upper), on);
+    }
+    if (!last) {
+      canvas.drawLine(Offset(x, y), Offset(x, size.height), off);
+      canvas.drawLine(Offset(x, y), Offset(x, y + (size.height - y) * lower), on);
+    }
+    if (state == 2) {
+      canvas.drawCircle(Offset(x, y), 7, Paint()..color = color);
+    } else if (state == 1) {
+      canvas.drawCircle(Offset(x, y), 12, Paint()..color = color.withValues(alpha: 0.25));
+      canvas.drawCircle(Offset(x, y), 7, Paint()..color = Pal.surface);
+      canvas.drawCircle(Offset(x, y), 7, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 3);
+    } else {
+      canvas.drawCircle(Offset(x, y), 6, Paint()..color = Pal.surface);
+      canvas.drawCircle(Offset(x, y), 6, Paint()..color = Pal.muted..style = PaintingStyle.stroke..strokeWidth = 2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RailPainter old) =>
+      old.upper != upper || old.lower != lower || old.state != state || old.color != color;
+}
+
+/// Puts the night on the lock screen and status bar as a live notification
+/// that counts down to the next step (Live Updates on Android 16, the Now Bar
+/// on Samsung phones that allow it). Off by default; it ends itself after Home.
+class LiveToggle extends StatefulWidget {
+  const LiveToggle({super.key, required this.store, required this.card, required this.steps});
+  final Store store;
+  final CardItem card;
+  final List<TicketStep> steps;
+
+  @override
+  State<LiveToggle> createState() => _LiveToggleState();
+}
+
+class _LiveToggleState extends State<LiveToggle> {
+  bool _open = false;
+  String _allowed = 'old';
+
+  CardItem get card => widget.card;
+  Store get store => widget.store;
+
+  List<String> get _show {
+    final l = card.data['liveShow'];
+    return l is List ? l.map((e) => e.toString()).toList() : List.of(liveParts);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final a = await Launch.i.liveAllowed();
+    if (mounted) setState(() => _allowed = a);
+  }
+
+  Future<void> _push() async {
+    if (card.data['live'] == true) await Launch.i.live(card, widget.steps, show: _show);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = card.data['live'] == true;
+    if (!widget.steps.last.at.isAfter(DateTime.now())) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 8, 10),
+      decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(18)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.notifications_active_outlined, size: 20, color: on ? card.main : Pal.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Live on your lock screen', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+              Text('Counts down to the next step', style: ui(12, color: Pal.muted)),
+            ]),
+          ),
+          IconButton(
+            tooltip: 'Choose what it shows',
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(_open ? Icons.expand_less_rounded : Icons.tune_rounded, size: 20, color: Pal.muted),
+          ),
+          Switch(
+            value: on,
+            activeTrackColor: card.main,
+            onChanged: (v) async {
+              if (v && !await Reminders.i.askPermission()) return;
+              await store.update(card, (x) => x.data['live'] = v);
+              await Launch.i.live(v ? card : null, widget.steps, show: _show);
+              _check();
+            },
+          ),
+        ]),
+        // Android 16 decides whether it may become a Live Update; say so, and link there
+        if (on && _allowed == 'no')
+          GestureDetector(
+            onTap: () async {
+              await Launch.i.liveSettings();
+              _check();
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Live notifications are off for COUNTER. Tap to turn them on.',
+                  style: ui(12.5, weight: FontWeight.w700, color: Pal.warn)),
+            ),
+          ),
+        if (_open) ...[
+          const SizedBox(height: 8),
+          Text('SHOW IN THE NOTIFICATION', style: pixel(8, color: Pal.faint)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final k in liveParts)
+              FilterChip(
+                label: Text(liveLabels[k]!),
+                selected: _show.contains(k),
+                onSelected: (v) async {
+                  final next = List<String>.of(_show);
+                  v ? next.add(k) : next.remove(k);
+                  await store.update(card, (x) => x.data['liveShow'] = next);
+                  setState(() {});
+                  _push();
+                },
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () async {
+                await Launch.i.liveSettings();
+                _check();
+              },
+              child: Text('PHONE SETTINGS FOR LIVE NOTIFICATIONS', style: pixel(8, color: Pal.muted)),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
 }

@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'editions.dart';
@@ -70,7 +73,9 @@ class CardSurface extends StatelessWidget {
     this.child,
     this.animate,
     this.decor = true,
+    this.corners,
   });
+  final BorderRadius? corners;
   final CardItem card;
   final Store store;
   final double radius;
@@ -82,13 +87,43 @@ class CardSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      EditionLayer(card: card, radius: radius, decor: decor, child: _surface(context));
+      EditionLayer(card: card, radius: radius, corners: corners, decor: decor, child: _surface(context));
 
   Widget _surface(BuildContext context) {
     final c = card;
     final r = radius;
     final anim = animate ?? store.flag('motion');
     final pattern = c.s('pattern', 'dots');
+    // your own picture on the front: cropped to the card, maybe pixelated
+    final bg = cardBgBytes(c);
+    if (bg != null) {
+      final px = c.n('bgPx').toInt() > 0;
+      return ClipRRect(
+        borderRadius: corners ?? BorderRadius.circular(r),
+        child: Stack(fit: StackFit.passthrough, children: [
+          Positioned.fill(
+            child: Image.memory(bg,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                filterQuality: px ? FilterQuality.none : FilterQuality.medium),
+          ),
+          // a soft shade at the bottom so the name stays readable on any picture
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [alpha(Colors.black, 0.05), alpha(Colors.black, 0.0), alpha(Colors.black, 0.45)],
+                  stops: const [0, 0.45, 1],
+                ),
+              ),
+            ),
+          ),
+          if (child != null) child!,
+        ]),
+      );
+    }
     switch (c.s('finish', 'gradient')) {
       case 'solid':
         return ClipRRect(
@@ -268,4 +303,14 @@ class _Brushed extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _Brushed old) => false;
+}
+
+
+/// A card's own front picture, decoded once and kept.
+final _bgCache = <String, Uint8List>{};
+Uint8List? cardBgBytes(CardItem c) {
+  final b = c.s('bg');
+  if (b.isEmpty) return null;
+  final key = '${c.id}:${b.length}:${b.hashCode}';
+  return _bgCache[key] ??= base64Decode(b);
 }

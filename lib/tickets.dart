@@ -92,7 +92,7 @@ class _TicketsPageState extends State<TicketsPage> {
                     GestureDetector(
                       onTap: () => store.put('scrapbook', !store.flag('scrapbook')),
                       child: Text(store.flag('scrapbook') ? 'LIST' : 'SCRAPBOOK',
-                          style: pixel(9, color: store.accent)),
+                          style: pixel(9, color: store.tint)),
                     ),
                   ]),
                   const SizedBox(height: 10),
@@ -149,7 +149,7 @@ class _TicketsPageState extends State<TicketsPage> {
   Widget _empty(BuildContext context, Store store) {
     return Column(children: [
       const SizedBox(height: 30),
-      PixelArt(kindArt["movie"]!, size: 140, ink: Pal.ink, accent: store.accent),
+      PixelArt(kindArt["movie"]!, size: 140, ink: Pal.ink, accent: store.tint),
       const SizedBox(height: 16),
       Text('No tickets yet',
           style: ui(24, weight: FontWeight.w800, color: Colors.white)),
@@ -160,7 +160,7 @@ class _TicketsPageState extends State<TicketsPage> {
       const SizedBox(height: 20),
       BigButton(
           label: 'Add a ticket',
-          color: store.accent,
+          color: store.tint,
           onPressed: () => openAddCard(context, store, type: 'ticket')),
     ]);
   }
@@ -187,7 +187,7 @@ class _Stub extends StatelessWidget {
     return Pressable(
       onTap: () => openCard(context, store, c),
       child: ClipPath(
-      clipper: const TicketClipper(notchY: 157, radius: 24, notch: 9),
+      clipper: TicketClipper(notchY: 157, radius: cornerOf(c, 24), notch: 9),
       child: Column(children: [
         SizedBox(
           height: 150,
@@ -205,7 +205,7 @@ class _Stub extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Tag('${store.tagOf(c)} · ${ticketKindOf(c).label}',
+                      Tag(store.labelOf(c, ticketKindOf(c).label),
                           color: alpha(Colors.black, 0.35), fg: Colors.white),
                       const Spacer(),
                       Text(c.name,
@@ -295,7 +295,7 @@ class _MiniStub extends StatelessWidget {
           width: (MediaQuery.of(context).size.width - 42) / 2,
           height: 150,
           child: ClipPath(
-            clipper: const TicketClipper(notchY: 104, radius: 16, notch: 7),
+            clipper: TicketClipper(notchY: 104, radius: cornerOf(c, 16), notch: 7),
             child: Column(children: [
               SizedBox(
                 height: 104,

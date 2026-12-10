@@ -37,8 +37,19 @@ class _UltraShellState extends State<UltraShell> {
   @override
   void initState() {
     super.initState();
-    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+    _tickOnTheMinute();
+  }
+
+  // The clock shows hours and minutes, so it only redraws when the minute
+  // changes. In between, nothing on screen moves and the display can idle
+  // at its lowest refresh rate. Touches still redraw instantly.
+  void _tickOnTheMinute() {
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day, now.hour, now.minute + 1);
+    _clock = Timer(next.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _tickOnTheMinute();
     });
   }
 
@@ -92,26 +103,21 @@ class _UltraShellState extends State<UltraShell> {
                   Text('COUNTER', style: _t(30)),
                   const Spacer(),
                   Text(clockLabel(now), style: _t(26, color: _g)),
+                  const SizedBox(width: 12),
+                  // a small way out, up top and out of the way of the list
+                  InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      store.put('ultra', false);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(border: Border.all(color: _w, width: 2)),
+                      child: Text('EXIT', style: _t(20)),
+                    ),
+                  ),
                 ]),
                 Container(height: 2, color: _w, margin: const EdgeInsets.symmetric(vertical: 10)),
-                TextField(
-                  controller: _q,
-                  onChanged: (_) => setState(() {}),
-                  cursorColor: _w,
-                  style: _t(26),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    filled: false,
-                    prefixText: '> ',
-                    prefixStyle: _t(26),
-                    hintText: 'search_',
-                    hintStyle: _t(26, color: _g),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 Expanded(
                   child: list.isEmpty
                       ? Center(child: Text('NOTHING HERE. [ + ADD ]', style: _t(22, color: _g)))
@@ -152,14 +158,38 @@ class _UltraShellState extends State<UltraShell> {
                           },
                         ),
                 ),
-                const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: _btn('[ + ADD ]', () => openAddCard(context, store), solid: true)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _btn('[ SCAN ]', () => openAddCard(context, store, scan: true))),
-                ]),
-                const SizedBox(height: 8),
-                _btn('[ EXIT ULTRA ]', () => store.put('ultra', false)),
+                // search sits at the bottom, under the thumb: tap and type
+                Container(height: 2, color: _w, margin: const EdgeInsets.only(top: 6)),
+                TextField(
+                  controller: _q,
+                  // "Open in search": 1-bit opens with the keyboard already up
+                  autofocus: store.flag('openSearch'),
+                  onChanged: (_) => setState(() {}),
+                  // no blinking cursor: it distracts, and on a 1 Hz screen it keeps forcing redraws
+                  showCursor: false,
+                  style: _t(26),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    filled: false,
+                    prefixText: '> ',
+                    prefixStyle: _t(26),
+                    hintText: 'search_',
+                    hintStyle: _t(26, color: _g),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+                // while typing, the keyboard takes the buttons' place so the bar rests on it
+                if (MediaQuery.of(context).viewInsets.bottom == 0) ...[
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(child: _btn('[ + ADD ]', () => openAddCard(context, store), solid: true)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _btn('[ SCAN ]', () => openAddCard(context, store, scan: true))),
+                  ]),
+                ],
               ]),
             ),
           ),

@@ -1,7 +1,9 @@
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'konami.dart';
 import 'pixel.dart';
 import 'sounds.dart';
 import 'store.dart';
@@ -27,6 +29,8 @@ class SearchActions {
 
 /// Opens search over whatever is on screen: heavy blur, a drifting gradient
 /// in your colour, results that rise in one after another.
+bool get searchShowing => _SearchPageState.showing;
+
 Future<void> openSearch(BuildContext context, Store store, SearchActions act,
     {String? type}) {
   final motion = store.flag('motion');
@@ -57,7 +61,8 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static bool showing = false; // so coming back to the app doesn't stack a second search
   final _q = TextEditingController();
   final _focus = FocusNode();
   String? _type;
@@ -69,13 +74,33 @@ class _SearchPageState extends State<SearchPage>
   void initState() {
     super.initState();
     _type = widget.initialType;
+    showing = true;
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // back in the app with search still open: keyboard straight back up, fresh query
+    if (state == AppLifecycleState.resumed && mounted) {
+      _q.clear();
+      setState(() {});
+      Future<void>.delayed(const Duration(milliseconds: 120), () {
+        if (mounted) {
+          _focus.unfocus();
+          _focus.requestFocus();
+          SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    showing = false;
+    WidgetsBinding.instance.removeObserver(this);
     _drift.dispose();
     _q.dispose();
     _focus.dispose();
@@ -118,7 +143,9 @@ class _SearchPageState extends State<SearchPage>
       _Cmd('Encrypted backup', '/backup', () => widget.act.command('backup')),
       _Cmd('Restore a backup', '/restore', () => widget.act.command('restore')),
       _Cmd('Import from Catima or a wallet pass', '/import', () => widget.act.command('import')),
-      _Cmd('Ultra minimal mode', '/ultra', () => widget.act.command('ultra')),
+      _Cmd('Monthly statement', '/statement', () => widget.act.command('statement')),
+      _Cmd('1-bit mode', '/1bit', () => widget.act.command('ultra')),
+      _Cmd('1-bit mode', '/ultra', () => widget.act.command('ultra')),
       _Cmd('Grid view', '/grid', () => s.put('layout', 'grid')),
       _Cmd('Wallet stack view', '/stack', () => s.put('layout', 'stack')),
       _Cmd('Data view', '/data', () => s.put('layout', 'data')),
@@ -142,7 +169,7 @@ class _SearchPageState extends State<SearchPage>
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
-    final acc = store.accent;
+    final acc = store.tint;
     final q = _q.text.trim().toLowerCase();
     final isCmd = q.startsWith('/') && store.flag('commands');
     final pool = store.cards.where((c) => _type == null || c.type == _type);
@@ -229,8 +256,14 @@ class _SearchPageState extends State<SearchPage>
                       child: TextField(
                         controller: _q,
                         focusNode: _focus,
-                        onChanged: (_) {
+                        onChanged: (v) {
                           sfx('key');
+                          if (isKonami(v)) {
+                            _q.clear();
+                            Navigator.of(context).pop();
+                            WidgetsBinding.instance.addPostFrameCallback((_) => widget.act.command('konami'));
+                            return;
+                          }
                           setState(() {});
                         },
                         textInputAction: TextInputAction.search,

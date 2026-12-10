@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -331,10 +332,15 @@ class _SeatGrid extends StatelessWidget {
     final firstRow = (maxRow - 7).clamp(0, minRow);
     final lastRow = maxRow + 2;
     final maxSeat = nums.reduce((a, b) => a > b ? a : b);
-    final cols = (maxSeat + 3).clamp(12, 24);
-    final shift = maxSeat + 3 > 24 ? maxSeat + 3 - 24 : 0;
-    final aisles = {cols ~/ 4, cols - cols ~/ 4};
+    final minSeat = nums.reduce((a, b) => a < b ? a : b);
     bool isMine(int r, int n) => mine.any((e) => e.key == r && e.value == n);
+    // seats too far apart for one block (A-1 and K-45): one short strip per
+    // seat instead, so every seat you typed is lit
+    if (maxSeat - minSeat > 20) return _strips(mine, isMine);
+    final span = maxSeat - minSeat;
+    final cols = (span + 7).clamp(12, 24);
+    final shift = math.max(0, minSeat - 1 - (cols - span - 1) ~/ 2);
+    final aisles = {cols ~/ 4, cols - cols ~/ 4};
     final rowSet = rows.toSet();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('YOUR SEATS · ${seats.join('  ')}', style: pixel(9, color: Pal.muted)),
@@ -369,6 +375,44 @@ class _SeatGrid extends StatelessWidget {
                 ),
               ),
             ],
+          ]),
+        ),
+    ]);
+  }
+}
+
+extension on _SeatGrid {
+  Widget _strips(List<MapEntry<int, int>> mine, bool Function(int, int) isMine) {
+    final sorted = [...mine]..sort((a, b) => a.key != b.key ? a.key - b.key : a.value - b.value);
+    Widget cell(bool on) => Expanded(
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: Container(
+              margin: const EdgeInsets.all(1.2),
+              decoration: BoxDecoration(
+                color: on ? color : Pal.surface2,
+                borderRadius: BorderRadius.circular(2),
+                boxShadow: on ? [BoxShadow(color: alpha(color, 0.6), blurRadius: 8)] : null,
+              ),
+            ),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('YOUR SEATS · ${seats.join('  ')}', style: pixel(9, color: Pal.muted)),
+      const SizedBox(height: 10),
+      CustomPaint(size: const Size(double.infinity, 18), painter: _Arc(color)),
+      Text(stage, textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+      const SizedBox(height: 10),
+      for (final e in sorted)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            SizedBox(width: 24, child: Text(rowLabel(e.key), style: mono(16, color: Colors.white))),
+            for (var n = e.value - 6; n <= e.value + 6; n++) n < 1 ? const Expanded(child: SizedBox()) : cell(isMine(e.key, n)),
+            SizedBox(
+              width: 54,
+              child: Text('SEAT ${e.value}', textAlign: TextAlign.right, style: pixel(7, color: Pal.muted)),
+            ),
           ]),
         ),
     ]);

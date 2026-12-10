@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'add_card.dart';
+import 'autobackup.dart';
+import 'bulk.dart';
+import 'editions.dart';
+import 'konami.dart';
+import 'statement.dart';
 import 'backup.dart';
 import 'card_menu.dart';
 import 'demo.dart';
@@ -11,6 +16,7 @@ import 'extras.dart';
 import 'faces.dart';
 import 'gestures.dart';
 import 'today.dart';
+import 'whatsnew.dart';
 import 'perf.dart';
 import 'platform.dart';
 import 'card_view.dart';
@@ -124,6 +130,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case 'ultra':
         store.put('ultra', true);
         break;
+      case 'konami':
+        playKonami(context, store);
+        break;
+      case 'statement':
+        openStatement(context, store);
+        break;
     }
   }
 
@@ -142,6 +154,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         final t = int.tryParse(u.pathSegments.isEmpty ? '' : u.pathSegments.first);
         if (t != null && t >= 0 && t <= 4) setState(() => _tab = t);
         break;
+      case 'image':
+        // a screenshot shared into COUNTER: start a new card from it
+        final shot = await Launch.i.takeFile();
+        if (shot != null && mounted) await openAddCard(context, store, sharedImage: shot);
+        break;
       case 'file':
         final bytes = await Launch.i.takeFile();
         if (bytes != null && mounted) await importCounterBytes(context, store, bytes);
@@ -154,6 +171,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         break;
       case 'add':
         openAddCard(context, store);
+        break;
+      case 'shared':
+        // a card from another phone, by tapping phones (NFC)
+        if (u.pathSegments.isEmpty) return;
+        final got = decodeShared(sharePrefix + u.pathSegments.first, store.newId());
+        if (got == null || !mounted) return;
+        final yes = await showDialog<bool>(
+          context: context,
+          builder: (d) => AlertDialog(
+            title: Text('ADD ${got.name.toUpperCase()}?', style: pixel(13)),
+            content: Text('A card from another phone, colours and all.', style: ui(15, color: Pal.muted)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('NO')),
+              TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('ADD IT')),
+            ],
+          ),
+        );
+        if (yes == true) {
+          await store.upsert(got);
+          HapticFeedback.heavyImpact();
+          sfx('stamp');
+          if (mounted) openCard(context, store, got);
+        }
         break;
       case 'card':
         if (u.pathSegments.isEmpty) return;
@@ -174,6 +214,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _locked = store.flag('lock');
     _tab = const {'today': 0, 'cards': 1, 'tickets': 2}[store.opt('startTab')] ?? 0;
+    // nothing added yet: land on Cards, where the first-card screen is
+    if (store.all.isEmpty) _tab = 1;
     store.markOpened();
     _links = Launch.i.links.listen(_link);
     _motion = MotionGestures(store: store, onPanic: _panic, onShake: _shake)..sync();
@@ -189,11 +231,23 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         Future<void>.delayed(const Duration(milliseconds: 1000), () {
           if (mounted) openAddCard(context, store);
         });
-      } else if (!_locked &&
-          (store.flag('openSearch') || store.opt('startTab') == 'search') &&
-          store.cards.isNotEmpty) {
-        search();
+      } else if (store.number('seenWhatsNew') < whatsNewVersion && store.all.isNotEmpty && !_locked) {
+        // first open after an update: say what's new, then carry on as usual
+        maybeShowWhatsNew(context, store).then((_) {
+          if (mounted && store.flag('openSearch') && store.cards.isNotEmpty) search();
+        });
+      } else if (!_locked) {
+        // a month without a backup: ask first, then carry on into search
+        maybeNudgeBackup(context, store).then((_) {
+          if (mounted &&
+              (store.flag('openSearch') || store.opt('startTab') == 'search') &&
+              store.cards.isNotEmpty &&
+              !searchShowing) {
+            search();
+          }
+        });
       }
+      maybeAutoBackup(store);
     });
   }
 
@@ -226,13 +280,27 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         setState(() => _locked = true);
       }
       store.markOpened();
+      // "Open in search": every time you come back, not just the first launch.
+      // Only from the home screen, so a card you left open stays put.
+      if (!_locked && store.flag('openSearch') && store.cards.isNotEmpty && !searchShowing &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
+        search();
+      }
     }
   }
 
   void search({String? type}) => openSearch(context, store, _act, type: type);
 
+  /// Tabs switched off in Settings. Cards and Settings always stay.
+  Set<int> get _hiddenTabs => {
+        if (!store.flag('tabToday')) 0,
+        if (!store.flag('tabStats')) 3,
+      };
+
   @override
   Widget build(BuildContext context) {
+    // landed on a tab that's switched off: go to Cards instead
+    if (_hiddenTabs.contains(_tab)) _tab = 1;
     final pages = [
       TodayPage(store: store, onSearch: () => search(), onAdd: () => openAddCard(context, store)),
       CardsPage(store: store, act: _act, onSearch: search, onVault: openVault),
@@ -276,7 +344,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ]),
         bottomNavigationBar: _TabBar(
           index: _tab,
-          accent: store.accent,
+          accent: store.tint,
+          hidden: _hiddenTabs,
           onTap: (i) {
             haptic(store.flag('haptics'));
             if (i != _tab) sfx('tap');
@@ -307,10 +376,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 }
 
 class _TabBar extends StatelessWidget {
-  const _TabBar({required this.index, required this.onTap, required this.accent});
+  const _TabBar({required this.index, required this.onTap, required this.accent, this.hidden = const {}});
   final int index;
   final ValueChanged<int> onTap;
   final Color accent;
+
+  /// Tabs switched off in Settings (by their real index).
+  final Set<int> hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -333,6 +405,7 @@ class _TabBar extends StatelessWidget {
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++)
+                if (!hidden.contains(i))
                 Expanded(
                   child: Semantics(
                     button: true,
@@ -349,15 +422,16 @@ class _TabBar extends StatelessWidget {
                             width: i == index ? 58 : 34,
                             height: 30,
                             decoration: BoxDecoration(
-                              color: i == index ? Pal.ink : Colors.transparent,
+                              // the selected tab wears your accent
+                              color: i == index ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               borderRadius: BorderRadius.circular(15),
                             ),
                             alignment: Alignment.center,
                             child: PixelArt(
                               (items[i][1] as List<String>?) ?? cardTypes[5].icon,
                               size: 18,
-                              ink: i == index ? Colors.black : Pal.muted,
-                              accent: i == index ? Colors.black : Pal.muted,
+                              ink: i == index ? Theme.of(context).colorScheme.onPrimary : Pal.muted,
+                              accent: i == index ? Theme.of(context).colorScheme.onPrimary : Pal.muted,
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -415,7 +489,7 @@ class _StatusStripState extends State<StatusStrip> {
     final s = widget.store;
     final n = s.activeCards.length;
     return Row(children: [
-      Tag(kDev ? 'COUNTER DEV' : 'COUNTER', color: s.accent),
+      Tag(kDev ? 'COUNTER DEV' : 'COUNTER', color: s.tint),
       const SizedBox(width: 8),
       Text('${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}',
           style: mono(20, color: Pal.ink)),
@@ -504,19 +578,36 @@ class _CardsPageState extends State<CardsPage> {
     sfx(_open != c.id ? 'open' : 'soft');
     final opening = _open != c.id;
     setState(() => _open = opening ? c.id : null);
-    if (opening) _used(c);
+    if (opening && store.flag('countOnOpen')) _used(c);
   }
 
   /// Counts a use, with a quick undo in case it was a mis-tap.
   void _used(CardItem c) {
+    final before = totalShows(store);
     store.markUsed(c);
+    final earned = store.flag('unlockEditions') ? editionEarned(before, before + 1) : null;
+    if (earned != null) {
+      // a new edition: this beats the usual "counted" bar
+      HapticFeedback.heavyImpact();
+      sfx('stamp');
+      final m = ScaffoldMessenger.of(context);
+      m.hideCurrentSnackBar();
+      final bar = m.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Text('NEW EDITION UNLOCKED · ${earned.toUpperCase()} · TRY IT IN EDIT → LOOK'),
+      ));
+      Timer(const Duration(seconds: 5), bar.close);
+      return;
+    }
     final m = ScaffoldMessenger.of(context);
     m.hideCurrentSnackBar();
-    m.showSnackBar(SnackBar(
-      duration: const Duration(seconds: 3),
+    final bar = m.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 5),
       content: Text('COUNTED · ${c.name.toUpperCase()}'),
       action: SnackBarAction(label: 'UNDO', textColor: c.main, onPressed: () => store.unmarkUsed(c)),
     ));
+    // Android keeps bars with a button up until tapped; close it ourselves
+    Timer(const Duration(seconds: 5), bar.close);
   }
 
   void _actions(CardItem c) => showCardMenu(context, store, c);
@@ -542,10 +633,6 @@ class _CardsPageState extends State<CardsPage> {
         final types = cardTypes
             .where((t) => t.id != 'ticket' && store.activeCards.any((c) => c.type == t.id))
             .toList();
-        final next = store.upcomingTickets.where((t) {
-          final w = t.date('when');
-          return w != null && w.difference(DateTime.now()).inDays < 7;
-        }).toList();
         return SafeArea(
           bottom: false,
           child: CustomScrollView(
@@ -623,10 +710,6 @@ class _CardsPageState extends State<CardsPage> {
                         ),
                       ),
                     ],
-                    if (next.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      _UpNext(store: store, c: next.first),
-                    ],
                     const SizedBox(height: 14),
                   ]),
                 ),
@@ -668,7 +751,7 @@ class _CardsPageState extends State<CardsPage> {
                       store: store,
                       cards: cards,
                       onOpen: (c) {
-                        _used(c);
+                        if (store.flag('countOnOpen')) _used(c);
                         openCard(context, store, c);
                       },
                       onLongPress: _actions,
@@ -721,7 +804,7 @@ class _CardsPageState extends State<CardsPage> {
                                   confirmDismiss: (dir) async {
                                     haptic(store.flag('haptics'));
                                     if (dir == DismissDirection.startToEnd) {
-                                      _used(c);
+                                      if (store.flag('countOnOpen')) _used(c);
                                       openCard(context, store, c);
                                     } else {
                                       _actions(c);
@@ -776,14 +859,14 @@ class _CardsPageState extends State<CardsPage> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on ? store.accent : Colors.transparent,
+            color: on ? store.tint : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: on ? store.accent : Pal.line),
+            border: Border.all(color: on ? store.tint : Pal.line),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.folder_outlined, size: 14, color: on ? onColor(store.accent) : Pal.muted),
+            Icon(Icons.folder_outlined, size: 14, color: on ? onColor(store.tint) : Pal.muted),
             const SizedBox(width: 5),
-            Text(f.toUpperCase(), style: pixel(9, color: on ? onColor(store.accent) : Pal.ink)),
+            Text(f.toUpperCase(), style: pixel(9, color: on ? onColor(store.tint) : Pal.ink)),
           ]),
         ),
       ),
@@ -809,11 +892,11 @@ class _CardsPageState extends State<CardsPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on ? Pal.ink : Colors.transparent,
+            color: on ? Theme.of(context).colorScheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: on ? Pal.ink : Pal.line),
+            border: Border.all(color: on ? Theme.of(context).colorScheme.primary : Pal.line),
           ),
-          child: Text(label, style: pixel(9, color: on ? Colors.black : Pal.ink)),
+          child: Text(label, style: pixel(9, color: on ? Theme.of(context).colorScheme.onPrimary : Pal.ink)),
         ),
       ),
     );
@@ -854,62 +937,6 @@ class _SearchBar extends StatelessWidget {
                 child: Text('/', style: mono(18, color: Pal.muted)),
               ),
           ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _UpNext extends StatelessWidget {
-  const _UpNext({required this.store, required this.c});
-  final Store store;
-  final CardItem c;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = c.date('when')!;
-    final d = w.difference(DateTime.now());
-    final fg = onColor(c.main);
-    return Pressable(
-      onTap: () => openCard(context, store, c),
-      child: SizedBox(
-        height: 150,
-        child: LiveGradient(
-          a: c.main,
-          b: c.second,
-          pattern: c.s('pattern', 'dots'),
-          dither: store.flag('dither'),
-          animate: store.flag('motion'),
-          borderRadius: 26,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Tag(d.inHours < 24 ? 'UP NEXT · TODAY' : 'UP NEXT',
-                        color: alpha(Colors.black, 0.35), fg: Colors.white),
-                    const Spacer(),
-                    Text(c.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ui(24, weight: FontWeight.w800, color: fg)),
-                    Text(
-                        [dateTimeLabel(w), if (c.s('seats').isNotEmpty) c.s('seats')]
-                            .join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: pixel(8, color: fg)),
-                    const SizedBox(height: 6),
-                    Text(d.inHours >= 48 ? 'IN ${d.inDays} DAYS' : 'IN ${countdown(d)}',
-                        style: mono(36, color: fg)),
-                  ],
-                ),
-              ),
-              ticketIcon(c, 70, fg),
-            ]),
-          ),
         ),
       ),
     );
@@ -1162,6 +1189,40 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
       );
 }
 
+/// One way to add a card, on the first-card screen.
+class _Way extends StatelessWidget {
+  const _Way({required this.icon, required this.title, required this.note, required this.color, required this.onTap, this.big = false});
+  final IconData icon;
+  final String title;
+  final String note;
+  final Color color;
+  final VoidCallback onTap;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = big ? onColor(color) : Colors.white;
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.all(big ? 18 : 14),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: fg, size: big ? 30 : 22),
+          SizedBox(width: big ? 14 : 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: ui(big ? 19 : 16, weight: FontWeight.w800, color: fg)),
+              const SizedBox(height: 3),
+              Text(note, style: ui(big ? 14 : 12.5, color: alpha(fg, 0.75), height: 1.3)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _Empty extends StatelessWidget {
   const _Empty({required this.store});
   final Store store;
@@ -1172,12 +1233,69 @@ class _Empty extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('No cards yet.',
-            style: ui(26, weight: FontWeight.w800, color: Colors.white)),
+        Text('Add your first card.',
+            style: ui(28, weight: FontWeight.w800, color: Colors.white, spacing: -0.5)),
         const SizedBox(height: 4),
-        Text('Pick what you want to add first. It takes about ten seconds.',
+        Text('Three ways in. A screenshot is the fastest.',
             style: ui(15, color: Pal.muted, height: 1.4)),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+        _Way(
+          icon: Icons.image_outlined,
+          title: 'From a screenshot',
+          note: 'Screenshot the barcode in the store\'s app, an email or a ticket, then pick it here.',
+          color: store.tint,
+          big: true,
+          onTap: () => openAddCard(context, store, fromImage: true),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: _Way(
+              icon: Icons.qr_code_scanner_rounded,
+              title: 'Camera',
+              note: 'Point at a plastic card.',
+              color: Pal.surface2,
+              onTap: () => openAddCard(context, store, scan: true),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _Way(
+              icon: Icons.keyboard_rounded,
+              title: 'Type it',
+              note: 'Just the number.',
+              color: Pal.surface2,
+              onTap: () => openAddCard(context, store),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        // coming from another wallet app: screenshots + bulk add is the way over
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Pal.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('MOVING FROM GOOGLE OR SAMSUNG WALLET?', style: pixel(9, color: Colors.white)),
+            const SizedBox(height: 6),
+            Text('Open each card there and take a screenshot. Then add them all here in one go.',
+                style: ui(14, color: Pal.muted, height: 1.35)),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => openBulkAdd(context, store),
+                icon: const Icon(Icons.collections_outlined, size: 18),
+                label: const Text('ADD SEVERAL AT ONCE'),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 22),
+        Text('OR START FROM A TYPE', style: pixel(10, color: Pal.muted)),
+        const SizedBox(height: 12),
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -1202,7 +1320,7 @@ class _Empty extends StatelessWidget {
                         ),
                         child: Center(
                           child: PixelArt(t.art,
-                              size: 88, ink: Pal.ink, accent: store.accent),
+                              size: 88, ink: Pal.ink, accent: store.tint),
                         ),
                       ),
                     ),
@@ -1233,11 +1351,12 @@ void deleteWithUndo(BuildContext context, Store store, CardItem c) {
   sfx('back');
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
+  final bar = m.showSnackBar(SnackBar(
     duration: const Duration(seconds: 6),
     content: Text('${c.name.toUpperCase()} DELETED'),
     action: SnackBarAction(label: 'UNDO', textColor: Pal.warn, onPressed: () => store.undoDelete()),
   ));
+  Timer(const Duration(seconds: 6), bar.close);
 }
 
 Future<bool> confirmDelete(BuildContext context, String name) async {

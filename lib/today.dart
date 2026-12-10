@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 
 import 'card_view.dart';
 import 'extras.dart';
+import 'fullscreen.dart';
 import 'perf.dart';
 import 'seats.dart';
+import 'statement.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -30,6 +32,14 @@ const iconToday = [
 ];
 
 const _paper = Color(0xFFFBF3E4);
+
+/// Receipt paper, as picked in Settings.
+Color paperOf(Store s) => const {
+      'white': Color(0xFFFFFFFF),
+      'pink': Color(0xFFFBE4EA),
+      'mint': Color(0xFFE3F5EA),
+    }[s.opt('paper')] ??
+    _paper;
 const _ink = Color(0xFF16141A);
 const _faded = Color(0xFF7A746B);
 
@@ -132,11 +142,13 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         due.add(_Line('${c.name} $what', days == 0 ? 'TODAY' : days == 1 ? 'TOMORROW' : 'IN ${days}D', card: c));
       }
     }
-    if (due.isNotEmpty) out['DUE & EXPIRING'] = due;
+    if (due.isNotEmpty && store.flag('todayDue')) out['DUE SOON'] = due;
 
     // this week: gym goals and stamp cards
     final week = <_Line>[];
-    final monday = today.subtract(Duration(days: now.weekday - 1));
+    // the week starts on Monday or Sunday, as set in Settings
+    final back = store.opt('weekStart') == 'sun' ? now.weekday % 7 : now.weekday - 1;
+    final monday = today.subtract(Duration(days: back));
     for (final c in store.activeCards) {
       if (c.type == 'member' && c.n('weekGoal') > 0) {
         final days = c.log
@@ -153,7 +165,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         if (left > 0) week.add(_Line(c.name, '${fmtNum(left)} PTS TO GO', card: c));
       }
     }
-    if (week.isNotEmpty) out['THIS WEEK'] = week;
+    if (week.isNotEmpty && store.flag('todayWeek')) out['THIS WEEK'] = week;
 
     // wallet totals
     final pts = store.activeCards.where((c) => c.type == 'points').fold<double>(0, (a, c) {
@@ -166,7 +178,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       if (gift > 0) _Line('Gift balances', aed(gift)),
       _Line('Cards', '${store.cards.length}'),
     ];
-    out['WALLET'] = wallet;
+    if (store.flag('todayWallet')) out['WALLET'] = wallet;
     return out;
   }
 
@@ -247,15 +259,17 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Flexible(
-                  flex: 12,
+              // name on the left (cut only if it's really long), dots fill the gap,
+              // value pinned to the right edge
+              LayoutBuilder(builder: (context, box) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.62),
                   child: Text(l.left.toUpperCase(),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: m(l.strong ? 22 : 19)),
                 ),
-                const Expanded(flex: 1, child: _Dots()),
+                const Expanded(child: _Dots()),
                 Text(l.right.toUpperCase(), style: m(l.strong ? 22 : 19)),
-              ]),
+              ])),
               if (l.sub != null) Text('  ${l.sub!.toUpperCase()}', style: m(17, color: _faded)),
             ]),
           ),
@@ -272,7 +286,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       Text('NO. ${now.year}${two(now.month)}${two(now.day)} · OFFLINE', style: m(18, color: _faded)),
       rule(),
     ];
-    if (sections.length == 1) {
+    if (sections.length <= (store.flag('todayWallet') ? 1 : 0)) {
       body.addAll([
         Center(child: Text('NOTHING ON TODAY.', style: m(24))),
         Center(child: Text('ENJOY IT.', style: m(20, color: _faded))),
@@ -285,14 +299,18 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       body.addAll(lines.map(line));
       body.add(rule());
     });
-    if (sug != null && sug.card.code.isNotEmpty) {
+    if (sug != null && sug.card.code.isNotEmpty && store.flag('todayNeed')) {
       body.addAll([
         Text('YOU\'LL PROBABLY NEED', style: pixel(9, color: _ink)),
         const SizedBox(height: 4),
         line(_Line(sug.card.name, sug.why.contains('USUALLY') ? 'AROUND NOW' : sug.why, card: sug.card)),
         const SizedBox(height: 8),
         GestureDetector(
-          onTap: () => openCard(context, store, sug.card),
+          // straight to the code, full screen and bright, and count the visit
+          onTap: () {
+            store.markUsed(sug.card);
+            openFullCode(context, store, sug.card);
+          },
           child: BarcodeView(
             code: sug.card.code,
             format: sug.card.format,
@@ -300,7 +318,24 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             quiet: 4,
             hideNumber: store.flag('hideNumbers'),
             ink: _ink,
-            paper: _paper,
+            paper: paperOf(store),
+          ),
+        ),
+        rule(),
+      ]);
+    }
+    if (statementReady(store)) {
+      // the first week of a month: last month's statement is waiting
+      body.addAll([
+        GestureDetector(
+          onTap: () => openStatement(context, store),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+            decoration: BoxDecoration(border: Border.all(color: _ink, width: 2)),
+            child: Row(children: [
+              Expanded(child: Text('LAST MONTH\'S STATEMENT IS READY', style: m(19))),
+              Text('OPEN >', style: m(19)),
+            ]),
           ),
         ),
         rule(),
@@ -308,12 +343,13 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     }
     body.addAll([
       Center(child: Text('*** NO SIGNAL NEEDED ***', style: m(20))),
+      if (sug != null && sug.card.code.isNotEmpty) Center(child: Text('TAP THE BARCODE TO SHOW IT', style: m(15, color: _faded))),
       Center(child: Text('THANK YOU FOR NOT UPLOADING', style: m(17, color: _faded))),
     ]);
 
     return PhysicalShape(
       clipper: const _TornEdges(),
-      color: _paper,
+      color: paperOf(store),
       elevation: 6,
       shadowColor: Colors.black,
       child: Padding(

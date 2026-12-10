@@ -57,6 +57,18 @@ TextStyle mono(double size,
       height: height ?? 1);
 }
 
+/// Your accent, nudged so it always reads on the black UI: too dark gets
+/// lifted (same hue), too grey gets a touch more colour. Very light is fine.
+Color readable(Color c) {
+  var h = HSLColor.fromColor(c);
+  if (h.saturation < 0.12 && h.lightness < 0.5) h = h.withLightness(0.72); // near-black grey: make it a light grey
+  var guard = 0;
+  while (h.toColor().computeLuminance() < 0.16 && guard++ < 20) {
+    h = h.withLightness((h.lightness + 0.04).clamp(0.0, 0.8));
+  }
+  return h.toColor();
+}
+
 ThemeData buildTheme(Color accent) {
   final scheme = ColorScheme.dark(
     primary: accent,
@@ -110,7 +122,7 @@ ThemeData buildTheme(Color accent) {
         backgroundColor: Pal.panel, surfaceTintColor: Colors.transparent),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Colors.black : Pal.muted),
+          s.contains(WidgetState.selected) ? onColor(accent) : Pal.muted),
       trackColor: WidgetStateProperty.resolveWith((s) =>
           s.contains(WidgetState.selected) ? accent : Pal.surface2),
       trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
@@ -175,6 +187,12 @@ bool clock24 = true;
 
 /// Set from settings: the currency label shown next to money.
 String currencyLabel = 'AED';
+
+/// Set from settings: the number under a barcode big (for cashiers) or small.
+bool bigCodeNumber = true;
+
+/// Set from settings: show the little C-01 / S-02 style codes.
+bool showCodes = true;
 
 String clockLabel(DateTime d) {
   if (clock24) return '${two(d.hour)}:${two(d.minute)}';
