@@ -172,6 +172,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case 'add':
         openAddCard(context, store);
         break;
+      case 'shared':
+        // a card from another phone, by tapping phones (NFC)
+        if (u.pathSegments.isEmpty) return;
+        final got = decodeShared(sharePrefix + u.pathSegments.first, store.newId());
+        if (got == null || !mounted) return;
+        final yes = await showDialog<bool>(
+          context: context,
+          builder: (d) => AlertDialog(
+            title: Text('ADD ${got.name.toUpperCase()}?', style: pixel(13)),
+            content: Text('A card from another phone, colours and all.', style: ui(15, color: Pal.muted)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('NO')),
+              TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('ADD IT')),
+            ],
+          ),
+        );
+        if (yes == true) {
+          await store.upsert(got);
+          HapticFeedback.heavyImpact();
+          sfx('stamp');
+          if (mounted) openCard(context, store, got);
+        }
+        break;
       case 'card':
         if (u.pathSegments.isEmpty) return;
         final c = store.byId(u.pathSegments.first);

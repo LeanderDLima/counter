@@ -40,6 +40,10 @@ def patch_manifest():
     perms += (
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+        '    <!-- Tap phones to share a card: this phone acts as an NFC tag for a moment. -->\n'
+        '    <uses-permission android:name="android.permission.NFC" />\n'
+        '    <uses-feature android:name="android.hardware.nfc" android:required="false" />\n'
+        '    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />\n'
 
     )
     if "android.permission.CAMERA" not in s:
@@ -94,6 +98,11 @@ def patch_manifest():
             '            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n'
             '            <meta-data android:name="android.appwidget.provider" android:resource="@xml/counter_widget_info" />\n'
             '        </receiver>\n'
+            '        <service android:name=".CounterNfc" android:exported="true"\n'
+            '            android:permission="android.permission.BIND_NFC_SERVICE">\n'
+            '            <intent-filter><action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" /></intent-filter>\n'
+            '            <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/counter_nfc" />\n'
+            '        </service>\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
             '            <intent-filter>\n'
@@ -293,6 +302,19 @@ class MainActivity : FlutterFragmentActivity() {{
                     CounterWidget.refresh(this)
                     result.success(null)
                 }}
+                "nfcCan" -> {{
+                    val a = android.nfc.NfcAdapter.getDefaultAdapter(this)
+                    val hce = packageManager.hasSystemFeature("android.hardware.nfc.hce")
+                    result.success(if (a == null || !hce) "none" else if (!a.isEnabled) "off" else "on")
+                }}
+                "nfcShare" -> {{
+                    CounterNfc.link = call.argument<String>("link")
+                    result.success(null)
+                }}
+                "nfcStop" -> {{
+                    CounterNfc.link = null
+                    result.success(null)
+                }}
                 else -> result.notImplemented()
             }}
         }}
@@ -434,6 +456,87 @@ class CounterWidget : AppWidgetProvider() {{
 }}
 """
 
+NFC = """package PKG
+
+import android.nfc.cardemulation.HostApduService
+import android.os.Bundle
+
+/**
+ * Tap phones to share a card. While the share sheet is open, this phone
+ * answers like an NFC tag (NFC Forum Type 4) holding one link,
+ * counter://shared/<the card>. The other phone reads it the way it reads any
+ * tag and opens COUNTER. Nothing else is ever served, and nothing goes online.
+ */
+class CounterNfc : HostApduService() {
+    companion object {
+        @Volatile var link: String? = null
+    }
+
+    private var file = 0 // 1 = capability container, 2 = the link
+    private val ok = byteArrayOf(0x90.toByte(), 0x00)
+    private val nope = byteArrayOf(0x6A.toByte(), 0x82.toByte())
+
+    private val cc = byteArrayOf(
+        0x00, 0x0F, 0x20, 0x00, 0xFF.toByte(), 0x00, 0xFF.toByte(),
+        0x04, 0x06, 0xE1.toByte(), 0x04, 0x7F, 0xFF.toByte(), 0x00, 0xFF.toByte()
+    )
+
+    private fun ndef(): ByteArray {
+        val uri = (link ?: "").toByteArray(Charsets.UTF_8)
+        val payload = byteArrayOf(0x00) + uri // 0x00: no prefix, the whole link follows
+        val rec = if (payload.size < 256) {
+            byteArrayOf(0xD1.toByte(), 0x01, payload.size.toByte(), 0x55) + payload
+        } else {
+            val n = payload.size
+            byteArrayOf(0xC1.toByte(), 0x01, (n shr 24).toByte(), (n shr 16).toByte(), (n shr 8).toByte(), n.toByte(), 0x55) + payload
+        }
+        return byteArrayOf((rec.size shr 8).toByte(), rec.size.toByte()) + rec
+    }
+
+    override fun processCommandApdu(apdu: ByteArray, extras: Bundle?): ByteArray {
+        if (link == null || apdu.size < 4) return nope
+        val ins = apdu[1].toInt() and 0xFF
+        val p1 = apdu[2].toInt() and 0xFF
+        if (ins == 0xA4) {
+            // SELECT: the NDEF app by its AID, or one of its two files by id
+            if (p1 == 0x04) {
+                file = 0
+                return ok
+            }
+            if (apdu.size >= 7) {
+                val id = ((apdu[5].toInt() and 0xFF) shl 8) or (apdu[6].toInt() and 0xFF)
+                file = when (id) {
+                    0xE103 -> 1
+                    0xE104 -> 2
+                    else -> 0
+                }
+                return if (file == 0) nope else ok
+            }
+            return nope
+        }
+        if (ins == 0xB0) {
+            // READ BINARY: a slice of the selected file
+            val data = when (file) {
+                1 -> cc
+                2 -> ndef()
+                else -> return nope
+            }
+            val off = (p1 shl 8) or (apdu[3].toInt() and 0xFF)
+            var len = if (apdu.size > 4) apdu[4].toInt() and 0xFF else 0
+            if (len == 0) len = 256
+            if (off >= data.size) return ok
+            val end = minOf(data.size, off + len)
+            return data.copyOfRange(off, end) + ok
+        }
+        return nope
+    }
+
+    override fun onDeactivated(reason: Int) {
+        file = 0
+    }
+}
+"""
+
 RES = {
     "layout/counter_widget.xml": """<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -512,6 +615,20 @@ RES = {
         android:pathData="M4,1h4v1h2v1h-2v-1h-4v1h-1v1h-1v4h1v1h1v1h4v-1h2v1h-2v1h-4v-1h-2v-1h-1v-1h-1v-4h1v-1h1v-1h2z" />
 </vector>
 """,
+    "xml/counter_nfc.xml": """<?xml version="1.0" encoding="utf-8"?>
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/counter_nfc"
+    android:requireDeviceUnlock="false">
+    <aid-group android:category="other" android:description="@string/counter_nfc">
+        <aid-filter android:name="D2760000850101" />
+    </aid-group>
+</host-apdu-service>
+""",
+    "values/counter_strings.xml": """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="counter_nfc">COUNTER card sharing</string>
+</resources>
+""",
     "xml/counter_widget_info.xml": """<?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
@@ -557,6 +674,7 @@ def patch_activity():
     folder = os.path.dirname(path)
     open(os.path.join(folder, "CounterTile.kt"), "w", encoding="utf-8").write(TILE.format(pkg=pkg))
     open(os.path.join(folder, "CounterWidget.kt"), "w", encoding="utf-8").write(WIDGET.format(pkg=pkg))
+    open(os.path.join(folder, "CounterNfc.kt"), "w", encoding="utf-8").write(NFC.replace("PKG", pkg))
     res = os.path.join(ANDROID, "app", "src", "main", "res")
     for rel, body in RES.items():
         target = os.path.join(res, rel)

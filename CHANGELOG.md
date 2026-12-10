@@ -11,17 +11,7 @@ building anything big.
 > Rule for all of this: restraint. Keep 3–4 signature moments (the receipt, the real card,
 > the seal, 1-bit) perfect and let everything else be quiet. Fun is best when it's rare.
 
-- Unlockable editions (use cards to unlock foil, holo, gold…)
-- Monthly statement receipt
-- Tap phones to share a card (NFC)
-- Barcode home-screen widget
 - F-Droid submission (needs the signing secrets first)
-- Automatic local backups: a weekly .counter file to a folder you pick, plus a nudge after 30 days without one
-- First-run screen: a big "Add your first card" with the three ways (screenshot, camera, type)
-- Tell people moving from Google or Samsung Wallet to screenshot their cards and bulk add
-- A big readable number under every barcode for cashiers to type in
-- Keep the first five minutes simple: show the fun extras after a few cards are added
-- Konami code inside the app (↑↑↓↓←→←→BA on the search keyboard or a swipe pattern) with a hidden surprise
 - iOS version (needs Apple's $99/year developer account for TestFlight or the App Store)
 
 ## Next release (after build 25)
@@ -44,6 +34,7 @@ building anything big.
 - Number under the code: BIG (for cashiers) or SMALL, in Settings → At the counter.
 - Details: values all start on the same line; long ones like a venue wrap neatly.
 - Home screen widget shows the barcode. Pick its card from the card's menu.
+- Tap phones to share a card (NFC): from the card's menu. While the sheet is open your phone acts like an NFC tag holding the card; the other phone needs COUNTER, NFC on and its screen unlocked. The QR code is one tap away if it doesn't work.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

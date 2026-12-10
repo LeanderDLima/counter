@@ -60,6 +60,8 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                       }
                     }),
                 sub: vault ? null : 'Only shows after fingerprint, face or PIN'),
+            item(Icons.contactless_outlined, 'Tap phones to share', () => go(() => showNfcShare(context, c)),
+                sub: 'Hold the backs together. NFC, no internet'),
             item(Icons.qr_code_2_rounded, 'Share to another phone', () => go(() => showShareQr(context, c)),
                 sub: 'One QR code, no internet'),
             item(Icons.ios_share_rounded, 'Send as a .counter file', () => go(() => shareCardFile(context, store, c)),

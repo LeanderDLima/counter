@@ -79,6 +79,22 @@ class Launch {
     }
   }
 
+  /// NFC on this phone: 'on', 'off' (switched off in settings) or 'none'.
+  Future<String> nfcState() async {
+    try {
+      return await _ch.invokeMethod<String>('nfcCan') ?? 'none';
+    } catch (_) {
+      return 'none';
+    }
+  }
+
+  /// While sharing, this phone answers NFC like a tag holding [link].
+  Future<void> nfcShare(String? link) async {
+    try {
+      await _ch.invokeMethod<void>(link == null ? 'nfcStop' : 'nfcShare', {'link': link});
+    } catch (_) {}
+  }
+
   /// Refreshes the home screen widget with the next ticket or top card.
   Future<void> updateWidget(Store s) async {
     try {
