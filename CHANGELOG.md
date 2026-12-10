@@ -59,6 +59,7 @@ building anything big.
 - Closing a new card you've started asks before throwing away what you typed.
 - Settings → Replay the intro: watch the first-launch intro again without losing any cards (finishing it re-issues your member card).
 - Your own stickers (drawn or photo) now sit in the same perforated paper stamp as the built-in ones, at the same size.
+- 1-bit is even lighter: the clock redraws once a minute (on the minute) instead of every second, so the screen can idle at its lowest refresh rate. Taps still respond instantly.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 

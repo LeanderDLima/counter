@@ -37,8 +37,19 @@ class _UltraShellState extends State<UltraShell> {
   @override
   void initState() {
     super.initState();
-    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+    _tickOnTheMinute();
+  }
+
+  // The clock shows hours and minutes, so it only redraws when the minute
+  // changes. In between, nothing on screen moves and the display can idle
+  // at its lowest refresh rate. Touches still redraw instantly.
+  void _tickOnTheMinute() {
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day, now.hour, now.minute + 1);
+    _clock = Timer(next.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _tickOnTheMinute();
     });
   }
 
