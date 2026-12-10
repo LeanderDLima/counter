@@ -201,8 +201,6 @@ class SettingsPage extends StatelessWidget {
                 _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'Labels like C-01 on each card'),
                 _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
                     'Swipe a card right to open, left for more'),
-                _toggle('peek', Icons.touch_app_outlined, Pal.ink, 'Peek',
-                    'Long-press the search bar to peek at your top card'),
               ]),
 
               _section('TODAY RECEIPT'),

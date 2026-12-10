@@ -389,6 +389,7 @@ class Store extends ChangeNotifier {
     CardItem.archiveHours = number('archiveHours');
     currencyLabel = opt('currency').trim().isEmpty ? 'AED' : opt('currency').trim();
     clock24 = flag('clock24');
+    Perf.user.value = flag('calm');
   }
 
   // ---------- cards ----------

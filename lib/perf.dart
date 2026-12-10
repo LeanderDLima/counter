@@ -15,9 +15,12 @@ class Perf {
   static final saver = ValueNotifier<bool>(false);
 
   /// Changes when either of the above changes.
-  static final Listenable calmChanges = Listenable.merge([idle, saver]);
+  /// Calm mode from Settings: no drifting, blinking or blooming, ever.
+  static final ValueNotifier<bool> user = ValueNotifier(false);
 
-  static bool get calm => idle.value || saver.value;
+  static final Listenable calmChanges = Listenable.merge([idle, saver, user]);
+
+  static bool get calm => idle.value || saver.value || user.value;
 
   static Timer? _t;
 
