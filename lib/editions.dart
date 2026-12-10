@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -41,8 +42,8 @@ String? editionEarned(int before, int after) {
 const editionBlurb = <String, String>{
   'base': 'No shine',
   'foil': 'Cold blue sheen that slides as you tilt',
-  'holo': 'Rainbow bands, like a rare trading card',
-  'poly': 'Colours slowly shift through the spectrum',
+  'holo': 'A holographic film, pink to cyan as you tilt',
+  'poly': 'Every colour at once, rolling through the rainbow as you tilt',
   'negative': 'Everything inverted',
   'gold': 'Warm gold sheen and a gold rim',
   'glitch': 'Scanlines and a colour split',
@@ -181,7 +182,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
             child: body,
           );
         } else if (ed == 'poly') {
-          body = ColorFiltered(colorFilter: ColorFilter.matrix(_hue(v * 360)), child: body);
+          body = ColorFiltered(colorFilter: ColorFilter.matrix(_hue(v * 540)), child: body);
         }
         final shift = (v * 2 - 1) + tilt.dx * 1.4;
         Widget? sheen;
@@ -191,8 +192,12 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
             sheen = CustomPaint(painter: _FoilRings(v, tilt));
             break;
           case 'holo':
-            // a field of prism triangles, each catching a different colour
-            sheen = CustomPaint(painter: _HoloFacets(v, tilt));
+            // a holographic film: pink and cyan bands through a fine grid
+            sheen = CustomPaint(painter: _Holo(tilt));
+            break;
+          case 'poly':
+            // the whole card turns through the rainbow, with a bright sheen and sparkles
+            sheen = CustomPaint(painter: _PolySheen(tilt));
             break;
           case 'gold':
             sheen = DecoratedBox(
@@ -274,6 +279,101 @@ class _FoilRings extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FoilRings old) => old.t != t || old.tilt != tilt;
+}
+
+/// Holographic: diagonal pink, cyan and violet bands that slide with the
+/// tilt, seen through a fine grid like a holo sticker's film.
+class _Holo extends CustomPainter {
+  _Holo(this.tilt);
+  final Offset tilt;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final shift = tilt.dx * 0.9 + tilt.dy * 0.5;
+    final band = size.width * 0.55;
+    canvas.saveLayer(r, Paint()..blendMode = BlendMode.screen);
+    canvas.drawRect(
+      r,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(shift * band, 0),
+          Offset(shift * band + band, band * 0.6),
+          const [Color(0x00FF4F7B), Color(0xA6FF4F7B), Color(0x8C5FE3FF), Color(0xA6A86BFF), Color(0x00FF4F7B)],
+          const [0, 0.28, 0.5, 0.72, 1],
+          TileMode.mirror,
+        ),
+    );
+    // the film: cut a fine grid out of the colour
+    final cut = Paint()
+      ..blendMode = BlendMode.dstOut
+      ..color = const Color(0x99000000)
+      ..strokeWidth = 1.3;
+    for (var x = 0.0; x < size.width; x += 4) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), cut);
+    }
+    for (var y = 0.0; y < size.height; y += 4) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), cut);
+    }
+    canvas.restore();
+    // one soft streak of light that follows the phone
+    final c = Offset(size.width * (0.5 - tilt.dx * 0.6), size.height * (0.4 - tilt.dy * 0.6));
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.screen
+        ..shader = ui.Gradient.radial(c, size.shortestSide * 0.7,
+            const [Color(0x40FFFFFF), Color(0x00FFFFFF)]),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _Holo old) => old.tilt != tilt;
+}
+
+/// Polychrome's sheen: saturated rainbow bands over the hue-turned card,
+/// and a few sparkles that blink as the light catches them.
+class _PolySheen extends CustomPainter {
+  _PolySheen(this.tilt);
+  final Offset tilt;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final band = size.width * 0.8;
+    final shift = tilt.dx * 1.2 - tilt.dy * 0.6;
+    canvas.drawRect(
+      r,
+      Paint()
+        ..blendMode = BlendMode.overlay
+        ..shader = ui.Gradient.linear(
+          Offset(shift * band, band * 0.5),
+          Offset(shift * band + band, 0),
+          const [
+            Color(0x99FF4040), Color(0x99FFD23F), Color(0x9944E07A),
+            Color(0x9940C8FF), Color(0x998A5CFF), Color(0x99FF4FD8), Color(0x99FF4040),
+          ],
+          null,
+          TileMode.repeated,
+        ),
+    );
+    // sparkles: fixed spots, each lit at its own angle
+    final rnd = math.Random(7);
+    final star = Paint()..color = Colors.white;
+    for (var i = 0; i < 14; i++) {
+      final p = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+      final phase = rnd.nextDouble() * math.pi * 2;
+      final k = 1.5 + rnd.nextDouble() * 1.5; // drawn every time so spots never move
+      final a = (math.sin(phase + tilt.dx * 6 + tilt.dy * 4) * 0.5 + 0.5);
+      if (a < 0.55) continue;
+      star.color = Colors.white.withValues(alpha: (a - 0.55) * 2);
+      canvas.drawRect(Rect.fromCenter(center: p, width: k, height: k * 4), star);
+      canvas.drawRect(Rect.fromCenter(center: p, width: k * 4, height: k), star);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PolySheen old) => old.tilt != tilt;
 }
 
 class _HoloFacets extends CustomPainter {
