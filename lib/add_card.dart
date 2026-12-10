@@ -755,8 +755,38 @@ class _AddCardPageState extends State<AddCardPage> {
   /// The real card layout (tag, icon, name) without the stickers, so you place
   /// them around what's actually there.
   Widget _boardFace(CardItem c) {
+    // laid out exactly like the card page (and a ticket's top), at the same
+    // size, so where you drop a sticker is where it stays
     final fg = faceInk(c);
     final t = typeOf(c.type);
+    if (c.type == 'ticket') {
+      return CardSurface(
+        card: c,
+        store: store,
+        radius: 18,
+        decor: false,
+        animate: false,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Tag(store.labelOf(c, ticketKindOf(c).label), color: alpha(Colors.black, 0.35), fg: Colors.white),
+                const Spacer(),
+                Text(c.name.isEmpty ? 'Your ticket' : c.name,
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: nameStyle(c, 32, nameInk(c))),
+                const SizedBox(height: 6),
+                Text('AUTO-ARCHIVES AFTER THE SHOW', style: pixel(7, color: fg)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Align(alignment: Alignment.topRight, child: ticketIcon(c, 72, fg)),
+          ]),
+        ),
+      );
+    }
+    final code = c.code.replaceAll(RegExp(r'\s'), '');
+    final tail = code.length > 4 ? code.substring(code.length - 4) : code;
     return CardSurface(
       card: c,
       store: store,
@@ -764,40 +794,32 @@ class _AddCardPageState extends State<AddCardPage> {
       decor: false,
       animate: false,
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Stack(children: [
-          Align(alignment: Alignment.topLeft, child: Tag(t.label, color: alpha(Colors.black, 0.35), fg: Colors.white)),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Tag(store.labelOf(c, t.label), color: alpha(Colors.black, 0.35), fg: Colors.white),
+              const Spacer(),
+              Text(c.name.isEmpty ? 'Your card' : c.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle(c, 40, nameInk(c))),
+              const SizedBox(height: 6),
+              Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(9, color: fg)),
+              if (code.isNotEmpty && store.flag('emboss')) ...[
+                const SizedBox(height: 10),
+                Text('•••• $tail', maxLines: 1, style: mono(22, color: alpha(fg, 0.92))),
+              ],
+            ]),
+          ),
           Align(
             alignment: Alignment.topRight,
             child: customIconOf(c) != null || pictureOf(c) != null
-                ? CardChip.of(c, size: 56)
-                : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art, size: 56, ink: fg, accent: fg),
-          ),
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.name.isEmpty ? 'Your card' : c.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle(c, 26, nameInk(c))),
-              Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(8, color: fg)),
-            ]),
+                ? CardChip.of(c, size: 64)
+                : PixelArt(t.art, size: 56, ink: fg, accent: fg),
           ),
         ]),
       ),
     );
   }
-
-  /// Width over height of the real thing: a card, or a ticket's top.
-  double _aspectOf(CardItem c) =>
-      c.type == 'ticket' ? (MediaQuery.of(context).size.width - 32) / 170 : 1.586;
-
-  /// The preview in the same shape as the real card, so stickers land where
-  /// they will on the card page.
-  Widget _shapedPreview(CardItem c) => Center(
-        child: SizedBox(
-          height: c.type == 'ticket' ? 112 : 140,
-          child: AspectRatio(aspectRatio: _aspectOf(c), child: _miniFace(c, fill: true)),
-        ),
-      );
 
   Widget _miniFace(CardItem c, {bool fill = false}) {
     final fg = faceInk(c);
