@@ -64,6 +64,7 @@ building anything big.
 - Finish and edition buttons are little cards wearing that finish or shine, so you see metal, glass, holo or gold before you pick. Locked editions show how many shows to go.
 - Live ticket notification fixed up for Android 16: COUNTER is now built for Android 16 and uses its official Live Update request, so it can appear in Samsung's Live notifications list. If live notifications are off for COUNTER, the ticket says so and takes you to the right settings page.
 - Choose what the live notification shows: countdown, progress bar, venue, seats, lock screen and the time in the status bar chip (tap the sliders icon next to the switch).
+- Stats, Most used: full card names on their own line with the bar underneath, so long names don't get cut or touch the bar.
 - Settings: groups that sat flush against each other now have a gap.
 - Settings: a new maker card at the bottom with the real version number and quick links to the source, releases and bug reports.
 - Match tickets: the score counter is gone; the panel just shows the two teams and your gate and block.

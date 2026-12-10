@@ -199,20 +199,25 @@ class _StatsPageState extends State<StatsPage> {
                         for (final e in ranked.take(6))
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
+                            // name on its own line with the bar under it: full names, nothing touching
                             child: Row(children: [
                               CardChip.of(e.key, size: 34),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: 92,
-                                child: Text(e.key.name,
-                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(14, weight: FontWeight.w700)),
-                              ),
-                              Expanded(child: _segBar(e.value / ranked.first.value, e.key.main, segments: 14)),
-                              const SizedBox(width: 10),
-                              SizedBox(
-                                width: 54,
-                                child: Text('${(e.value / cur.length * 100).round()}%',
-                                    textAlign: TextAlign.right, style: mono(22)),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Row(children: [
+                                    Expanded(
+                                      child: Text(e.key.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: ui(14, weight: FontWeight.w700)),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text('${(e.value / cur.length * 100).round()}%', style: mono(20)),
+                                  ]),
+                                  const SizedBox(height: 6),
+                                  _segBar(e.value / ranked.first.value, e.key.main, segments: 20),
+                                ]),
                               ),
                             ]),
                           ),
