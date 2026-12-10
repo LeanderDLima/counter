@@ -144,6 +144,12 @@ footer .sp { margin-left: auto; }
 .about span { color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .chips span { font-family: Silk, monospace; font-size: 11px; letter-spacing: .08em; color: var(--muted); border: 1px solid var(--line); padding: 8px 12px; border-radius: 99px; }
+/* while the receipt prints, everything else waits out of focus */
+nav, main > *, .hero > div, footer, .ticker { transition: filter .7s ease, opacity .7s ease; }
+body.printing nav, body.printing .hero > div:not(.rcpt-wrap), body.printing main > *:not(.hero),
+body.printing footer, body.printing .ticker { filter: blur(10px); opacity: .35; pointer-events: none; }
+body.printing { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { body.printing nav, body.printing main > *, body.printing .hero > div, body.printing footer { filter: none; opacity: 1; } body.printing { overflow: auto; } }
 /* how it works */
 .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin-top: 10px; }
 .how > div { padding-top: 0; font-size: 19px; color: var(--muted); line-height: 1.4; }
@@ -466,7 +472,16 @@ scrollTo(0, 0);
   run(); setInterval(run, 1000);
   // print only once it's on screen
   const rc = document.querySelector('.feed'), pr = document.querySelector('.printer');
-  if (rc) new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { rc.classList.add('go'); o.disconnect(); } }, { threshold: .05 }).observe(pr);
+  const done = () => document.body.classList.remove('printing');
+  if (rc) new IntersectionObserver((es, o) => {
+    if (!es[0].isIntersecting) return;
+    o.disconnect();
+    // blur the rest of the page until the paper is out
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classList.add('printing');
+    rc.classList.add('go');
+    rc.addEventListener('animationend', done, { once: true });
+    setTimeout(done, 3200); // never leave the page blurred
+  }, { threshold: .05 }).observe(pr);
 })();
 
 // tiny sound, made here, no files
