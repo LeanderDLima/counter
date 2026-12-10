@@ -255,7 +255,7 @@ class _CardViewState extends State<CardView> {
                       },
                       child: TiltCard(
                           enabled: store.flag('tilt') && store.flag('motion'),
-                          radius: cornerOf(c, 26),
+                          radius: cornerOf(c, 16),
                           edge: c.main,
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(end: _flipped ? math.pi : 0),
@@ -364,12 +364,12 @@ class _CardViewState extends State<CardView> {
     final made = DateTime.fromMillisecondsSinceEpoch(c.created);
     final last = c.lastUsed == null ? null : DateTime.fromMillisecondsSinceEpoch(c.lastUsed!);
     final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note;
-    return SizedBox(
-      height: 150,
+    return AspectRatio(
+      aspectRatio: 1.586,
       child: CardSurface(
         card: c,
         store: store,
-        radius: cornerOf(c, 25),
+        radius: cornerOf(c, 15),
         decor: false,
         child: Stack(children: [
           Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.55))),
@@ -391,11 +391,22 @@ class _CardViewState extends State<CardView> {
                       style: pixel(7, color: alpha(Colors.white, 0.75), height: 1.5)),
                 ),
                 if (store.signature.isNotEmpty)
-                  CustomPaint(
-                    size: const Size(84, 84 * sigRows / sigCols),
-                    painter: SignaturePainter(store.signature,
-                        color: store.sigColor != 0 ? Color(store.sigColor) : Colors.white,
-                        style: store.sigStyle),
+                  // the white signature panel from the back of a real card
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(3),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFF4F1EA), Color(0xFFE6E1D6), Color(0xFFF4F1EA)],
+                        stops: [0, 0.5, 1],
+                      ),
+                    ),
+                    child: CustomPaint(
+                      size: const Size(84, 84 * sigRows / sigCols),
+                      painter: SignaturePainter(store.signature,
+                          color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
+                          style: store.sigStyle),
+                    ),
                   ),
               ]),
             ]),
@@ -405,24 +416,68 @@ class _CardViewState extends State<CardView> {
     );
   }
 
+  /// The card number as it would be embossed on plastic: last 8, in fours.
+  String _embossed(CardItem c) {
+    final d = c.code.replaceAll(RegExp(r'\s'), '');
+    if (d.isEmpty) return '';
+    final tail = d.length > 8 ? d.substring(d.length - 8) : d;
+    final groups = <String>[];
+    for (var i = 0; i < tail.length; i += 4) {
+      groups.add(tail.substring(i, math.min(i + 4, tail.length)));
+    }
+    return '${d.length > 8 ? '•••• ' : ''}${groups.join(' ')}';
+  }
+
   Widget _face(CardItem c, CardType t) {
     final fg = faceInk(c);
+    final made = DateTime.fromMillisecondsSinceEpoch(c.created);
+    final hide = store.flag('hideNumbers');
+    // raised digits: a light edge on top, a shadow under, like embossed plastic
+    TextStyle emboss(double size) => mono(size, color: alpha(fg, 0.92)).copyWith(
+          letterSpacing: 2,
+          shadows: [
+            Shadow(color: alpha(Colors.white, 0.45), offset: const Offset(-0.6, -0.8)),
+            Shadow(color: alpha(Colors.black, 0.55), offset: const Offset(0.8, 1.1), blurRadius: 0.6),
+          ],
+        );
     return Container(
-      height: 150,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(cornerOf(c, 26)),
+        borderRadius: BorderRadius.circular(cornerOf(c, 16)),
         border: Border.all(color: alpha(c.main, 0.7)),
         boxShadow: [
           BoxShadow(
               color: alpha(c.main, 0.3), blurRadius: 50, offset: const Offset(0, 20))
         ],
       ),
-      child: CardSurface(
+      child: AspectRatio(
+       aspectRatio: 1.586, // a real card: 85.6 x 54 mm
+       child: CardSurface(
         card: c,
         store: store,
-        radius: cornerOf(c, 25),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        radius: cornerOf(c, 15),
+        child: Stack(children: [
+         // glossy plastic: a soft diagonal shine and a lit top edge
+         Positioned.fill(
+           child: IgnorePointer(
+             child: DecoratedBox(
+               decoration: BoxDecoration(
+                 borderRadius: BorderRadius.circular(cornerOf(c, 15)),
+                 gradient: LinearGradient(
+                   begin: Alignment.topLeft,
+                   end: Alignment.bottomRight,
+                   stops: const [0, 0.35, 0.36, 1],
+                   colors: [alpha(Colors.white, 0.16), alpha(Colors.white, 0.04), Colors.transparent, alpha(Colors.black, 0.12)],
+                 ),
+                 border: Border(
+                   top: BorderSide(color: alpha(Colors.white, 0.35), width: 1),
+                   bottom: BorderSide(color: alpha(Colors.black, 0.35), width: 1.2),
+                 ),
+               ),
+             ),
+           ),
+         ),
+         Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -442,6 +497,18 @@ class _CardViewState extends State<CardView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: pixel(9, color: fg)),
+                    if (_embossed(c).isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Expanded(
+                          child: Text(hide ? '•••• ••••' : _embossed(c),
+                              maxLines: 1, overflow: TextOverflow.clip, style: emboss(22)),
+                        ),
+                        Text('MEMBER SINCE\n${two(made.month)}/${(made.year % 100).toString().padLeft(2, '0')}',
+                            textAlign: TextAlign.right,
+                            style: pixel(6, color: alpha(fg, 0.7), height: 1.4)),
+                      ]),
+                    ],
                   ],
                 ),
               ),
@@ -449,11 +516,13 @@ class _CardViewState extends State<CardView> {
                 alignment: Alignment.topRight,
                 child: customIconOf(c) != null || pictureOf(c) != null
                     ? CardChip.of(c, size: 64)
-                    : PixelArt(t.art, size: 64, ink: fg, accent: fg),
+                    : PixelArt(t.art, size: 56, ink: fg, accent: fg),
               ),
             ],
           ),
-        ),
+         ),
+        ]),
+       ),
       ),
     );
   }
