@@ -1840,7 +1840,7 @@ class _AddCardPageState extends State<AddCardPage> {
             items: {
               if (_seal != 'none') 'seal': WaxSeal(color: sealColor(_seal), emblem: _sealEmblem, size: 30),
               for (var i = 0; i < _stickers.length; i++) 's$i': builtInSticker(_stickers[i]),
-              for (var i = 0; i < _mine.length; i++) 'm$i': MySticker(data: _mine[i], size: 32),
+              for (var i = 0; i < _mine.length; i++) 'm$i': MySticker(data: _mine[i], size: 34),
             },
             onMoved: (k, f) => setState(() => _place[k] = f),
           ),

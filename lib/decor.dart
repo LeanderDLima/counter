@@ -213,18 +213,65 @@ class MySticker extends StatelessWidget {
         final rows = (data['rows'] as List).cast<String>();
         inner = PixelArt(rows, size: size, ink: Color((data['ink'] as num?)?.toInt() ?? 0xFF16141A));
     }
-    return Container(
+    // the same perforated paper stamp as the built-in stickers, with your
+    // picture in the field
+    final cw = size / 22, ch = size * 26 / 22 / 26;
+    return SizedBox(
       width: size,
-      height: size * 1.15,
-      padding: EdgeInsets.all(size * 0.08),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(size * 0.06),
-        boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
-      ),
-      child: ClipRRect(borderRadius: BorderRadius.circular(size * 0.03), child: inner),
+      height: size * 26 / 22,
+      child: Stack(children: [
+        const Positioned.fill(child: CustomPaint(painter: _PaperPainter())),
+        Positioned(
+          left: 3 * cw,
+          top: 3 * ch,
+          width: 16 * cw,
+          height: 20 * ch,
+          child: ClipRect(
+            child: Stack(fit: StackFit.expand, children: [
+              const ColoredBox(color: Color(0xFFF4F1EA)),
+              FittedBox(fit: BoxFit.cover, child: SizedBox(width: size, height: size, child: inner)),
+              // the field's bevel: lit top, shaded bottom, like the printed ones
+              const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: Color(0x55FFFFFF), width: 1.2),
+                      bottom: BorderSide(color: Color(0x40000000), width: 1.2),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
+}
+
+/// The stamp paper: tooth perforations, light top-left, shaded bottom-right.
+class _PaperPainter extends CustomPainter {
+  const _PaperPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const w = 22, h = 26;
+    final cw = size.width / w, ch = size.height / h;
+    const light = Color(0xFFE8CFAF), dark = Color(0xFFA88F74);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final ex = x == 0 || x == w - 1, ey = y == 0 || y == h - 1;
+        if (ex && ey) continue;
+        if (ey && x.isOdd) continue;
+        if (ex && y.isOdd) continue;
+        canvas.drawRect(Rect.fromLTWH(x * cw, y * ch, cw + 0.3, ch + 0.3),
+            Paint()..color = x + y > (w + h) * 0.62 ? dark : light);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PaperPainter old) => false;
 }
 
 class _PxPainter extends CustomPainter {

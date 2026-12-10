@@ -240,7 +240,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
                     for (var i = 0; i < stickers.length; i++)
                       at('s$i', PostageStamp(design: stampOf(stickers[i]), size: 34)),
                     for (var i = 0; i < mine.length; i++)
-                      at('m$i', MySticker(data: mine[i], size: 32)),
+                      at('m$i', MySticker(data: mine[i], size: 34)),
                     if (widget.decor && seal != 'none')
                       at('seal', WaxSeal(color: sealColor(seal), emblem: c.s('sealEmblem', 'c'), size: 30)),
                   ]);

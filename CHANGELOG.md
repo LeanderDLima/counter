@@ -58,6 +58,7 @@ building anything big.
 - Onboarding redone in the website's pixel look: the logo builds itself pixel by pixel, three little feature tiles, rounded pixel buttons and fields on black with a faint dot grid. At the end your member card starts as chunky 8-bit pixels and sharpens into the real card as the app takes over.
 - Closing a new card you've started asks before throwing away what you typed.
 - Settings → Replay the intro: watch the first-launch intro again without losing any cards (finishing it re-issues your member card).
+- Your own stickers (drawn or photo) now sit in the same perforated paper stamp as the built-in ones, at the same size.
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 
