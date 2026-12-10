@@ -232,8 +232,6 @@ class SettingsPage extends StatelessWidget {
                     'A soft shine across every card'),
                 _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
                     'The card number pressed into the plastic, like a bank card'),
-                _toggle('shakeRoll', Icons.casino_outlined, Pal.ink, 'Shake to roll',
-                    'Shake the phone while styling a card for a random look'),
                 _toggle('confirmDelete', Icons.delete_outline_rounded, Pal.ink, 'Ask before deleting',
                     'Undo works either way'),
                 _cycle('archiveHours', Icons.history_rounded, Pal.ink, 'File tickets away',

@@ -167,7 +167,6 @@ const defaultSettings = <String, Object>{
   'paper': 'cream', // receipt paper: cream | white | pink | mint
   'gloss': true, // glossy plastic shine on cards
   'emboss': true, // raised card number on cards
-  'shakeRoll': true, // shake the phone on LOOK to roll a random look
   'weekStart': 'mon', // mon | sun
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'brightness': true,

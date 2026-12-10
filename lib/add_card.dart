@@ -122,7 +122,6 @@ class _AddCardPageState extends State<AddCardPage> {
   final Set<String> _keep = {}; // parts the dice leaves alone
   late bool _more = widget.editing != null; // editing shows everything
   StreamSubscription<AccelerometerEvent>? _shakeSub;
-  DateTime? _jolt;
   List<Map<String, dynamic>> _custom = [];
   bool _nameWheel = false;
   String _iconMode = 'type'; // type | draw | picture
@@ -1503,25 +1502,11 @@ class _AddCardPageState extends State<AddCardPage> {
     });
   }
 
-  /// Shake the phone on the LOOK step to roll again.
+  /// Shake belongs to search now, so the LOOK step only rolls with the dice
+  /// button. This just makes sure no old listener is left running.
   void _shakeToRoll(bool on) {
-    if (!on) {
-      _shakeSub?.cancel();
-      _shakeSub = null;
-      return;
-    }
-    if (!store.flag('shakeRoll')) return;
-    _shakeSub ??= accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((e) {
-      final g = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
-      if (g < 24) return;
-      final now = DateTime.now();
-      if (_jolt != null && now.difference(_jolt!).inMilliseconds < 700) {
-        _jolt = null;
-        if (mounted && _step == 3) _roll();
-      } else {
-        _jolt = now;
-      }
-    }, onError: (_) {});
+    _shakeSub?.cancel();
+    _shakeSub = null;
   }
 
   Widget _rollBar() {
@@ -1535,7 +1520,7 @@ class _AddCardPageState extends State<AddCardPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Feeling lucky?', style: ui(17, weight: FontWeight.w700, color: Colors.white)),
               const SizedBox(height: 2),
-              Text(store.flag('shakeRoll') ? 'Roll a random look, or shake your phone. Tap a part to keep it.' : 'Roll a random look. Tap a part to keep it.',
+              Text('Roll a random look. Tap a part to keep it.',
                   style: ui(13, color: Pal.muted)),
             ]),
           ),
