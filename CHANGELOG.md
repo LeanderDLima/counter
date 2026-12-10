@@ -8,6 +8,9 @@ Releases when Leander says so.
 Ideas that need a decision before anyone builds them. Nightly runs add here instead of
 building anything big.
 
+> Rule for all of this: restraint. Keep 3–4 signature moments (the receipt, the real card,
+> the seal, 1-bit) perfect and let everything else be quiet. Fun is best when it's rare.
+
 - Unlockable editions (use cards to unlock foil, holo, gold…)
 - Monthly statement receipt
 - Tap phones to share a card (NFC)
@@ -18,6 +21,8 @@ building anything big.
 - Tell people moving from Google or Samsung Wallet to screenshot their cards and bulk add
 - A big readable number under every barcode for cashiers to type in
 - Keep the first five minutes simple: show the fun extras after a few cards are added
+- Konami code inside the app (↑↑↓↓←→←→BA on the search keyboard or a swipe pattern) with a hidden surprise
+- iOS version (needs Apple's $99/year developer account for TestFlight or the App Store)
 
 ## Next release (after build 25)
 
