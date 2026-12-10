@@ -142,6 +142,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         final t = int.tryParse(u.pathSegments.isEmpty ? '' : u.pathSegments.first);
         if (t != null && t >= 0 && t <= 4) setState(() => _tab = t);
         break;
+      case 'image':
+        // a screenshot shared into COUNTER: start a new card from it
+        final shot = await Launch.i.takeFile();
+        if (shot != null && mounted) await openAddCard(context, store, sharedImage: shot);
+        break;
       case 'file':
         final bytes = await Launch.i.takeFile();
         if (bytes != null && mounted) await importCounterBytes(context, store, bytes);

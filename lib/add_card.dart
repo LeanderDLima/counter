@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,7 +26,7 @@ import 'types.dart';
 import 'widgets.dart';
 
 Future<void> openAddCard(BuildContext context, Store store,
-    {CardItem? editing, String? type, bool scan = false, bool fromImage = false}) {
+    {CardItem? editing, String? type, bool scan = false, bool fromImage = false, Uint8List? sharedImage}) {
   final motion = store.flag('motion');
   return Navigator.of(context).push(PageRouteBuilder<void>(
     transitionDuration: Duration(milliseconds: motion ? 460 : 0),
@@ -35,7 +36,8 @@ Future<void> openAddCard(BuildContext context, Store store,
         editing: editing,
         type: type,
         scan: scan,
-        fromImage: fromImage),
+        fromImage: fromImage || sharedImage != null,
+        sharedImage: sharedImage),
     transitionsBuilder: (context, a, b, child) {
       final v = Curves.easeOutCubic.transform(a.value);
       return Opacity(
@@ -53,12 +55,14 @@ class AddCardPage extends StatefulWidget {
       this.editing,
       this.type,
       this.scan = false,
-      this.fromImage = false});
+      this.fromImage = false,
+      this.sharedImage});
   final Store store;
   final CardItem? editing;
   final String? type;
   final bool scan;
   final bool fromImage;
+  final Uint8List? sharedImage;
 
   @override
   State<AddCardPage> createState() => _AddCardPageState();
@@ -71,6 +75,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String? _type;
   bool _pendingScan = false;
   bool _pendingImage = false;
+  late Uint8List? _shared = widget.sharedImage;
   bool _tried = false;
 
   final _name = TextEditingController();
@@ -275,9 +280,17 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   Future<void> _fromImage() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (x == null || !mounted) return;
-    final r = await scanImageFile(x.path);
+    final ScanResult? r;
+    final shared = _shared;
+    if (shared != null) {
+      // a screenshot shared into COUNTER from another app
+      _shared = null;
+      r = await scanImageBytes(shared);
+    } else {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (x == null || !mounted) return;
+      r = await scanImageFile(x.path);
+    }
     if (!mounted) return;
     if (r == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -802,7 +815,9 @@ class _AddCardPageState extends State<AddCardPage> {
             style: ui(30, weight: FontWeight.w800, color: Colors.white, spacing: -0.8)),
         const SizedBox(height: 6),
         Text(
-            _pendingScan
+            _shared != null
+                ? 'Got your screenshot. Pick a type and COUNTER reads the barcode.'
+                : _pendingScan
                 ? 'Pick a type, then the scanner opens.'
                 : 'Each type gets its own screen and its own fields.',
             style: ui(15, color: Pal.muted)),
@@ -861,13 +876,13 @@ class _AddCardPageState extends State<AddCardPage> {
         Text(
             _type == 'ticket'
                 ? 'Scan the QR on your ticket, or skip if it has none.'
-                : 'Scan it, pick a screenshot, or type the number.',
+                : 'Pick a screenshot of the barcode, scan it, or type the number.',
             style: ui(15, color: Pal.muted)),
         const SizedBox(height: 16),
         Row(children: [
-          source(iconScan, 'SCAN', _scan),
-          const SizedBox(width: 10),
           source(iconCards, 'SCREENSHOT', _fromImage),
+          const SizedBox(width: 10),
+          source(iconScan, 'CAMERA', _scan),
           const SizedBox(width: 10),
           source(iconPlus, 'TYPE IT', () {}),
         ]),

@@ -77,6 +77,11 @@ def patch_manifest():
             '                <category android:name="android.intent.category.DEFAULT" />\n'
             '                <data android:mimeType="application/octet-stream" />\n'
             '            </intent-filter>\n'
+            '            <intent-filter android:label="Add to COUNTER">\n'
+            '                <action android:name="android.intent.action.SEND" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <data android:mimeType="image/*" />\n'
+            '            </intent-filter>\n'
         )
         s = s.replace("        </activity>", links + "        </activity>", 1)
         parts = (
@@ -208,7 +213,8 @@ class MainActivity : FlutterFragmentActivity() {{
                     val bytes = s.readBytes()
                     if (bytes.size > 40 * 1024 * 1024) null else {{
                         pendingFile = bytes
-                        "counter://file"
+                        if (i.action == Intent.ACTION_SEND && (i.type ?: "").startsWith("image/")) "counter://image"
+                        else "counter://file"
                     }}
                 }}
             }} catch (e: Exception) {{
