@@ -97,7 +97,8 @@ class Launch {
 
   /// Shows (or with null, ends) a ticket's night as a live notification.
   /// [steps] are the timeline's steps; Android picks the next one itself.
-  Future<void> live(CardItem? c, List<({String label, DateTime at, String sub})> steps) async {
+  Future<void> live(CardItem? c, List<({String label, DateTime at, String sub})> steps,
+      {List<String> show = liveParts}) async {
     try {
       if (c == null) {
         await _ch.invokeMethod<void>('liveStop');
@@ -110,7 +111,26 @@ class Launch {
         'where': [c.s('venue'), c.s('screen')].where((x) => x.isNotEmpty).join(' · '),
         'labels': [for (final s in steps) s.label],
         'times': [for (final s in steps) s.at.millisecondsSinceEpoch],
+        'seats': c.s('seats'),
+        'show': show.join(','),
       });
+    } catch (_) {}
+  }
+
+  /// 'yes' when Android lets COUNTER show Live Updates, 'no' when it's
+  /// switched off for COUNTER, 'old' on phones before Android 16.
+  Future<String> liveAllowed() async {
+    try {
+      return await _ch.invokeMethod<String>('liveAllowed') ?? 'old';
+    } catch (_) {
+      return 'old';
+    }
+  }
+
+  /// Opens the phone's page for COUNTER's live notifications.
+  Future<void> liveSettings() async {
+    try {
+      await _ch.invokeMethod<void>('liveSettings');
     } catch (_) {}
   }
 
@@ -187,3 +207,15 @@ Future<Uint8List?> barcodePng(String code, String format) async {
     return null;
   }
 }
+
+
+/// What a live ticket notification can show; all on unless you turn some off.
+const liveParts = ['countdown', 'bar', 'venue', 'seats', 'lock', 'chip'];
+const liveLabels = {
+  'countdown': 'Countdown',
+  'bar': 'Progress bar',
+  'venue': 'Venue',
+  'seats': 'Seats',
+  'lock': 'On lock screen',
+  'chip': 'Time in status bar',
+};

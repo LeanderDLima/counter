@@ -165,6 +165,9 @@ def patch_gradle():
         # newer androidx and notification libraries compile against API 37
         s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 37")
         s = s.replace("compileSdkVersion flutter.compileSdkVersion", "compileSdkVersion 37")
+        # built for Android 16, so Live Updates (Samsung's Live notifications) can list COUNTER
+        s = s.replace("targetSdk = flutter.targetSdkVersion", "targetSdk = 36")
+        s = s.replace("targetSdkVersion flutter.targetSdkVersion", "targetSdkVersion 36")
         # local notifications need core library desugaring
         if "CoreLibraryDesugaring" not in s:
             if name.endswith(".kts"):
@@ -318,7 +321,26 @@ class MainActivity : FlutterFragmentActivity() {{
                     CounterLive.start(this, call.argument<String>("id") ?: "", call.argument<String>("name") ?: "",
                         (call.argument<Number>("color") ?: 0).toInt(), call.argument<String>("where") ?: "",
                         call.argument<List<String>>("labels") ?: listOf(),
-                        (call.argument<List<Number>>("times") ?: listOf()).map {{ it.toLong() }})
+                        (call.argument<List<Number>>("times") ?: listOf()).map {{ it.toLong() }},
+                        call.argument<String>("seats") ?: "", call.argument<String>("show") ?: "")
+                    result.success(null)
+                }}
+                "liveAllowed" -> {{
+                    // can COUNTER's notifications become Live Updates on this phone?
+                    val nm = getSystemService(android.app.NotificationManager::class.java)
+                    result.success(if (Build.VERSION.SDK_INT >= 36) (if (nm.canPostPromotedNotifications()) "yes" else "no") else "old")
+                }}
+                "liveSettings" -> {{
+                    try {{
+                        val i = if (Build.VERSION.SDK_INT >= 36)
+                            Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS")
+                        else Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        startActivity(i)
+                    }} catch (e: Exception) {{
+                        startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                    }}
                     result.success(null)
                 }}
                 "liveStop" -> {{
@@ -582,9 +604,11 @@ class CounterLive : BroadcastReceiver() {
         private const val NID = 4417
         private const val PREFS = "counter_live"
 
-        fun start(ctx: Context, id: String, name: String, color: Int, where: String, labels: List<String>, times: List<Long>) {
+        fun start(ctx: Context, id: String, name: String, color: Int, where: String, labels: List<String>, times: List<Long>,
+                  seats: String, show: String) {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString("id", id).putString("name", name).putInt("color", color).putString("where", where)
+                .putString("seats", seats).putString("show", show)
                 .putString("labels", labels.joinToString("\u0001")).putString("times", times.joinToString(","))
                 .apply()
             draw(ctx)
@@ -610,6 +634,9 @@ class CounterLive : BroadcastReceiver() {
             val id = p.getString("id", null) ?: return
             val name = p.getString("name", "") ?: ""
             val where = p.getString("where", "") ?: ""
+            val seats = p.getString("seats", "") ?: ""
+            // what you chose to see: countdown, bar, venue, seats, lock screen, status chip
+            val show = (p.getString("show", "countdown,bar,venue,seats,lock,chip") ?: "").split(",").toSet()
             val color = p.getInt("color", 0xFFE5484D.toInt())
             val labels = (p.getString("labels", "") ?: "").split("\u0001")
             val times = (p.getString("times", "") ?: "").split(",").mapNotNull { it.toLongOrNull() }
@@ -635,27 +662,34 @@ class CounterLive : BroadcastReceiver() {
             val done = ((now - times.first()).coerceIn(0, total) * 1000 / total).toInt()
             val label = labels.getOrElse(next) { "" }
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else Notification.Builder(ctx)
+            val line = buildList {
+                add(label + " at " + hm(times[next]))
+                if ("venue" in show && where.isNotEmpty()) add(where)
+                if ("seats" in show && seats.isNotEmpty()) add(seats)
+            }.joinToString(" · ")
             b.setSmallIcon(R.drawable.ic_counter_tile)
                 .setContentTitle(name)
-                .setContentText(label + " at " + hm(times[next]) + if (where.isEmpty()) "" else " · " + where)
-                .setSubText(label)
+                .setContentText(line)
                 .setColor(color)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setShowWhen(true)
+                .setShowWhen("countdown" in show)
                 .setWhen(times[next])
-                .setUsesChronometer(true)
-                .setProgress(1000, done, false)
+                .setUsesChronometer("countdown" in show)
                 .setContentIntent(open)
                 .setCategory(Notification.CATEGORY_EVENT)
-                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setVisibility(if ("lock" in show) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_PRIVATE)
                 .setTimeoutAfter(times.last() - now + 60000)
+            if ("bar" in show) b.setProgress(1000, done, false)
             if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
-            // Android 16: ask to be a Live Update, with a short time in the status bar chip
-            b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
-            try {
-                b.javaClass.getMethod("setShortCriticalText", String::class.java).invoke(b, hm(times[next]))
-            } catch (e: Exception) {}
+            // Android 16: ask to be a Live Update (status bar chip, lock screen, Samsung's
+            // Live notifications), with the next time in the chip
+            if (Build.VERSION.SDK_INT >= 36) {
+                b.setRequestPromotedOngoing(true)
+                if ("chip" in show) b.setShortCriticalText(hm(times[next]))
+            } else {
+                b.addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            }
             try {
                 nm.notify(NID, b.build())
             } catch (e: SecurityException) {

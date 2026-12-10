@@ -2151,38 +2151,119 @@ class _RailPainter extends CustomPainter {
 /// Puts the night on the lock screen and status bar as a live notification
 /// that counts down to the next step (Live Updates on Android 16, the Now Bar
 /// on Samsung phones that allow it). Off by default; it ends itself after Home.
-class LiveToggle extends StatelessWidget {
+class LiveToggle extends StatefulWidget {
   const LiveToggle({super.key, required this.store, required this.card, required this.steps});
   final Store store;
   final CardItem card;
   final List<TicketStep> steps;
 
   @override
+  State<LiveToggle> createState() => _LiveToggleState();
+}
+
+class _LiveToggleState extends State<LiveToggle> {
+  bool _open = false;
+  String _allowed = 'old';
+
+  CardItem get card => widget.card;
+  Store get store => widget.store;
+
+  List<String> get _show {
+    final l = card.data['liveShow'];
+    return l is List ? l.map((e) => e.toString()).toList() : List.of(liveParts);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final a = await Launch.i.liveAllowed();
+    if (mounted) setState(() => _allowed = a);
+  }
+
+  Future<void> _push() async {
+    if (card.data['live'] == true) await Launch.i.live(card, widget.steps, show: _show);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final on = card.data['live'] == true;
-    final over = !steps.last.at.isAfter(DateTime.now());
-    if (over) return const SizedBox.shrink();
+    if (!widget.steps.last.at.isAfter(DateTime.now())) return const SizedBox.shrink();
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+      padding: const EdgeInsets.fromLTRB(14, 6, 8, 10),
       decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(18)),
-      child: Row(children: [
-        Icon(Icons.notifications_active_outlined, size: 20, color: on ? card.main : Pal.muted),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Live on your lock screen', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
-            Text('Counts down to the next step, right in the status bar', style: ui(12, color: Pal.muted)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.notifications_active_outlined, size: 20, color: on ? card.main : Pal.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Live on your lock screen', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+              Text('Counts down to the next step', style: ui(12, color: Pal.muted)),
+            ]),
+          ),
+          IconButton(
+            tooltip: 'Choose what it shows',
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(_open ? Icons.expand_less_rounded : Icons.tune_rounded, size: 20, color: Pal.muted),
+          ),
+          Switch(
+            value: on,
+            activeTrackColor: card.main,
+            onChanged: (v) async {
+              if (v && !await Reminders.i.askPermission()) return;
+              await store.update(card, (x) => x.data['live'] = v);
+              await Launch.i.live(v ? card : null, widget.steps, show: _show);
+              _check();
+            },
+          ),
+        ]),
+        // Android 16 decides whether it may become a Live Update; say so, and link there
+        if (on && _allowed == 'no')
+          GestureDetector(
+            onTap: () async {
+              await Launch.i.liveSettings();
+              _check();
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Live notifications are off for COUNTER. Tap to turn them on.',
+                  style: ui(12.5, weight: FontWeight.w700, color: Pal.warn)),
+            ),
+          ),
+        if (_open) ...[
+          const SizedBox(height: 8),
+          Text('SHOW IN THE NOTIFICATION', style: pixel(8, color: Pal.faint)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final k in liveParts)
+              FilterChip(
+                label: Text(liveLabels[k]!),
+                selected: _show.contains(k),
+                onSelected: (v) async {
+                  final next = List<String>.of(_show);
+                  v ? next.add(k) : next.remove(k);
+                  await store.update(card, (x) => x.data['liveShow'] = next);
+                  setState(() {});
+                  _push();
+                },
+              ),
           ]),
-        ),
-        Switch(
-          value: on,
-          activeTrackColor: card.main,
-          onChanged: (v) async {
-            if (v && !await Reminders.i.askPermission()) return;
-            await store.update(card, (x) => x.data['live'] = v);
-            await Launch.i.live(v ? card : null, steps);
-          },
-        ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () async {
+                await Launch.i.liveSettings();
+                _check();
+              },
+              child: Text('PHONE SETTINGS FOR LIVE NOTIFICATIONS', style: pixel(8, color: Pal.muted)),
+            ),
+          ),
+        ],
       ]),
     );
   }

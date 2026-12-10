@@ -62,6 +62,8 @@ building anything big.
 - 1-bit is even lighter: the clock redraws once a minute (on the minute) instead of every second, so the screen can idle at its lowest refresh rate. Taps still respond instantly.
 - Essentials first, everywhere: the Look step always shows colour, pattern and your own picture up top, with finish, font, shine, seal and stickers behind MORE LOOKS (which says what's set, e.g. "METAL · HOLO · GOLD SEAL"). Settings keeps the everyday sections up top and folds Tabs, Today receipt, Region, Sound and Power user under More settings.
 - Finish and edition buttons are little cards wearing that finish or shine, so you see metal, glass, holo or gold before you pick. Locked editions show how many shows to go.
+- Live ticket notification fixed up for Android 16: COUNTER is now built for Android 16 and uses its official Live Update request, so it can appear in Samsung's Live notifications list. If live notifications are off for COUNTER, the ticket says so and takes you to the right settings page.
+- Choose what the live notification shows: countdown, progress bar, venue, seats, lock screen and the time in the status bar chip (tap the sliders icon next to the switch).
 - Seat map: every seat you typed now lights up, even when they're far apart (A-1 and K-45 get a short strip each).
 - Full screen: big QR codes shrink to fit, and a long list of seats gets smaller instead of being cut off.
 
