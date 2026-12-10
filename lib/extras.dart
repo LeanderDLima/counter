@@ -137,45 +137,27 @@ class TicketExtras extends StatelessWidget {
         ));
         break;
       case 'sport':
-        final h = c.n('scoreH').toInt(), a = c.n('scoreA').toInt();
-        Widget team(String name, String key, int score) => Expanded(
-              child: Column(children: [
-                Text(name.isEmpty ? (key == 'scoreH' ? 'HOME' : 'AWAY') : name.toUpperCase(),
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: ui(17, weight: FontWeight.w800, color: Colors.white)),
-                const SizedBox(height: 4),
-                Text('$score', style: mono(72, color: Colors.white)),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  _miniBtn('–', () {
-                    if (score > 0) store.update(c, (x) => x.data[key] = score - 1);
-                  }),
-                  const SizedBox(width: 8),
-                  _miniBtn('+', () {
-                    HapticFeedback.mediumImpact();
-                    store.update(c, (x) => x.data[key] = score + 1);
-                  }, color: c.main),
-                ]),
-              ]),
+        Widget team(String name, String fallback) => Expanded(
+              child: Text(name.isEmpty ? fallback : name.toUpperCase(),
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui(22, weight: FontWeight.w800, color: Colors.white)),
             );
         out.add(Panel(
           tag: 'M-02',
           title: c.s('comp').isEmpty ? 'MATCH' : c.s('comp').toUpperCase(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              team(c.s('home'), 'scoreH', h),
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              team(c.s('home'), 'HOME'),
               Padding(
-                padding: const EdgeInsets.only(top: 34),
-                child: Text('VS', style: pixel(12, color: Pal.muted)),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text('VS', style: pixel(12, color: c.main)),
               ),
-              team(c.s('away'), 'scoreA', a),
+              team(c.s('away'), 'AWAY'),
             ]),
-            const SizedBox(height: 8),
-            Text('KEEP SCORE AS IT HAPPENS. SAVED ON THIS PHONE, FOR THE MEMORIES.',
-                textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
             if (c.s('block').isNotEmpty || c.s('gate').isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               _row('GATE · BLOCK',
                   [c.s('gate'), c.s('block')].where((e) => e.isNotEmpty).join(' · ')),
             ],
