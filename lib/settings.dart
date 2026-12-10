@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'autobackup.dart';
 import 'backup.dart';
 import 'konami.dart';
+import 'demo.dart' show kDev;
+import 'onboarding.dart' show LogoPainter;
 import 'layouts.dart';
 import 'lock.dart';
 import 'platform.dart';
@@ -501,35 +503,7 @@ class SettingsPage extends StatelessWidget {
                 ]),
               ),
               const SizedBox(height: 14),
-              Pressable(
-                onTap: () async {
-                  final ok = await Launch.i.openUrl('https://github.com/LeanderDLima/counter');
-                  if (!ok && context.mounted) {
-                    await Clipboard.setData(const ClipboardData(text: 'https://github.com/LeanderDLima/counter'));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(const SnackBar(content: Text('LINK COPIED')));
-                    }
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(18)),
-                  child: Row(children: [
-                    _icon(Icons.code_rounded, Pal.ink),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Made by Leander', style: ui(16, weight: FontWeight.w700, color: Colors.white)),
-                        const SizedBox(height: 2),
-                        Text('github.com/LeanderDLima/counter · opens in your browser',
-                            style: ui(13, color: Pal.muted)),
-                      ]),
-                    ),
-                    const Icon(Icons.open_in_new_rounded, size: 18, color: Pal.faint),
-                  ]),
-                ),
-              ),
+              MakerCard(tint: store.tint),
               const SizedBox(height: 28),
               Center(
                   child: KonamiPad(
@@ -537,7 +511,7 @@ class SettingsPage extends StatelessWidget {
                       child: PixelArt(avatars[store.avatar % avatars.length],
                           size: 28, ink: Pal.faint))),
               const SizedBox(height: 8),
-              Text('COUNTER 1.0 · OPEN SOURCE · GPL-3.0',
+              Text('COUNTER ${appVersion()} · OPEN SOURCE · GPL-3.0',
                   textAlign: TextAlign.center, style: pixel(9, color: Pal.faint)),
             ],
           ),
@@ -1026,4 +1000,115 @@ class _MoreSettingsState extends State<MoreSettings> {
       if (_open) ...widget.children,
     ]);
   }
+}
+
+
+const _kBuild = String.fromEnvironment('BUILD');
+
+/// "1.0.81", or "TEST 81" on test builds, or "DEV" when built by hand.
+String appVersion() =>
+    _kBuild.isEmpty ? (kDev ? 'DEV' : '1.0') : (kDev ? 'TEST $_kBuild' : '1.0.$_kBuild');
+
+/// The maker's card at the bottom of settings: who built it and where the code lives.
+class MakerCard extends StatelessWidget {
+  const MakerCard({super.key, required this.tint});
+  final Color tint;
+
+  static const _repo = 'https://github.com/LeanderDLima/counter';
+
+  Future<void> _open(BuildContext context, String url) async {
+    HapticFeedback.selectionClick();
+    final ok = await Launch.i.openUrl(url);
+    if (!ok && context.mounted) {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('LINK COPIED')));
+      }
+    }
+  }
+
+  Widget _link(BuildContext context, String label, String url) => Expanded(
+        child: Pressable(
+          onTap: () => _open(context, url),
+          child: Container(
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Pal.surface2,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Pal.line),
+            ),
+            child: Text(label, style: pixel(8, color: Colors.white)),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Pal.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: alpha(tint, 0.35)),
+      ),
+      child: Stack(children: [
+        // a faint pixel grid, like the website
+        Positioned.fill(child: CustomPaint(painter: _GridPainter(alpha(tint, 0.06)))),
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const SizedBox(width: 22, height: 22, child: CustomPaint(painter: LogoPainter(1))),
+              const SizedBox(width: 10),
+              Text('COUNTER', style: pixel(10, color: Colors.white)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: alpha(tint, 0.15), borderRadius: BorderRadius.circular(6)),
+                child: Text(appVersion(), style: pixel(8, color: tint)),
+              ),
+            ]),
+            const SizedBox(height: 22),
+            Text('MADE BY', style: pixel(8, color: Pal.muted)),
+            const SizedBox(height: 4),
+            Text('Leander', style: mono(44, color: Colors.white)),
+            const SizedBox(height: 2),
+            Text('@LeanderDLima · built by one person, in the open',
+                style: ui(13, color: Pal.muted)),
+            const SizedBox(height: 18),
+            Row(children: [
+              _link(context, 'SOURCE', _repo),
+              const SizedBox(width: 8),
+              _link(context, 'RELEASES', '$_repo/releases'),
+              const SizedBox(width: 8),
+              _link(context, 'REPORT BUG', '$_repo/issues/new'),
+            ]),
+            const SizedBox(height: 10),
+            Text('LINKS OPEN IN YOUR BROWSER. COUNTER ITSELF NEVER GOES ONLINE.',
+                textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    const step = 16.0;
+    for (var x = step; x < size.width; x += step) {
+      for (var y = step; y < size.height; y += step) {
+        canvas.drawRect(Rect.fromLTWH(x, y, 2, 2), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) => old.color != color;
 }

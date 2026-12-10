@@ -52,7 +52,7 @@ jobs:
         run: flutter pub get
 
       - name: Build COUNTER
-        run: flutter build apk --release --target-platform android-arm64 --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=BUILD=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
 
       - name: Prove there is no internet permission
         run: |
@@ -64,7 +64,7 @@ jobs:
       - name: Build COUNTER DEV (separate app, sample data)
         run: |
           python3 tool/make_dev.py
-          flutter build apk --release --target-platform android-arm64 --dart-define=DEV=true --build-name=1.0.${{ github.run_number }}-dev --build-number=${{ github.run_number }}
+          flutter build apk --release --target-platform android-arm64 --dart-define=DEV=true --dart-define=BUILD=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}-dev --build-number=${{ github.run_number }}
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
           if $AAPT dump permissions build/app/outputs/flutter-apk/app-release.apk | grep -q "android.permission.INTERNET"; then echo "INTERNET permission found"; exit 1; fi
           cp build/app/outputs/flutter-apk/app-release.apk COUNTER-DEV.apk
