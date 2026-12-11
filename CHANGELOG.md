@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- Wallet is the default card layout for new installs (your current layout stays).
+- COUNTER DEV sample wallet: 8 more cards and tickets, so every edition, finish, font and ticket kind shows up (theatre, expo, theme park, a nearly full stamp card, and more).
 - The new UAE dirham sign: pick it in Settings > Power user > Region > Currency. COUNTER draws it itself (smooth and pixel versions) since phones can't show it yet; notifications, the widget and the printable PDF still say AED.
 - Your member card in Settings now tilts with the phone, like your other cards.
 - Card corners: the shiny rim along the card's edge was drawn square, so it clipped the rounded corners. It now follows the curve.

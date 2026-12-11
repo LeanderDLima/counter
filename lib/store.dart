@@ -142,7 +142,7 @@ class CardItem {
 
 /// Settings with their defaults.
 const defaultSettings = <String, Object>{
-  'layout': 'data', // data | minimal | grid | stack
+  'layout': 'stack', // data | minimal | grid | stack (wallet is the default)
   'openSearch': false, // optional: open the app straight into search (fresh launch only)
   'seenWhatsNew': 0, // last What's new sheet shown
   'whatsNew': true, // show What's new after an update
