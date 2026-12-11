@@ -327,7 +327,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       (_artLock, 'PRIVATE', 'Nothing ever\nleaves the phone.'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 18),
+      const Spacer(flex: 3),
       Center(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
@@ -342,31 +342,41 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         child: TypeText('EVERY CARD YOU CARRY. NOTHING ELSE.',
             style: pixel(10, color: Pal.muted), delay: 2200, speed: 22),
       ),
-      const SizedBox(height: 24),
-      Expanded(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: _Blink(
-                delay: 3000 + i * 260,
-                blink: false,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-                  decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(18)),
-                  child: Column(children: [
-                    PixelArt(tiles[i].$1, size: 58, ink: _ink, accent: const Color(0xFFE5484D)),
-                    const SizedBox(height: 10),
-                    Text(tiles[i].$2, style: pixel(9, color: _ink)),
-                    const SizedBox(height: 4),
-                    Text(tiles[i].$3, textAlign: TextAlign.center, style: ui(11.5, color: Pal.muted, height: 1.3)),
-                  ]),
+      const Spacer(flex: 2),
+      // what COUNTER does: one quiet panel, three short lines
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(20)),
+        child: Column(children: [
+          for (var i = 0; i < tiles.length; i++)
+            _Blink(
+              delay: 3000 + i * 260,
+              blink: false,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : const Border(top: BorderSide(color: Color(0xFF26242C))),
                 ),
+                child: Row(children: [
+                  SizedBox(
+                    width: 44,
+                    child: Center(
+                        child: PixelArt(tiles[i].$1, size: 36, ink: _ink, accent: const Color(0xFFE5484D))),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tiles[i].$2, style: pixel(9, color: _ink)),
+                      const SizedBox(height: 4),
+                      Text(tiles[i].$3.replaceAll('\n', ' '), style: ui(14, color: Pal.muted, height: 1.3)),
+                    ]),
+                  ),
+                ]),
               ),
             ),
-          ],
         ]),
       ),
+      const SizedBox(height: 16),
       _Blink(delay: 4000, child: _button('PRESS START', () => _go(1))),
       const SizedBox(height: 10),
       Center(child: Text('FREE · OPEN SOURCE · NO INTERNET', style: pixel(8, color: Pal.faint))),

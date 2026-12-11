@@ -183,7 +183,7 @@ const defaultSettings = <String, Object>{
   'dither': true,
   'motion': true,
   'blur': true,
-  'sounds': true,
+  'sounds': false, // quiet unless you turn it on
   'tilt': true,
   'memberEdition': 'foil',
   'panic': 'off', // off | triple_any | triple_top | facedown
