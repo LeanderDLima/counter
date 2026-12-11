@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Live ticket notification, bigger and tidier: on Android 16 it uses the new progress style, a bar split into the parts of your night in the ticket's colour, a dot at each step and the COUNTER C riding along it. The text is organised: what's next and when, then what comes after, where and your seats, each on its own line. The bar starts moving two hours before you leave.
 - Wallet is the default card layout for new installs (your current layout stays).
 - COUNTER DEV sample wallet: 8 more cards and tickets, so every edition, finish, font and ticket kind shows up (theatre, expo, theme park, a nearly full stamp card, and more).
 - The new UAE dirham sign: pick it in Settings > Power user > Region > Currency. COUNTER draws it itself (smooth and pixel versions) since phones can't show it yet; notifications, the widget and the printable PDF still say AED.

@@ -587,6 +587,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -628,6 +629,12 @@ class CounterLive : BroadcastReceiver() {
             PendingIntent.getBroadcast(ctx, NID, Intent(ctx, CounterLive::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+        private fun blend(a: Int, b: Int, t: Float): Int {
+            fun ch(x: Int, sh: Int) = (x shr sh) and 0xFF
+            fun mix(sh: Int) = (ch(a, sh) + (ch(b, sh) - ch(a, sh)) * t).toInt()
+            return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+        }
+
         private fun hm(t: Long): String {
             val c = java.util.Calendar.getInstance().apply { timeInMillis = t }
             return String.format("%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
@@ -662,18 +669,27 @@ class CounterLive : BroadcastReceiver() {
                 Intent(Intent.ACTION_VIEW, Uri.parse("counter://card/" + id), ctx, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val total = (times.last() - times.first()).coerceAtLeast(1)
-            val done = ((now - times.first()).coerceIn(0, total) * 1000 / total).toInt()
+            // the bar runs from two hours before you leave to the end of the night,
+            // so it's already moving while you get ready
+            val start = times.first() - 2 * 3600 * 1000L
+            val stops = listOf(start) + times
+            val total = (stops.last() - start).coerceAtLeast(1)
+            fun pos(t: Long): Int = ((t - start).coerceIn(0, total) * 1000 / total).toInt()
+            val done = pos(now)
             val label = labels.getOrElse(next) { "" }
+            val after = if (next + 1 < times.size) labels.getOrElse(next + 1) { "" } + " " + hm(times[next + 1]) else ""
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else Notification.Builder(ctx)
-            val line = buildList {
-                add(label + " at " + hm(times[next]))
-                if ("venue" in show && where.isNotEmpty()) add(where)
-                if ("seats" in show && seats.isNotEmpty()) add(seats)
-            }.joinToString(" · ")
+            // short line: what's next and when. The rest goes in tidy lines when you expand it
+            val head = label + " · " + hm(times[next])
+            val detail = buildList {
+                if (after.isNotBlank()) add("Then   " + after)
+                if ("venue" in show && where.isNotEmpty()) add("Where  " + where)
+                if ("seats" in show && seats.isNotEmpty()) add("Seats  " + seats)
+            }
             b.setSmallIcon(R.drawable.ic_counter_live)
                 .setContentTitle(name)
-                .setContentText(line)
+                .setContentText(head)
+                .setSubText(if ("venue" in show && where.isNotEmpty()) where.substringBefore(" · ") else null)
                 // plain dark card like a normal Samsung banner: dark grey, white C in a dark circle
                 .setColor(0xFF2B2B2B.toInt())
                 .setColorized(false)
@@ -686,8 +702,33 @@ class CounterLive : BroadcastReceiver() {
                 .setCategory(Notification.CATEGORY_EVENT)
                 .setVisibility(if ("lock" in show) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_PRIVATE)
                 .setTimeoutAfter(times.last() - now + 60000)
-            if ("bar" in show) b.setProgress(1000, done, false)
             if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
+            if (Build.VERSION.SDK_INT >= 36 && "bar" in show) {
+                // Android 16 progress style: one segment per stretch of the night in the
+                // ticket's colour, a dot at every step, and the C riding along the bar
+                val seg = mutableListOf<Notification.ProgressStyle.Segment>()
+                for (i in 1 until stops.size) {
+                    val len = (pos(stops[i]) - pos(stops[i - 1])).coerceAtLeast(1)
+                    val shade = if (i % 2 == 0) color else blend(color, 0xFFFFFFFF.toInt(), 0.35f)
+                    seg.add(Notification.ProgressStyle.Segment(len).setColor(shade))
+                }
+                val pts = times.dropLast(1).map {
+                    Notification.ProgressStyle.Point(pos(it).coerceIn(1, 999)).setColor(0xFFFFFFFF.toInt())
+                }
+                // expanded, the text shows each detail on its own line
+                if (detail.isNotEmpty()) b.setContentText((listOf(head) + detail).joinToString("\n"))
+                b.setStyle(
+                    Notification.ProgressStyle()
+                        .setStyledByProgress(true)
+                        .setProgressSegments(seg)
+                        .setProgressPoints(pts)
+                        .setProgress(done)
+                        .setProgressTrackerIcon(Icon.createWithResource(ctx, R.drawable.ic_counter_live))
+                )
+            } else {
+                if ("bar" in show) b.setProgress(1000, done, false)
+                if (detail.isNotEmpty()) b.setStyle(Notification.BigTextStyle().bigText((listOf(head) + detail).joinToString("\n")))
+            }
             // Android 16: ask to be a Live Update (status bar chip, lock screen, Samsung's
             // Live notifications), with the next time in the chip
             if (Build.VERSION.SDK_INT >= 36) {
