@@ -21,9 +21,11 @@ import 'types.dart';
 import 'widgets.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.store, required this.act});
+  const SettingsPage({super.key, required this.store, required this.act, this.power = false});
   final Store store;
   final SearchActions act;
+  /// the second level: every setting a normal day doesn't need
+  final bool power;
 
   // more air between sections, and the section name in your accent
   Widget _section(String t) => Padding(
@@ -148,6 +150,223 @@ class SettingsPage extends StatelessWidget {
         const violet = Color(0xFF9B7BEA);
         const teal = Color(0xFF2AF5D0);
         final ttb = store.medianTtb;
+        if (power) {
+          return Scaffold(
+            backgroundColor: Pal.bg,
+            appBar: AppBar(title: Text('POWER USER', style: pixel(12))),
+            body: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+                  child: Text('Everything else COUNTER can do. All of it is optional.',
+                      style: ui(14, color: Pal.muted)),
+                ),
+              _section('VIEW'),
+              _group([
+                VisualsPicker(store: store),
+                _cycle('memberEdition', Icons.auto_awesome_motion_outlined, Pal.ink, 'Member card shine',
+                    'Balatro-style editions for your own card', cardEditions,
+                    (v) => v.toString().toUpperCase()),
+                _toggle('suggest', Icons.auto_awesome_outlined, Pal.ink, 'Suggestions',
+                    'Suggests the card you usually need around now, at the top'),
+                _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
+                    'The app opens straight into search with the keyboard up'),
+              ]),
+              _section('HOME & TABS'),
+              _group([
+                _cycle('startTab', Icons.home_outlined, Pal.ink, 'Opens on',
+                    'The tab you land on. Open in search still pops search on top',
+                    const ['today', 'cards', 'tickets'], (v) => v.toString().toUpperCase()),
+                _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
+                _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
+                _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
+                    'The little clock and OFFLINE line at the top'),
+                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
+                _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
+                    'Swipe a card right to open, left for more'),
+              ]),
+              _section('CARDS'),
+              _group([
+                _toggle('countOnOpen', Icons.exposure_plus_1_rounded, Pal.ink, 'Count when opened',
+                    'Opening a card counts a visit. Undo is always there'),
+                _toggle('unlockEditions', Icons.lock_open_rounded, Pal.ink, 'Earn editions',
+                    'A little game: editions unlock as you show cards. Off: everything is open'),
+                _toggle('gloss', Icons.auto_awesome_outlined, Pal.ink, 'Glossy plastic',
+                    'A soft shine across every card'),
+                _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
+                    'The card number pressed into the plastic, like a bank card'),
+                _toggle('confirmDelete', Icons.delete_outline_rounded, Pal.ink, 'Ask before deleting',
+                    'Undo works either way'),
+                _cycle('archiveHours', Icons.history_rounded, Pal.ink, 'File tickets away',
+                    'How long after the start a ticket moves to past', const [2, 6, 12, 24],
+                    (v) => '${v}H'),
+                _toggle('scrapbook', Icons.photo_album_outlined, Pal.ink, 'Scrapbook',
+                    'Past tickets as a grid of stubs'),
+              ]),
+              _section('AT THE COUNTER'),
+              _group([
+                _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
+                    'Until you leave the card'),
+                _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
+                    'A tap you feel on every action'),
+                _cycle('rotate', Icons.screen_rotation_alt_rounded, amber, 'Rotate barcode',
+                    'Turns long barcodes sideways so they are bigger', const ['off', 'on'],
+                    (v) => v.toString().toUpperCase()),
+                _cycle('quiet', Icons.crop_free_rounded, amber, 'White border',
+                    'Space around the barcode. Scanners need it to read',
+                    const [8, 16, 24, 32], (v) => '$v PX'),
+              ]),
+              _section('PRIVACY'),
+              _group([
+                _cycle('panic', Icons.visibility_off_rounded, Pal.warn, 'Panic hide',
+                    'Instantly shut the vault and lock COUNTER',
+                    const ['off', 'triple_any', 'triple_top', 'facedown'],
+                    (v) => const {
+                          'off': 'OFF',
+                          'triple_any': '3 TAPS',
+                          'triple_top': '3 TAPS TOP',
+                          'facedown': 'FACE DOWN',
+                        }[v.toString()] ??
+                        v.toString()),
+                _cycle('shake', Icons.vibration_rounded, blue, 'Shake to open',
+                    'Shake the phone to jump straight to something',
+                    const ['off', 'today', 'search', 'ticket', 'top', 'panic'],
+                    (v) => const {
+                          'off': 'OFF',
+                          'today': 'TODAY',
+                          'search': 'SEARCH',
+                          'ticket': 'NEXT TICKET',
+                          'top': 'TOP CARD',
+                          'panic': 'PANIC',
+                        }[v.toString()] ??
+                        v.toString()),
+                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
+                    'Blur card numbers until you tap them'),
+                _cycle('autoLockMin', Icons.lock_clock_outlined, blue, 'Lock again after',
+                    'With app lock on: how long you can be away', const [0, 1, 5, 15],
+                    (v) => v == 0 ? 'RIGHT AWAY' : '$v MIN'),
+              ]),
+              _section('DATA'),
+              _group([
+                _row(Icons.inventory_2_outlined, green, 'Archived cards',
+                    store.archived.isEmpty
+                        ? 'Cards you archive wait here, out of sight'
+                        : '${store.archived.length} put away. Tap to bring one back',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => ArchivedPage(store: store)))),
+                _toggle('backupNudge', Icons.notifications_none_rounded, green, 'Backup reminder',
+                    'One nudge after a month without a backup'),
+                _row(Icons.print_outlined, green, 'Printable backup',
+                    'A PDF of every barcode and PIN, to print and keep',
+                    onTap: () => printBackup(context, store)),
+                _row(Icons.copy_all_rounded, green, 'Copy everything as CSV',
+                    'Paste it into Notes or a spreadsheet as a backup',
+                    onTap: act.copyCsv),
+                _row(Icons.delete_forever_outlined, Pal.warn, 'Erase everything',
+                    'Deletes every card and starts setup again', onTap: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (d) => AlertDialog(
+                      title: Text('ERASE EVERYTHING?', style: pixel(13)),
+                      content: Text(
+                          'Every card is deleted from this phone. There is no cloud copy, so this cannot be undone.',
+                          style: ui(15, color: Pal.muted)),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(d, false),
+                            child: const Text('Cancel')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(d, true),
+                            child: Text('Erase', style: ui(15, color: Pal.warn))),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await store.eraseEverything();
+                }),
+              ]),
+              _section('TODAY RECEIPT'),
+              _group([
+                _toggle('todayDue', Icons.event_outlined, Pal.ink, 'Due and expiring', 'Points, renewals, books due this week'),
+                _toggle('todayWeek', Icons.date_range_outlined, Pal.ink, 'This week', 'Gym visits, stamps, points to go'),
+                _toggle('todayWallet', Icons.account_balance_wallet_outlined, Pal.ink, 'Wallet totals',
+                    'What your points and gift cards are worth'),
+                _toggle('todayNeed', Icons.qr_code_2_rounded, Pal.ink, 'You\'ll probably need',
+                    'The card you usually use around now, with its barcode'),
+                _cycle('paper', Icons.receipt_long_outlined, Pal.ink, 'Paper', 'The colour of the receipt',
+                    const ['cream', 'white', 'pink', 'mint'], (v) => v.toString().toUpperCase()),
+                _cycle('weekStart', Icons.calendar_view_week_outlined, Pal.ink, 'Week starts on',
+                    'For gym streaks and "this week"', const ['mon', 'sun'],
+                    (v) => v == 'sun' ? 'SUNDAY' : 'MONDAY'),
+              ]),
+              _section('REGION'),
+              _group([
+                _toggle('clock24', Icons.access_time_rounded, violet, '24-hour clock', '18:30 instead of 6:30 PM'),
+                _row(Icons.payments_outlined, violet, 'Currency',
+                    'For points value, gift balances and prices. Any currency works',
+                    trailing: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12), border: Border.all(color: Pal.line)),
+                      child: Text(store.opt('currency'), style: pixel(10)),
+                    ),
+                    onTap: () => pickCurrency(context, store)),
+              ]),
+              _section('SOUND & EASE'),
+              _group([
+                _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
+                    'Tiny beeps for taps, stamps and chests'),
+                _cycle('soundSet', Icons.music_note_outlined, violet, 'Sound style', 'How the beeps sound',
+                    const ['square', 'soft', 'blip'], (v) => v.toString().toUpperCase()),
+                _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
+                    const [20, 40, 60, 80, 100], (v) => '$v%'),
+                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
+                _toggle('contrast', Icons.contrast_rounded, violet, 'High contrast', 'No blur, dither or tilt. Sharper edges'),
+                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
+              ]),
+              _section('TINKERING'),
+              _group([
+                _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
+                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
+                    (v) => v.toString().toUpperCase()),
+                _toggle('hz120', Icons.speed_rounded, teal, 'Force 120 Hz',
+                    'Smoothest, but warmer. Off lets your phone choose'),
+                _toggle('motion', Icons.animation_rounded, teal, 'Animations',
+                    'Drifting gradients, springs and transitions'),
+                _toggle('blur', Icons.blur_on_rounded, teal, 'Blur',
+                    'Behind search, and on cards that are not open'),
+                _toggle('dither', Icons.grain_rounded, teal, 'Pixel dither',
+                    'A fine pixel grid over every gradient'),
+                _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
+                    'Cards lean and shine as you move your phone'),
+                _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
+                    'Type / in search to run actions'),
+                _toggle('raw', Icons.data_object_rounded, teal, 'Show exact numbers',
+                    'Exact values, timestamps and IDs on every card'),
+                _toggle('measure', Icons.timer_outlined, teal, 'Speed check',
+                    ttb == null
+                        ? 'Times app open to barcode. Never leaves the phone'
+                        : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
+                _row(Icons.list_alt_rounded, teal, 'Usage log',
+                    'Every time a card was shown, kept on this phone',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => UsageLogPage(store: store)))),
+              ]),
+              _section('INTRO & UPDATES'),
+              _group([
+                _toggle('whatsNew', Icons.notifications_active_outlined, store.tint, 'Show after updates',
+                    'Pop up What\'s new the first time you open a new version'),
+                _row(Icons.replay_rounded, store.tint, 'Replay the intro',
+                    'Watch the first-launch intro again. Your cards stay put',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: store.replayOnboarding),
+              ]),
+              ],
+            ),
+          );
+        }
         return SafeArea(
           bottom: false,
           child: ListView(
@@ -184,23 +403,9 @@ class SettingsPage extends StatelessWidget {
                     builder: (_) => ProfilePage(store: store))),
               ),
 
-              _section('VIEW'),
+              _section('LOOK'),
               _group([
                 LayoutPicker(store: store),
-                VisualsPicker(store: store),
-                _toggle('ultra', Icons.contrast_rounded, Pal.ink, '1-bit',
-                    'The whole app in black and white, no frills. Just your cards and codes'),
-                _cycle('memberEdition', Icons.auto_awesome_motion_outlined, Pal.ink, 'Member card shine',
-                    'Balatro-style editions for your own card', cardEditions,
-                    (v) => v.toString().toUpperCase()),
-                _toggle('suggest', Icons.auto_awesome_outlined, Pal.ink, 'Suggestions',
-                    'Suggests the card you usually need around now, at the top'),
-                _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
-                    'The app opens straight into search with the keyboard up'),
-              ]),
-
-              _section('LOOK & FEEL'),
-              _group([
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: ColorWheel(
@@ -210,76 +415,19 @@ class SettingsPage extends StatelessWidget {
                     onChanged: store.setAccent,
                   ),
                 ),
+                _toggle('ultra', Icons.contrast_rounded, Pal.ink, '1-bit',
+                    'The whole app in black and white, no frills. Just your cards and codes'),
               ]),
-
-              _section('CARDS'),
-              _group([
-                _toggle('countOnOpen', Icons.exposure_plus_1_rounded, Pal.ink, 'Count when opened',
-                    'Opening a card counts a visit. Undo is always there'),
-                _toggle('unlockEditions', Icons.lock_open_rounded, Pal.ink, 'Earn editions',
-                    'A little game: editions unlock as you show cards. Off: everything is open'),
-                _toggle('gloss', Icons.auto_awesome_outlined, Pal.ink, 'Glossy plastic',
-                    'A soft shine across every card'),
-                _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
-                    'The card number pressed into the plastic, like a bank card'),
-                _toggle('confirmDelete', Icons.delete_outline_rounded, Pal.ink, 'Ask before deleting',
-                    'Undo works either way'),
-                _cycle('archiveHours', Icons.history_rounded, Pal.ink, 'File tickets away',
-                    'How long after the start a ticket moves to past', const [2, 6, 12, 24],
-                    (v) => '${v}H'),
-                _toggle('scrapbook', Icons.photo_album_outlined, Pal.ink, 'Scrapbook',
-                    'Past tickets as a grid of stubs'),
-              ]),
-
               _section('AT THE COUNTER'),
               _group([
                 _toggle('brightness', Icons.light_mode_outlined, amber, 'Max brightness',
                     'When a card is open full screen'),
-                _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
-                    'Until you leave the card'),
-                _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
-                    'A tap you feel on every action'),
-                _cycle('rotate', Icons.screen_rotation_alt_rounded, amber, 'Rotate barcode',
-                    'Turns long barcodes sideways so they are bigger', const ['off', 'on'],
-                    (v) => v.toString().toUpperCase()),
-                _cycle('quiet', Icons.crop_free_rounded, amber, 'White border',
-                    'Space around the barcode. Scanners need it to read',
-                    const [8, 16, 24, 32], (v) => '$v PX'),
                 _cycle('codeNumber', Icons.pin_outlined, amber, 'Number under the code',
                     'BIG: easy for a cashier to read and type. SMALL: the code gets the room. Tap it for full screen either way',
                     const ['big', 'small'], (v) => v.toString().toUpperCase()),
               ]),
-
               _section('PRIVACY'),
               _group([
-                _cycle('panic', Icons.visibility_off_rounded, Pal.warn, 'Panic hide',
-                    'Instantly shut the vault and lock COUNTER',
-                    const ['off', 'triple_any', 'triple_top', 'facedown'],
-                    (v) => const {
-                          'off': 'OFF',
-                          'triple_any': '3 TAPS',
-                          'triple_top': '3 TAPS TOP',
-                          'facedown': 'FACE DOWN',
-                        }[v.toString()] ??
-                        v.toString()),
-                _cycle('shake', Icons.vibration_rounded, blue, 'Shake to open',
-                    'Shake the phone to jump straight to something',
-                    const ['off', 'today', 'search', 'ticket', 'top', 'panic'],
-                    (v) => const {
-                          'off': 'OFF',
-                          'today': 'TODAY',
-                          'search': 'SEARCH',
-                          'ticket': 'NEXT TICKET',
-                          'top': 'TOP CARD',
-                          'panic': 'PANIC',
-                        }[v.toString()] ??
-                        v.toString()),
-                _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
-                    'Tickets, expiring points, renewals. Scheduled on this phone',
-                    guard: (v) async {
-                  if (v) await Reminders.i.askPermission();
-                  return true;
-                }),
                 _toggle('lock', Icons.lock_outline_rounded, blue, 'App lock',
                     'Fingerprint, face or phone PIN to open', guard: (v) async {
                   final ok = await authenticate(
@@ -290,22 +438,15 @@ class SettingsPage extends StatelessWidget {
                   }
                   return ok;
                 }),
-                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
-                    'Blur card numbers until you tap them'),
-                _cycle('autoLockMin', Icons.lock_clock_outlined, blue, 'Lock again after',
-                    'With app lock on: how long you can be away', const [0, 1, 5, 15],
-                    (v) => v == 0 ? 'RIGHT AWAY' : '$v MIN'),
+                _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
+                    'Tickets, expiring points, renewals. Scheduled on this phone',
+                    guard: (v) async {
+                  if (v) await Reminders.i.askPermission();
+                  return true;
+                }),
               ]),
-
-              _section('DATA'),
+              _section('BACKUP'),
               _group([
-                _row(Icons.inventory_2_outlined, green, 'Archived cards',
-                    store.archived.isEmpty
-                        ? 'Cards you archive wait here, out of sight'
-                        : '${store.archived.length} put away. Tap to bring one back',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => ArchivedPage(store: store)))),
                 _row(Icons.save_alt_rounded, green, 'Export .counter file',
                     'Everything, with an optional password. Move phones, keep a copy',
                     onTap: () => runBackup(context, store)),
@@ -321,39 +462,10 @@ class SettingsPage extends StatelessWidget {
                       onChanged: (v) => v ? setUpAutoBackup(context, store) : store.put('autoBackup', false),
                     ),
                     onTap: () => setUpAutoBackup(context, store)),
-                _toggle('backupNudge', Icons.notifications_none_rounded, green, 'Backup reminder',
-                    'One nudge after a month without a backup'),
                 _row(Icons.file_open_outlined, green, 'Import .counter file',
                     'A full export or a single shared card', onTap: () => runRestore(context, store)),
                 _row(Icons.move_down_rounded, green, 'Import from Catima or a wallet pass',
                     'Catima export (no password) or a .pkpass', onTap: () => runImport(context, store)),
-                _row(Icons.print_outlined, green, 'Printable backup',
-                    'A PDF of every barcode and PIN, to print and keep',
-                    onTap: () => printBackup(context, store)),
-                _row(Icons.copy_all_rounded, green, 'Copy everything as CSV',
-                    'Paste it into Notes or a spreadsheet as a backup',
-                    onTap: act.copyCsv),
-                _row(Icons.delete_forever_outlined, Pal.warn, 'Erase everything',
-                    'Deletes every card and starts setup again', onTap: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (d) => AlertDialog(
-                      title: Text('ERASE EVERYTHING?', style: pixel(13)),
-                      content: Text(
-                          'Every card is deleted from this phone. There is no cloud copy, so this cannot be undone.',
-                          style: ui(15, color: Pal.muted)),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(d, false),
-                            child: const Text('Cancel')),
-                        TextButton(
-                            onPressed: () => Navigator.pop(d, true),
-                            child: Text('Erase', style: ui(15, color: Pal.warn))),
-                      ],
-                    ),
-                  );
-                  if (ok == true) await store.eraseEverything();
-                }),
               ]),
               const SizedBox(height: 14),
               _group([
@@ -361,106 +473,12 @@ class SettingsPage extends StatelessWidget {
                     'The latest changes in COUNTER',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: () => showWhatsNew(context, store)),
-                _toggle('whatsNew', Icons.notifications_active_outlined, store.tint, 'Show after updates',
-                    'Pop up What\'s new the first time you open a new version'),
-                _row(Icons.replay_rounded, store.tint, 'Replay the intro',
-                    'Watch the first-launch intro again. Your cards stay put',
-                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
-                    onTap: store.replayOnboarding),
-              ]),
-              // everything a normal day doesn't need, one tap away
-              MoreSettings(children: [
-              _section('HOME & TABS'),
-              _group([
-                _cycle('startTab', Icons.home_outlined, Pal.ink, 'Opens on',
-                    'The tab you land on. Open in search still pops search on top',
-                    const ['today', 'cards', 'tickets'], (v) => v.toString().toUpperCase()),
-                _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
-                _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
-                _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
-                    'The little clock and OFFLINE line at the top'),
-                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
-                _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
-                    'Swipe a card right to open, left for more'),
-              ]),
-
-              _section('TODAY RECEIPT'),
-              _group([
-                _toggle('todayDue', Icons.event_outlined, Pal.ink, 'Due and expiring', 'Points, renewals, books due this week'),
-                _toggle('todayWeek', Icons.date_range_outlined, Pal.ink, 'This week', 'Gym visits, stamps, points to go'),
-                _toggle('todayWallet', Icons.account_balance_wallet_outlined, Pal.ink, 'Wallet totals',
-                    'What your points and gift cards are worth'),
-                _toggle('todayNeed', Icons.qr_code_2_rounded, Pal.ink, 'You\'ll probably need',
-                    'The card you usually use around now, with its barcode'),
-                _cycle('paper', Icons.receipt_long_outlined, Pal.ink, 'Paper', 'The colour of the receipt',
-                    const ['cream', 'white', 'pink', 'mint'], (v) => v.toString().toUpperCase()),
-                _cycle('weekStart', Icons.calendar_view_week_outlined, Pal.ink, 'Week starts on',
-                    'For gym streaks and "this week"', const ['mon', 'sun'],
-                    (v) => v == 'sun' ? 'SUNDAY' : 'MONDAY'),
-              ]),
-
-              _section('REGION'),
-              _group([
-                _toggle('clock24', Icons.access_time_rounded, violet, '24-hour clock', '18:30 instead of 6:30 PM'),
-                _row(Icons.payments_outlined, violet, 'Currency',
-                    'For points value, gift balances and prices. Any currency works',
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12), border: Border.all(color: Pal.line)),
-                      child: Text(store.opt('currency'), style: pixel(10)),
-                    ),
-                    onTap: () => pickCurrency(context, store)),
-              ]),
-
-              _section('SOUND & EASE'),
-              _group([
-                _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
-                    'Tiny beeps for taps, stamps and chests'),
-                _cycle('soundSet', Icons.music_note_outlined, violet, 'Sound style', 'How the beeps sound',
-                    const ['square', 'soft', 'blip'], (v) => v.toString().toUpperCase()),
-                _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
-                    const [20, 40, 60, 80, 100], (v) => '$v%'),
-                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
-                _toggle('contrast', Icons.contrast_rounded, violet, 'High contrast', 'No blur, dither or tilt. Sharper edges'),
-                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
-              ]),
-
-              _section('POWER USER'),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-                child: Text('Fine-tune what Visuals sets for you, plus extras for tinkerers.',
-                    style: ui(13, color: Pal.muted)),
-              ),
-              _group([
-                _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
-                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
-                    (v) => v.toString().toUpperCase()),
-                _toggle('hz120', Icons.speed_rounded, teal, 'Force 120 Hz',
-                    'Smoothest, but warmer. Off lets your phone choose'),
-                _toggle('motion', Icons.animation_rounded, teal, 'Animations',
-                    'Drifting gradients, springs and transitions'),
-                _toggle('blur', Icons.blur_on_rounded, teal, 'Blur',
-                    'Behind search, and on cards that are not open'),
-                _toggle('dither', Icons.grain_rounded, teal, 'Pixel dither',
-                    'A fine pixel grid over every gradient'),
-                _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
-                    'Cards lean and shine as you move your phone'),
-                _toggle('commands', Icons.terminal_rounded, teal, 'Commands',
-                    'Type / in search to run actions'),
-                _toggle('raw', Icons.data_object_rounded, teal, 'Show exact numbers',
-                    'Exact values, timestamps and IDs on every card'),
-                _toggle('measure', Icons.timer_outlined, teal, 'Speed check',
-                    ttb == null
-                        ? 'Times app open to barcode. Never leaves the phone'
-                        : 'Median ${(ttb / 1000).toStringAsFixed(1)}s. Never leaves the phone'),
-                _row(Icons.list_alt_rounded, teal, 'Usage log',
-                    'Every time a card was shown, kept on this phone',
+                // one door to everything else: simple up top, all of it for whoever looks
+                _row(Icons.tune_rounded, store.tint, 'Power user',
+                    'Every other setting: tabs, Today, region, sound, visuals, data and more',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => UsageLogPage(store: store)))),
-              ]),
-
+                        builder: (_) => SettingsPage(store: store, act: act, power: true)))),
               ]),
               const SizedBox(height: 8),
               _section('PRIVATE BY DESIGN'),
