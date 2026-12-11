@@ -171,7 +171,7 @@ class SettingsPage extends StatelessWidget {
                 _toggle('suggest', Icons.auto_awesome_outlined, Pal.ink, 'Suggestions',
                     'Suggests the card you usually need around now, at the top'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
-                    'The app opens straight into search with the keyboard up'),
+                    'A fresh launch opens straight into search, keyboard up. Switching apps never does'),
               ]),
               _section('HOME & TABS'),
               _group([
