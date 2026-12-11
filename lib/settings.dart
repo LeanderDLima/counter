@@ -378,7 +378,13 @@ class SettingsPage extends StatelessWidget {
                   style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
               const SizedBox(height: 14),
               _section('YOUR MEMBER CARD'),
-              MemberCard(
+              // tilts with the phone like every other card
+              TiltCard(
+                enabled: store.flag('tilt') && store.flag('motion'),
+                radius: 21,
+                edge: store.tint,
+                depth: 8,
+                child: MemberCard(
                 p: MemberProfile(
                   color: store.tint,
                   name: store.memberName,
@@ -397,6 +403,7 @@ class SettingsPage extends StatelessWidget {
                   shows: store.all.fold<int>(0, (a, c) => a + c.uses),
                 ),
                 animate: store.flag('motion'),
+              ),
               ),
               const SizedBox(height: 10),
               SoftButton(

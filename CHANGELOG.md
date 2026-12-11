@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Your member card in Settings now tilts with the phone, like your other cards.
 - Card corners: the shiny rim along the card's edge was drawn square, so it clipped the rounded corners. It now follows the curve.
 - Clearer wording: onboarding now says colour comes from your accent in Settings > Look, and "Hide numbers" says what it actually does.
 - Tidy-up: two old settings that did nothing and the unused More settings fold-out are gone.
