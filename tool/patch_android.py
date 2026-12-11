@@ -716,7 +716,7 @@ class CounterLive : BroadcastReceiver() {
                     Notification.ProgressStyle.Point(pos(it).coerceIn(1, 999)).setColor(0xFFFFFFFF.toInt())
                 }
                 // expanded, the text shows each detail on its own line
-                if (detail.isNotEmpty()) b.setContentText((listOf(head) + detail).joinToString("\n"))
+                if (detail.isNotEmpty()) b.setContentText((listOf(head) + detail).joinToString("\\n"))
                 b.setStyle(
                     Notification.ProgressStyle()
                         .setStyledByProgress(true)
@@ -727,7 +727,7 @@ class CounterLive : BroadcastReceiver() {
                 )
             } else {
                 if ("bar" in show) b.setProgress(1000, done, false)
-                if (detail.isNotEmpty()) b.setStyle(Notification.BigTextStyle().bigText((listOf(head) + detail).joinToString("\n")))
+                if (detail.isNotEmpty()) b.setStyle(Notification.BigTextStyle().bigText((listOf(head) + detail).joinToString("\\n")))
             }
             // Android 16: ask to be a Live Update (status bar chip, lock screen, Samsung's
             // Live notifications), with the next time in the chip
