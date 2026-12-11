@@ -1,5 +1,5 @@
 name: Build APK
-run-name: COUNTER 1.0 · build ${{ github.run_number }}
+run-name: COUNTER build ${{ github.run_number }}
 
 on:
   push:
@@ -52,7 +52,11 @@ jobs:
         run: flutter pub get
 
       - name: Build COUNTER
-        run: flutter build apk --release --target-platform android-arm64 --dart-define=BUILD=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }}
+        # the version people see comes from the VERSION file (1.0.0, 1.0.1, 1.1.0 ...);
+        # the run number is only the internal build number Android uses for updates
+        run: |
+          VER=$(tr -d '[:space:]' < VERSION)
+          flutter build apk --release --target-platform android-arm64 --dart-define=BUILD=${{ github.run_number }} --dart-define=VERSION=$VER --build-name=$VER --build-number=${{ github.run_number }}
 
       - name: Prove there is no internet permission
         run: |
@@ -64,7 +68,7 @@ jobs:
       - name: Build COUNTER DEV (separate app, sample data)
         run: |
           python3 tool/make_dev.py
-          flutter build apk --release --target-platform android-arm64 --dart-define=DEV=true --dart-define=BUILD=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}-dev --build-number=${{ github.run_number }}
+          flutter build apk --release --target-platform android-arm64 --dart-define=DEV=true --dart-define=BUILD=${{ github.run_number }} --build-name=$(tr -d '[:space:]' < VERSION)-dev --build-number=${{ github.run_number }}
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
           if $AAPT dump permissions build/app/outputs/flutter-apk/app-release.apk | grep -q "android.permission.INTERNET"; then echo "INTERNET permission found"; exit 1; fi
           cp build/app/outputs/flutter-apk/app-release.apk COUNTER-DEV.apk
@@ -82,10 +86,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          VER=$(tr -d '[:space:]' < VERSION)
+          TAG="v$VER"
+          # a version is released once: bump VERSION for the next one
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG already released; bump VERSION to publish"; exit 0; fi
           # stable releases carry only the real app; the DEV app lives on test pre-releases
           gh release create "$TAG" COUNTER.apk --latest \
-            --title "COUNTER 1.0.${{ github.run_number }}" \
+            --title "COUNTER $VER" \
             --notes "Download COUNTER.apk below. On your phone: tap it, open it, and allow installing from your browser when asked. See CHANGELOG.md for what's new."
 
       # Test builds from the check branch: published as a pre-release so they're easy

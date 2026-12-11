@@ -1023,10 +1023,11 @@ class _MoreSettingsState extends State<MoreSettings> {
 
 
 const _kBuild = String.fromEnvironment('BUILD');
+const _kVersion = String.fromEnvironment('VERSION', defaultValue: '1.0.0');
 
 /// "1.0.81", or "TEST 81" on test builds, or "DEV" when built by hand.
 String appVersion() =>
-    _kBuild.isEmpty ? (kDev ? 'DEV' : '1.0') : (kDev ? 'TEST $_kBuild' : '1.0.$_kBuild');
+    _kBuild.isEmpty ? (kDev ? 'DEV' : _kVersion) : (kDev ? 'TEST $_kBuild' : _kVersion);
 
 /// The maker's card at the bottom of settings: who built it and where the code lives.
 class MakerCard extends StatelessWidget {
