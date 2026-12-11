@@ -69,6 +69,10 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  // the short path: title, question, the deal, your name, your card
+  static const _shown = 3;
+  void _back() => _go(_step == _last ? 3 : _step - 1);
+
   void _go(int s) {
     FocusScope.of(context).unfocus();
     HapticFeedback.selectionClick();
@@ -122,7 +126,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_morph) _go(_step - 1);
+        if (!didPop && !_morph) _back();
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -229,7 +233,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       padding: const EdgeInsets.only(top: 10),
       child: Row(children: [
         GestureDetector(
-          onTap: () => _go(_step - 1),
+          onTap: _back,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
             child: Text('BACK', style: pixel(10, color: Pal.muted)),
@@ -238,7 +242,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         Expanded(
           child: Row(
             children: List.generate(
-              _last - 1,
+              _shown,
               (i) => Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
@@ -251,7 +255,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(width: 12),
-        Text('${two(_step)}/${two(_last - 1)}', style: t(22, color: Pal.muted)),
+        Text('${two(_step > _shown ? _shown : _step)}/${two(_shown)}', style: t(22, color: Pal.muted)),
       ]),
     );
   }
@@ -458,8 +462,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         child: ListView(children: [
           _tag('M-01', 'YOUR MEMBER CARD'),
           const SizedBox(height: 14),
-          TypeText('WHO ARE YOU?', style: t(48, color: Pal.ink), delay: 80),
-          Text('ALL OPTIONAL. STORED ON THIS PHONE ONLY.', style: t(22, color: alpha(_c, 0.75))),
+          TypeText('WHAT SHOULD WE CALL YOU?', style: t(48, color: Pal.ink), delay: 80),
+          Text('OPTIONAL. STORED ON THIS PHONE ONLY.', style: t(22, color: alpha(_c, 0.75))),
           const SizedBox(height: 20),
           TextField(
             controller: _name,
@@ -470,47 +474,12 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             cursorColor: _c,
             decoration: _input('NAME'),
           ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: () async {
-              final d = await showDatePicker(
-                context: context,
-                initialDate: _dob ?? DateTime(2008, 1, 1),
-                firstDate: DateTime(1920),
-                lastDate: DateTime.now(),
-              );
-              if (d != null) setState(() => _dob = d);
-            },
-            child: Container(
-              height: 62,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(border: Border.all(color: alpha(_c, 0.6))),
-              child: Row(children: [
-                Text('BIRTHDAY', style: t(22, color: alpha(_c, 0.7))),
-                const Spacer(),
-                Text(
-                    _dob == null
-                        ? 'SET >'
-                        : '${two(_dob!.day)} ${monthsShort[_dob!.month - 1]} ${_dob!.year}',
-                    style: t(30, color: Colors.white)),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _city,
-            maxLength: 18,
-            textCapitalization: TextCapitalization.characters,
-            onChanged: (_) => setState(() {}),
-            style: t(32, color: Colors.white),
-            cursorColor: _c,
-            decoration: _input('CITY'),
-          ),
-          const SizedBox(height: 6),
-          Text('YOUR BIRTHDAY SHOWS AS DAY + MONTH ONLY.', style: t(20, color: alpha(_c, 0.6))),
+          const SizedBox(height: 10),
+          Text('PICTURE, COLOUR, SIGNATURE, BIRTHDAY: ALL IN SETTINGS > EDIT MEMBER CARD, WHENEVER YOU LIKE.',
+              style: t(20, color: alpha(_c, 0.6))),
         ]),
       ),
-      _button('NEXT', () => _go(4)),
+      _button(_name.text.trim().isEmpty ? 'SKIP, MAKE MY CARD' : 'MAKE MY CARD', () => _go(_last)),
     ]);
   }
 
