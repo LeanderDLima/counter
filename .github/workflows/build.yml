@@ -72,6 +72,8 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk COUNTER.apk
 
       - name: Build COUNTER DEV (separate app, sample data)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           python3 tool/make_dev.py
           flutter build apk --release --target-platform android-arm64 --dart-define=DEV=true --dart-define=BUILD=${{ github.run_number }} --build-name=$(tr -d '[:space:]' < VERSION)-dev --build-number=${{ github.run_number }}
