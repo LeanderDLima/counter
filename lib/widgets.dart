@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as dui;
@@ -214,13 +215,19 @@ class CardChip extends StatelessWidget {
       required this.b,
       this.size = 48,
       this.rows,
-      this.pix});
+      this.pix,
+      this.photo,
+      this.photoPx = false});
   final String type;
   final Color a;
   final Color b;
   final double size;
   final List<String>? rows;
   final List<int>? pix;
+
+  /// Your own cropped logo picture; [photoPx] draws it as crisp pixels.
+  final Uint8List? photo;
+  final bool photoPx;
 
   factory CardChip.of(CardItem c, {double size = 48}) => CardChip(
         type: c.type,
@@ -229,6 +236,8 @@ class CardChip extends StatelessWidget {
         size: size,
         rows: customIconOf(c),
         pix: pictureOf(c),
+        photo: chipBytes(c),
+        photoPx: c.n('chipPx') > 0,
       );
 
   @override
@@ -247,7 +256,14 @@ class CardChip extends StatelessWidget {
             colors: [a, b]),
         border: Border.all(color: alpha(Colors.white, 0.25)),
       ),
-      child: picture
+      child: photo != null
+          ? Image.memory(photo!,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: photoPx ? FilterQuality.none : FilterQuality.medium)
+          : picture
           ? CustomPaint(size: Size.square(size), painter: PixPainter(pix!))
           : PixelArt(rows ?? typeOf(type).icon,
               size: size * 0.62, ink: onColor(a), accent: onColor(a)),
@@ -262,6 +278,19 @@ List<String>? customIconOf(CardItem c) {
   }
   return null;
 }
+
+/// The card's own logo picture (cropped square, smooth or pixelated),
+/// decoded once and kept.
+final _chipCache = <String, Uint8List>{};
+Uint8List? chipBytes(CardItem c) {
+  final b = c.s('chip');
+  if (b.isEmpty) return null;
+  final key = '${c.id}:${b.length}:${b.hashCode}';
+  return _chipCache[key] ??= base64Decode(b);
+}
+
+/// The card has its own icon: drawn, an old 16x16 picture, or a logo picture.
+bool hasOwnIcon(CardItem c) => customIconOf(c) != null || pictureOf(c) != null || c.s('chip').isNotEmpty;
 
 List<int>? pictureOf(CardItem c) {
   final v = c.data['pix'];

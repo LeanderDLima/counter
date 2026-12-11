@@ -155,10 +155,10 @@ class CardFace extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (showIcon)
+                    if (showIcon && store.flag('faceLogo'))
                       Align(
                         alignment: Alignment.topRight,
-                        child: customIconOf(c) != null || pictureOf(c) != null
+                        child: hasOwnIcon(c)
                             ? CardChip.of(c, size: 64 * s)
                             : PixelArt(t.art, size: 56 * s, ink: fg, accent: fg),
                       ),

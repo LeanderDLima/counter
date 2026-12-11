@@ -196,6 +196,8 @@ class SettingsPage extends StatelessWidget {
                     'A soft shine across every card'),
                 _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
                     'The card number pressed into the plastic, like a bank card'),
+                _toggle('faceLogo', Icons.image_outlined, Pal.ink, 'Logo on the card',
+                    'The logo in the corner when you open a card. Off: just your picture'),
                 _toggle('confirmDelete', Icons.delete_outline_rounded, Pal.ink, 'Ask before deleting',
                     'Undo works either way'),
                 _cycle('archiveHours', Icons.history_rounded, Pal.ink, 'File tickets away',

@@ -168,6 +168,7 @@ const defaultSettings = <String, Object>{
   'paper': 'cream', // receipt paper: cream | white | pink | mint
   'gloss': true, // glossy plastic shine on cards
   'emboss': true, // raised card number on cards
+  'faceLogo': true, // the logo in the top corner of the card page
   'weekStart': 'mon', // mon | sun
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'searchOffOnce': false, // 1.0.1: search on launch becomes opt-in, turned off once for everyone

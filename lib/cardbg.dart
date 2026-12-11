@@ -18,30 +18,43 @@ const cardAspect = 1.586;
 
 /// Picks a photo and lets you fit it to the card. Returns the cropped picture
 /// as base64 JPEG (856 × 540), or null if you backed out.
-Future<String?> pickCardBackground(BuildContext context) async {
+Future<String?> pickCardBackground(BuildContext context) => pickCropped(context);
+
+/// Picks a photo and lets you fit it into a frame of [aspect] (width over
+/// height), cut to [outWidth] pixels across. The card's front and its logo
+/// both use this, so they crop the same way.
+Future<String?> pickCropped(BuildContext context,
+    {double aspect = cardAspect, int outWidth = 856, String title = 'FIT YOUR PICTURE', String? hint}) async {
   final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2200, maxHeight: 2200);
   if (x == null || !context.mounted) return null;
   final bytes = await x.readAsBytes();
   if (!context.mounted) return null;
   final cropped = await Navigator.of(context).push<Uint8List>(
-    MaterialPageRoute(builder: (_) => _CropPage(bytes: bytes), fullscreenDialog: true),
+    MaterialPageRoute(
+        builder: (_) => _CropPage(bytes: bytes, aspect: aspect, outWidth: outWidth, title: title, hint: hint),
+        fullscreenDialog: true),
   );
   return cropped == null ? null : base64Encode(cropped);
 }
 
 /// The same picture as chunky pixels, [width] pixels across (64, 32, 16…).
 /// Stored small and drawn without smoothing, so it stays crisp.
-String pixelateBackground(String srcB64, int width) {
+String pixelateBackground(String srcB64, int width, {double aspect = cardAspect}) {
   final src = img.decodeImage(base64Decode(srcB64));
   if (src == null) return srcB64;
   final small = img.copyResize(src,
-      width: width, height: (width / cardAspect).round(), interpolation: img.Interpolation.average);
+      width: width, height: (width / aspect).round(), interpolation: img.Interpolation.average);
   return base64Encode(img.encodePng(small));
 }
 
 class _CropPage extends StatefulWidget {
-  const _CropPage({required this.bytes});
+  const _CropPage(
+      {required this.bytes, this.aspect = cardAspect, this.outWidth = 856, this.title = 'FIT YOUR PICTURE', this.hint});
   final Uint8List bytes;
+  final double aspect;
+  final int outWidth;
+  final String title;
+  final String? hint;
 
   @override
   State<_CropPage> createState() => _CropPageState();
@@ -92,7 +105,9 @@ class _CropPageState extends State<_CropPage> {
     final x = a.dx.clamp(0, src.width - 1).round(), y = a.dy.clamp(0, src.height - 1).round();
     final w = (b.dx - a.dx).clamp(1, src.width - x).round(), h = (b.dy - a.dy).clamp(1, src.height - y).round();
     final out = img.copyResize(img.copyCrop(src, x: x, y: y, width: w, height: h),
-        width: 856, height: 540, interpolation: img.Interpolation.average);
+        width: widget.outWidth,
+        height: (widget.outWidth / widget.aspect).round(),
+        interpolation: img.Interpolation.average);
     final jpg = Uint8List.fromList(img.encodeJpg(out, quality: 82));
     if (mounted) Navigator.of(context).pop(jpg);
   }
@@ -104,7 +119,7 @@ class _CropPageState extends State<_CropPage> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: Text('FIT YOUR PICTURE', style: pixel(12)),
+        title: Text(widget.title, style: pixel(12)),
       ),
       body: SafeArea(
         child: Padding(
@@ -114,12 +129,15 @@ class _CropPageState extends State<_CropPage> {
                 style: ui(14, color: Pal.muted, height: 1.35)),
             const SizedBox(height: 18),
             LayoutBuilder(builder: (context, box) {
-              final frame = Size(box.maxWidth, box.maxWidth / cardAspect);
+              // a square frame shouldn't fill the whole screen width
+              final fw = widget.aspect < 1.2 ? box.maxWidth * 0.75 : box.maxWidth;
+              final frame = Size(fw, fw / widget.aspect);
               if (src != null && _frame != frame) {
                 _frame = frame;
                 _centre(frame, src);
               }
-              return SizedBox(
+              return Center(
+                child: SizedBox(
                 width: frame.width,
                 height: frame.height,
                 child: src == null
@@ -151,10 +169,11 @@ class _CropPageState extends State<_CropPage> {
                           ),
                         ),
                       ]),
+              ),
               );
             }),
             const SizedBox(height: 10),
-            Text('THE NAME SITS BOTTOM LEFT, THE ICON TOP RIGHT', style: pixel(8, color: Pal.faint)),
+            Text(widget.hint ?? 'THE NAME SITS BOTTOM LEFT, THE ICON TOP RIGHT', style: pixel(8, color: Pal.faint)),
             const Spacer(),
             Row(children: [
               Expanded(

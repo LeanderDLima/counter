@@ -850,6 +850,6 @@ List<String> ticketArt(CardItem c) => kindArt[ticketKindOf(c).id] ?? kindArt['mo
 /// Your own icon (drawn or from a picture) if the ticket has one, otherwise
 /// the pixel art for its kind.
 Widget ticketIcon(CardItem c, double size, Color ink) {
-  if (customIconOf(c) != null || pictureOf(c) != null) return CardChip.of(c, size: size);
+  if (hasOwnIcon(c)) return CardChip.of(c, size: size);
   return PixelArt(ticketArt(c), size: size, ink: ink, accent: ink);
 }
