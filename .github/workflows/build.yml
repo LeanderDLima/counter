@@ -43,6 +43,8 @@ jobs:
             # mangle backslashes and other special characters
             printf "storeFile=counter.jks\nkeyAlias=counter\n" > android/key.properties
             echo "Signing with the permanent COUNTER key"
+            # a fingerprint of the file only (safe to show): compare with `shasum -a 256 ~/counter.jks`
+            echo "Key file SHA-256 starts: $(sha256sum android/app/counter.jks | cut -c1-12)"
           else
             echo "No KEYSTORE_B64 secret yet: signing with the runner's debug key"
           fi
