@@ -138,7 +138,7 @@ def patch_gradle():
             val p = Properties()
             p.load(rootProject.file("key.properties").inputStream())
             storeFile = file(p.getProperty("storeFile"))
-            val pw = (System.getenv("KEYSTORE_PASSWORD") ?: "").trimEnd('\n', '\r')
+            val pw = (System.getenv("KEYSTORE_PASSWORD") ?: "").trimEnd()
             storePassword = pw
             keyAlias = p.getProperty("keyAlias")
             keyPassword = pw
