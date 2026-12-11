@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- The new UAE dirham sign: pick it in Settings > Power user > Region > Currency. COUNTER draws it itself (smooth and pixel versions) since phones can't show it yet; notifications, the widget and the printable PDF still say AED.
 - Your member card in Settings now tilts with the phone, like your other cards.
 - Card corners: the shiny rim along the card's edge was drawn square, so it clipped the rounded corners. It now follows the curve.
 - Clearer wording: onboarding now says colour comes from your accent in Settings > Look, and "Hide numbers" says what it actually does.

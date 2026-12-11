@@ -904,7 +904,7 @@ class ArchivedPage extends StatelessWidget {
 
 
 const _currencies = [
-  'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'JOD',
+  'AED', dirham, 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'JOD',
   'USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'SGD',
   'INR', 'PKR', 'LKR', 'BDT', 'NPR', 'PHP', 'IDR', 'MYR',
   'JPY', 'CNY', 'KRW', 'HKD', 'THB', 'TRY', 'ZAR', 'NGN',

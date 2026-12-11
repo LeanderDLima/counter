@@ -16,6 +16,16 @@ class Pal {
   static const good = Color(0xFF6FF0A8);
 }
 
+/// The new UAE dirham sign (U+20C3) isn't in phone fonts yet, so COUNTER ships
+/// its own: a smooth one for normal text and a pixel one for pixel text.
+const dirham = '\u20C3';
+const _dirhamSmooth = ['CounterDirham'];
+const _dirhamPixel = ['CounterDirhamPixel'];
+
+/// Text that leaves the app (notifications, widget, CSV, PDF, shares) says AED,
+/// because the phone's own fonts can't draw the sign yet.
+String plainMoney(String s) => s.replaceAll(dirham, 'AED');
+
 /// Readable text (names, notes, sentences). Inter Tight, variable weight.
 TextStyle ui(double size,
     {FontWeight weight = FontWeight.w500,
@@ -24,6 +34,7 @@ TextStyle ui(double size,
     double? spacing}) {
   return TextStyle(
     fontFamily: 'InterTight',
+    fontFamilyFallback: _dirhamSmooth,
     fontSize: size,
     fontWeight: weight,
     fontVariations: <dui.FontVariation>[
@@ -40,6 +51,7 @@ TextStyle pixel(double size,
     {Color color = Pal.ink, double? spacing, double? height}) {
   return TextStyle(
       fontFamily: 'Silkscreen',
+      fontFamilyFallback: _dirhamPixel,
       fontSize: size,
       color: color,
       letterSpacing: spacing,
@@ -51,6 +63,7 @@ TextStyle mono(double size,
     {Color color = Pal.ink, double? spacing, double? height}) {
   return TextStyle(
       fontFamily: 'VT323',
+      fontFamilyFallback: _dirhamPixel,
       fontSize: size,
       color: color,
       letterSpacing: spacing,
@@ -84,6 +97,7 @@ ThemeData buildTheme(Color accent) {
     colorScheme: scheme,
     scaffoldBackgroundColor: Pal.bg,
     fontFamily: 'InterTight',
+    fontFamilyFallback: _dirhamSmooth,
     appBarTheme: AppBarTheme(
       backgroundColor: Pal.bg,
       surfaceTintColor: Colors.transparent,

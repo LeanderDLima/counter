@@ -97,6 +97,9 @@ class Reminders {
       final now = DateTime.now();
       var id = 1;
       Future<void> at(DateTime when, String title, String body, String cardId) async {
+        // notifications use the phone's font, which can't draw the dirham sign yet
+        title = plainMoney(title);
+        body = plainMoney(body);
         if (when.isBefore(now.add(const Duration(minutes: 1)))) return;
         if (id > 60) return;
         await _n.zonedSchedule(
