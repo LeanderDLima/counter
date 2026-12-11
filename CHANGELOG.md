@@ -18,6 +18,7 @@ building anything big.
 
 ## Next release
 
+- Cards grid shows each card exactly as you designed it (picture, name, number, stickers, seal), just without the logo. The logo appears when you open the card.
 - Search no longer pops up by itself: tap it when you want it. Switching back to COUNTER from another app never opens search. "Open in search" (Power user) is now off by default and only applies to a fresh launch.
 - The Cards list now shows each card exactly as it looks when you open it (your picture, name, points and card number, in a real card's shape), minus the logo: that only shows on the card page. Both screens draw the same card face, so they can't drift apart again.
 - The preview at the top of Add / Edit card is now that same real card face too (picture, name, points, card number, logo), so what you make is exactly what you'll see.

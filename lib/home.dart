@@ -723,7 +723,7 @@ class _CardsPageState extends State<CardsPage> {
                       crossAxisCount: wide ? 3 : 2,
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 1.25,
+                      childAspectRatio: 1.586, // a real card's shape, same as the card page
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, i) => _GridTile(
@@ -1450,31 +1450,24 @@ class _GridTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = faceInk(c);
+    // the card exactly as you made it (picture, name, stickers, seal),
+    // minus the logo: that's for when you open it
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
-      child: CardSurface(
-        card: c,
-        store: store,
-        radius: cornerOf(c, 22),
-        animate: false,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              if (c.data['pinned'] == true) Icon(Icons.push_pin, size: 13, color: fg),
-              const Spacer(),
-              PixelArt(c.type == 'ticket' ? ticketArt(c) : typeOf(c.type).icon,
-                  size: 22, ink: fg, accent: fg),
-            ]),
-            const Spacer(),
-            Text(c.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: nameStyle(c, 20, fg)),
-            const SizedBox(height: 4),
-            Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(7, color: fg)),
-          ]),
-        ),
-      ),
+      child: Stack(children: [
+        CardFace(card: c, store: store, showIcon: false, animate: false, shadow: false),
+        if (c.data['pinned'] == true)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: alpha(Colors.black, 0.45), borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.push_pin, size: 12, color: Colors.white),
+            ),
+          ),
+      ]),
     );
   }
 }
