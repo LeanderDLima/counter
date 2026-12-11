@@ -39,7 +39,9 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > android/app/counter.jks
-            printf "storeFile=counter.jks\nstorePassword=%s\nkeyAlias=counter\nkeyPassword=%s\n" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            # the password itself stays in the environment: a properties file would
+            # mangle backslashes and other special characters
+            printf "storeFile=counter.jks\nkeyAlias=counter\n" > android/key.properties
             echo "Signing with the permanent COUNTER key"
           else
             echo "No KEYSTORE_B64 secret yet: signing with the runner's debug key"
@@ -52,6 +54,8 @@ jobs:
         run: flutter pub get
 
       - name: Build COUNTER
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         # the version people see comes from the VERSION file (1.0.0, 1.0.1, 1.1.0 ...);
         # the run number is only the internal build number Android uses for updates
         run: |
