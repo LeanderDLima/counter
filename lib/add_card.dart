@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import 'card_face.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -879,7 +881,18 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _shapedPreview(CardItem c) => Center(
         child: SizedBox(
           height: c.type == 'ticket' ? 112 : 140,
-          child: AspectRatio(aspectRatio: _aspectOf(c), child: _miniFace(c, fill: true)),
+          child: AspectRatio(
+            aspectRatio: _aspectOf(c),
+            // the real card face, so what you make here is what the card shows
+            child: c.type == 'ticket'
+                ? _miniFace(c, fill: true)
+                : CardFace(
+                    card: c,
+                    store: store,
+                    shadow: false,
+                    label: 'PREVIEW · ${typeOf(c.type).label}',
+                  ),
+          ),
         ),
       );
 
