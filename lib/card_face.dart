@@ -107,16 +107,16 @@ class CardFace extends StatelessWidget {
                             alpha(Colors.black, 0.12)
                           ],
                         ),
-                        // the light rim just inside the edge, brightest along the top
-                        border: Border(
-                          top: BorderSide(color: alpha(Colors.white, 0.45), width: 2),
-                          left: BorderSide(color: alpha(Colors.white, 0.28), width: 2),
-                          right: BorderSide(color: alpha(Colors.white, 0.16), width: 2),
-                          bottom: BorderSide(color: alpha(Colors.black, 0.3), width: 2),
-                        ),
                       ),
                     ),
                   ),
+                ),
+              // the light rim just inside the edge, brightest along the top. Painted as a
+              // rounded line: a border with four different colours can't be rounded,
+              // so it came out square and cut the card's corners
+              if (store.flag('gloss'))
+                Positioned.fill(
+                  child: IgnorePointer(child: CustomPaint(painter: _RimPainter(cornerOf(c, 15)))),
                 ),
               Padding(
                 padding: EdgeInsets.fromLTRB(20 * s, 18 * s, 20 * s, 16 * s),
@@ -171,4 +171,28 @@ class CardFace extends StatelessWidget {
       );
     });
   }
+}
+
+
+class _RimPainter extends CustomPainter {
+  _RimPainter(this.radius);
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [alpha(Colors.white, 0.45), alpha(Colors.white, 0.16), alpha(Colors.black, 0.3)],
+        stops: const [0, 0.5, 1],
+      ).createShader(rect);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(1), Radius.circular(radius - 1 < 0 ? 0 : radius - 1)), p);
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter old) => old.radius != radius;
 }

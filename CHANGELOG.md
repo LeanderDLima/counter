@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Card corners: the shiny rim along the card's edge was drawn square, so it clipped the rounded corners. It now follows the curve.
 - Clearer wording: onboarding now says colour comes from your accent in Settings > Look, and "Hide numbers" says what it actually does.
 - Tidy-up: two old settings that did nothing and the unused More settings fold-out are gone.
 - Per-card logo switch: Edit > Look > Icon > "Show the logo on this card". Turn it off so your picture shows uncovered on the card page. (The Power user switch still turns it off for every card.)
