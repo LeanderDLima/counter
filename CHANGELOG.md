@@ -64,6 +64,7 @@ building anything big.
 - Finish and edition buttons are little cards wearing that finish or shine, so you see metal, glass, holo or gold before you pick. Locked editions show how many shows to go.
 - Live ticket notification fixed up for Android 16: COUNTER is now built for Android 16 and uses its official Live Update request, so it can appear in Samsung's Live notifications list. If live notifications are off for COUNTER, the ticket says so and takes you to the right settings page.
 - Choose what the live notification shows: countdown, progress bar, venue, seats, lock screen and the time in the status bar chip (tap the sliders icon next to the switch).
+- Builds are now signed with COUNTER's permanent key, so future versions install over this one. (One-time: back up, uninstall the old test build, install this one.)
 - Shake is less touchy: it needs three real shakes within a second, so bumps and walking don't trigger it.
 - Shorter first launch: title, one question, the deal, your name, then your card. Picture, colour, signature, birthday and city moved to Settings > Edit member card.
 - Card look: the Main / Second colour switch now sits behind MORE LOOKS (it still shows if the card already has its own second colour).
