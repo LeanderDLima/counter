@@ -19,6 +19,7 @@ building anything big.
 ## Next release
 
 - Search no longer pops up by itself: tap it when you want it. Switching back to COUNTER from another app never opens search. "Open in search" (Power user) is now off by default and only applies to a fresh launch.
+- The Cards list now shows each card exactly as it looks when you open it (your picture, name, points and card number, in a real card's shape), minus the logo: that only shows on the card page. Both screens draw the same card face, so they can't drift apart again.
 
 ## 1.0.0 — 11 Dec 2026 (first official release)
 

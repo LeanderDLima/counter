@@ -13,6 +13,7 @@ import 'backup.dart';
 import 'card_menu.dart';
 import 'demo.dart';
 import 'extras.dart';
+import 'card_face.dart';
 import 'faces.dart';
 import 'gestures.dart';
 import 'today.dart';
@@ -1489,62 +1490,43 @@ class _WalletStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const h = 190.0, peek = 62.0;
-    return SizedBox(
-      height: cards.isEmpty ? 0 : peek * (cards.length - 1) + h,
-      child: Stack(children: [
-        for (var i = 0; i < cards.length; i++)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: peek * i,
-            height: h,
-            child: Pressable(
-              onTap: () => onOpen(cards[i]),
-              onLongPress: () => onLongPress(cards[i]),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(cornerOf(cards[i], 24)),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, -6)),
-                  ],
-                ),
-                child: CardSurface(
-                  card: cards[i],
-                  store: store,
-                  radius: cornerOf(cards[i], 24),
-                  animate: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(
-                          child: Text(cards[i].name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: nameStyle(cards[i], 22, faceInk(cards[i]))),
-                        ),
-                        Text(summaryOf(cards[i]),
-                            style: pixel(8, color: faceInk(cards[i]))),
-                      ]),
-                      const Spacer(),
-                      Align(
-                        alignment: Alignment.bottomRight,
-                        child: PixelArt(
-                            cards[i].type == 'ticket'
-                                ? ticketArt(cards[i])
-                                : typeOf(cards[i].type).art,
-                            size: 64,
-                            ink: faceInk(cards[i]),
-                            accent: faceInk(cards[i])),
-                      ),
-                    ]),
+    // the same face as the card page, minus the logo (that's for when you open it)
+    return LayoutBuilder(builder: (context, box) {
+      final h = box.maxWidth / 1.586, peek = 62.0;
+      final last = cards.length - 1;
+      return SizedBox(
+        height: cards.isEmpty ? 0 : peek * last + h,
+        child: Stack(children: [
+          for (var i = 0; i < cards.length; i++)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: peek * i,
+              height: h,
+              child: Pressable(
+                onTap: () => onOpen(cards[i]),
+                onLongPress: () => onLongPress(cards[i]),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(cornerOf(cards[i], 16)),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, -6)),
+                    ],
+                  ),
+                  child: CardFace(
+                    card: cards[i],
+                    store: store,
+                    showIcon: false,
+                    animate: false,
+                    shadow: false,
+                    // a tucked-in card only shows its top edge, so name it there
+                    label: i < last ? cards[i].name.toUpperCase() : null,
                   ),
                 ),
               ),
             ),
-          ),
-      ]),
-    );
+        ]),
+      );
+    });
   }
 }
