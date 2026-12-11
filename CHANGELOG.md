@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- Clearer wording: onboarding now says colour comes from your accent in Settings > Look, and "Hide numbers" says what it actually does.
+- Tidy-up: two old settings that did nothing and the unused More settings fold-out are gone.
 - Per-card logo switch: Edit > Look > Icon > "Show the logo on this card". Turn it off so your picture shows uncovered on the card page. (The Power user switch still turns it off for every card.)
 - Cards grid shows each card exactly as you designed it (picture, name, number, stickers, seal), just without the logo. The logo appears when you open the card.
 - Search no longer pops up by itself: tap it when you want it. Switching back to COUNTER from another app never opens search. "Open in search" (Power user) is now off by default and only applies to a fresh launch.

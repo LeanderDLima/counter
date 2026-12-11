@@ -147,7 +147,6 @@ const defaultSettings = <String, Object>{
   'seenWhatsNew': 0, // last What's new sheet shown
   'whatsNew': true, // show What's new after an update
   'countOnOpen': true, // opening a card counts a visit (with undo)
-  'simpleStart': true, // keep the add screen short for the first few cards
   'unlockEditions': false, // on: editions open as you show cards. Off (default): all open
   'editionsOpenOnce': false, // one-time: everything unlocked for existing installs
   'konami': false, // the secret seal
@@ -203,7 +202,6 @@ const defaultSettings = <String, Object>{
   'confirmDelete': false, // ask before deleting (undo is always there)
   'swipe': true, // swipe a row right to open, left for actions
   'autoLockMin': 0, // lock again after this many minutes away (0 = right away)
-  'peek': true, // long-press the search bar to peek at your top card
   'suggest': true, // suggest a card at the top based on habit
   'reminders': false, // local notifications, scheduled on the phone
   'soundSet': 'square', // square | soft | blip

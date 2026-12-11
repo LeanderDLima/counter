@@ -244,7 +244,7 @@ class SettingsPage extends StatelessWidget {
                         }[v.toString()] ??
                         v.toString()),
                 _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
-                    'Blur card numbers until you tap them'),
+                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
                 _cycle('autoLockMin', Icons.lock_clock_outlined, blue, 'Lock again after',
                     'With app lock on: how long you can be away', const [0, 1, 5, 15],
                     (v) => v == 0 ? 'RIGHT AWAY' : '$v MIN'),
@@ -965,63 +965,6 @@ Future<void> pickCurrency(BuildContext context, Store store) {
   );
 }
 
-
-/// "More settings": the less-used sections, folded away until you want them.
-class MoreSettings extends StatefulWidget {
-  const MoreSettings({super.key, required this.children});
-  final List<Widget> children;
-
-  @override
-  State<MoreSettings> createState() => _MoreSettingsState();
-}
-
-class _MoreSettingsState extends State<MoreSettings> {
-  static bool _open = false; // stays open while the app is open
-
-  @override
-  Widget build(BuildContext context) {
-    final tint = Theme.of(context).colorScheme.primary;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 26),
-      GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _open = !_open);
-        },
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Pal.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Pal.line),
-          ),
-          child: Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: alpha(tint, 0.14), borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.tune_rounded, size: 20, color: tint),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('More settings', style: ui(16, weight: FontWeight.w700, color: Colors.white)),
-                const SizedBox(height: 2),
-                Text('Tabs, Today receipt, region, sound and power user', style: ui(13, color: Pal.muted)),
-              ]),
-            ),
-            AnimatedRotation(
-              turns: _open ? 0.5 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: const Icon(Icons.expand_more_rounded, color: Pal.muted),
-            ),
-          ]),
-        ),
-      ),
-      if (_open) ...widget.children,
-    ]);
-  }
-}
 
 
 const _kBuild = String.fromEnvironment('BUILD');
