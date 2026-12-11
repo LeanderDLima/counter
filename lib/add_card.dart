@@ -1657,6 +1657,9 @@ class _AddCardPageState extends State<AddCardPage> {
         Row(children: [
           Text('COLOUR', style: pixel(11, color: Pal.muted)),
           const Spacer(),
+          // two-colour cards are an extra: the switch shows under MORE LOOKS,
+          // or straight away if this card already has its own second colour
+          if (!_simpleLook || _second != null)
           SegmentedButton<String>(
             showSelectedIcon: false,
             segments: [
@@ -1672,11 +1675,11 @@ class _AddCardPageState extends State<AddCardPage> {
         const SizedBox(height: 14),
         ColorWheel(
           key: ValueKey(_slot),
-          value: _slot == 'main' ? _main : second,
+          value: _slot == 'main' || (_simpleLook && _second == null) ? _main : second,
           size: 156,
           compact: true,
           onChanged: (c) => setState(() {
-            if (_slot == 'main') {
+            if (_slot == 'main' || (_simpleLook && _second == null)) {
               _main = c;
             } else {
               _second = c;

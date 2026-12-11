@@ -33,6 +33,7 @@ const _typeCol = <String, Color>{
 
 class _StatsPageState extends State<StatsPage> {
   int _range = 30; // days; 0 = all time
+  static bool _more = false; // the deeper stats, remembered while the app is open
 
   Store get store => widget.store;
 
@@ -151,45 +152,6 @@ class _StatsPageState extends State<StatsPage> {
               ),
               const SizedBox(height: 12),
               Panel(
-                tag: 'S-01',
-                title: weekly ? 'SHOWS PER WEEK' : 'SHOWS PER DAY',
-                trailing: Text('AVG ${(cur.length / span * 7).toStringAsFixed(1)} / WEEK', style: pixel(8, color: Pal.muted)),
-                child: SizedBox(
-                  height: 132,
-                  child: cur.isEmpty
-                      ? Center(child: Text('Nothing in this period yet.', style: ui(14, color: Pal.muted)))
-                      : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          for (var i = 0; i < buckets; i++)
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(horizontal: buckets > 20 ? 0.8 : 1.5),
-                                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                                  if (buckets <= 14 && counts[i] > 0) Text('${counts[i]}', style: mono(15)),
-                                  _pixelColumn(counts[i] / maxC, i == buckets - 1 ? store.tint : Pal.ink),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                      weekly
-                                          ? (i % 4 == 0 ? 'W${buckets - i}' : '')
-                                          : buckets <= 14
-                                              ? daysShort[from.add(Duration(days: i)).weekday - 1][0]
-                                              : (i % 5 == 0 ? '${from.add(Duration(days: i)).day}' : ''),
-                                      style: pixel(6, color: Pal.faint)),
-                                ]),
-                              ),
-                            ),
-                        ]),
-                ),
-              ),
-              if (byType.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Panel(
-                  tag: 'S-02',
-                  title: 'SHARE OF SHOWS',
-                  child: _share(byType, cur.length),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Panel(
                 tag: 'S-03',
                 title: 'MOST USED',
                 trailing: ranked.isEmpty ? null : Text('% OF SHOWS', style: pixel(8, color: Pal.muted)),
@@ -223,68 +185,124 @@ class _StatsPageState extends State<StatsPage> {
                           ),
                       ]),
               ),
-              if (cur.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Panel(tag: 'S-04', title: 'WHEN YOU SHOW CARDS', child: _when(wd, parts, cur.length)),
-              ],
-              if (pointsValue > 0 || giftLeft > 0) ...[
-                const SizedBox(height: 12),
-                Panel(
-                  tag: 'S-05',
-                  title: 'WHAT YOUR WALLET IS WORTH',
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text(aed(pointsValue + giftLeft), style: mono(52, color: Colors.white)),
-                    const SizedBox(height: 8),
-                    if (pointsValue + giftLeft > 0)
-                      _twoPart(pointsValue / (pointsValue + giftLeft), const Color(0xFFE8B64C), const Color(0xFF7ED6A5)),
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      _dot(const Color(0xFFE8B64C)),
-                      Text(' Points ${aed(pointsValue)}', style: ui(13, color: Pal.muted)),
-                      const SizedBox(width: 14),
-                      _dot(const Color(0xFF7ED6A5)),
-                      Text(' Gift cards ${aed(giftLeft)}', style: ui(13, color: Pal.muted)),
-                    ]),
-                  ]),
-                ),
-              ],
-              if (asleep.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Panel(
-                  tag: 'S-06',
-                  title: 'SLEEPING CARDS',
-                  trailing: Text('${(asleep.length / math.max(1, wallet.length) * 100).round()}% OF WALLET',
-                      style: pixel(8, color: Pal.muted)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('Not shown in 60 days. Archive the ones you don\'t need (long-press → Archive).',
-                        style: ui(13, color: Pal.muted, height: 1.35)),
-                    const SizedBox(height: 10),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final c in asleep.take(8))
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(10)),
-                          child: Text(c.name, style: ui(13, weight: FontWeight.w700)),
-                        ),
-                    ]),
-                  ]),
-                ),
-              ],
+              // everything past this is for people who like numbers
               const SizedBox(height: 12),
-              // last month as a long receipt
               Pressable(
-                onTap: () => openStatement(context, store),
+                onTap: () => setState(() => _more = !_more),
                 child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: paperOf(store), borderRadius: BorderRadius.circular(18)),
-                  child: Row(children: [
-                    const Icon(Icons.receipt_long_rounded, color: Color(0xFF16141A)),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text('MONTHLY STATEMENT', style: mono(24, color: const Color(0xFF16141A)))),
-                    Text('OPEN >', style: mono(20, color: const Color(0xFF16141A))),
-                  ]),
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Pal.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Pal.line),
+                  ),
+                  child: Text(_more ? 'FEWER STATS' : 'MORE STATS', style: pixel(10, color: store.tint)),
                 ),
               ),
+              if (_more) ...[
+                const SizedBox(height: 12),
+                Panel(
+                  tag: 'S-01',
+                  title: weekly ? 'SHOWS PER WEEK' : 'SHOWS PER DAY',
+                  trailing: Text('AVG ${(cur.length / span * 7).toStringAsFixed(1)} / WEEK', style: pixel(8, color: Pal.muted)),
+                  child: SizedBox(
+                    height: 132,
+                    child: cur.isEmpty
+                        ? Center(child: Text('Nothing in this period yet.', style: ui(14, color: Pal.muted)))
+                        : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            for (var i = 0; i < buckets; i++)
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: buckets > 20 ? 0.8 : 1.5),
+                                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                                    if (buckets <= 14 && counts[i] > 0) Text('${counts[i]}', style: mono(15)),
+                                    _pixelColumn(counts[i] / maxC, i == buckets - 1 ? store.tint : Pal.ink),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                        weekly
+                                            ? (i % 4 == 0 ? 'W${buckets - i}' : '')
+                                            : buckets <= 14
+                                                ? daysShort[from.add(Duration(days: i)).weekday - 1][0]
+                                                : (i % 5 == 0 ? '${from.add(Duration(days: i)).day}' : ''),
+                                        style: pixel(6, color: Pal.faint)),
+                                  ]),
+                                ),
+                              ),
+                          ]),
+                  ),
+                ),
+                if (byType.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Panel(
+                    tag: 'S-02',
+                    title: 'SHARE OF SHOWS',
+                    child: _share(byType, cur.length),
+                  ),
+                ],
+                if (cur.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Panel(tag: 'S-04', title: 'WHEN YOU SHOW CARDS', child: _when(wd, parts, cur.length)),
+                ],
+                if (pointsValue > 0 || giftLeft > 0) ...[
+                  const SizedBox(height: 12),
+                  Panel(
+                    tag: 'S-05',
+                    title: 'WHAT YOUR WALLET IS WORTH',
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(aed(pointsValue + giftLeft), style: mono(52, color: Colors.white)),
+                      const SizedBox(height: 8),
+                      if (pointsValue + giftLeft > 0)
+                        _twoPart(pointsValue / (pointsValue + giftLeft), const Color(0xFFE8B64C), const Color(0xFF7ED6A5)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        _dot(const Color(0xFFE8B64C)),
+                        Text(' Points ${aed(pointsValue)}', style: ui(13, color: Pal.muted)),
+                        const SizedBox(width: 14),
+                        _dot(const Color(0xFF7ED6A5)),
+                        Text(' Gift cards ${aed(giftLeft)}', style: ui(13, color: Pal.muted)),
+                      ]),
+                    ]),
+                  ),
+                ],
+                if (asleep.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Panel(
+                    tag: 'S-06',
+                    title: 'SLEEPING CARDS',
+                    trailing: Text('${(asleep.length / math.max(1, wallet.length) * 100).round()}% OF WALLET',
+                        style: pixel(8, color: Pal.muted)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('Not shown in 60 days. Archive the ones you don\'t need (long-press → Archive).',
+                          style: ui(13, color: Pal.muted, height: 1.35)),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final c in asleep.take(8))
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(10)),
+                            child: Text(c.name, style: ui(13, weight: FontWeight.w700)),
+                          ),
+                      ]),
+                    ]),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                // last month as a long receipt
+                Pressable(
+                  onTap: () => openStatement(context, store),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: paperOf(store), borderRadius: BorderRadius.circular(18)),
+                    child: Row(children: [
+                      const Icon(Icons.receipt_long_rounded, color: Color(0xFF16141A)),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text('MONTHLY STATEMENT', style: mono(24, color: const Color(0xFF16141A)))),
+                      Text('OPEN >', style: mono(20, color: const Color(0xFF16141A))),
+                    ]),
+                  ),
+                ),
+              ],
             ],
           ),
         );

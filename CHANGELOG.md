@@ -16,7 +16,7 @@ building anything big.
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 - Smoother card tilt: glide between sensor readings (animate at screen refresh) without bringing back the heat. Leander to confirm on build 67 first
 
-## Next release (after build 25)
+## 1.0.0 — 11 Dec 2026 (first official release)
 
 - Stickers: up to 4, each with its own size and turn (tap one on the board). They start in spots that keep clear of the name, tag and icon, and the board now shows your real card behind them.
 - Draw a sticker in colour: 16×16 pixels, 12 colours plus the card's own, with fill, mirror, erase and undo.
@@ -64,6 +64,13 @@ building anything big.
 - Finish and edition buttons are little cards wearing that finish or shine, so you see metal, glass, holo or gold before you pick. Locked editions show how many shows to go.
 - Live ticket notification fixed up for Android 16: COUNTER is now built for Android 16 and uses its official Live Update request, so it can appear in Samsung's Live notifications list. If live notifications are off for COUNTER, the ticket says so and takes you to the right settings page.
 - Choose what the live notification shows: countdown, progress bar, venue, seats, lock screen and the time in the status bar chip (tap the sliders icon next to the switch).
+- Builds are now signed with COUNTER's permanent key, so future versions install over this one. (One-time: back up, uninstall the old test build, install this one.)
+- Shake is less touchy: it needs three real shakes within a second, so bumps and walking don't trigger it.
+- Shorter first launch: title, one question, the deal, your name, then your card. Picture, colour, signature, birthday and city moved to Settings > Edit member card.
+- Card look: the Main / Second colour switch now sits behind MORE LOOKS (it still shows if the card already has its own second colour).
+- Two levels: Settings shows only the everyday things (look, at the counter, lock, reminders, backups); everything else lives on one Power user page, nothing removed. Stats shows the top card, the numbers and Most used, with the rest behind MORE STATS.
+- First screen: the logo and name sit in the middle, and the three tall empty tiles are now one short panel.
+- Sounds are off by default (turn them on in Settings).
 - Stats, Most used: full card names on their own line with the bar underneath, so long names don't get cut or touch the bar.
 - Settings: groups that sat flush against each other now have a gap.
 - Settings: a new maker card at the bottom with the real version number and quick links to the source, releases and bug reports.

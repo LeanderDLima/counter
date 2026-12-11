@@ -69,6 +69,10 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  // the short path: title, question, the deal, your name, your card
+  static const _shown = 3;
+  void _back() => _go(_step == _last ? 3 : _step - 1);
+
   void _go(int s) {
     FocusScope.of(context).unfocus();
     HapticFeedback.selectionClick();
@@ -122,7 +126,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_morph) _go(_step - 1);
+        if (!didPop && !_morph) _back();
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -229,7 +233,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       padding: const EdgeInsets.only(top: 10),
       child: Row(children: [
         GestureDetector(
-          onTap: () => _go(_step - 1),
+          onTap: _back,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(0, 8, 12, 8),
             child: Text('BACK', style: pixel(10, color: Pal.muted)),
@@ -238,7 +242,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         Expanded(
           child: Row(
             children: List.generate(
-              _last - 1,
+              _shown,
               (i) => Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
@@ -251,7 +255,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(width: 12),
-        Text('${two(_step)}/${two(_last - 1)}', style: t(22, color: Pal.muted)),
+        Text('${two(_step > _shown ? _shown : _step)}/${two(_shown)}', style: t(22, color: Pal.muted)),
       ]),
     );
   }
@@ -327,7 +331,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       (_artLock, 'PRIVATE', 'Nothing ever\nleaves the phone.'),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 18),
+      const Spacer(flex: 3),
       Center(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),
@@ -342,31 +346,41 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         child: TypeText('EVERY CARD YOU CARRY. NOTHING ELSE.',
             style: pixel(10, color: Pal.muted), delay: 2200, speed: 22),
       ),
-      const SizedBox(height: 24),
-      Expanded(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: _Blink(
-                delay: 3000 + i * 260,
-                blink: false,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-                  decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(18)),
-                  child: Column(children: [
-                    PixelArt(tiles[i].$1, size: 58, ink: _ink, accent: const Color(0xFFE5484D)),
-                    const SizedBox(height: 10),
-                    Text(tiles[i].$2, style: pixel(9, color: _ink)),
-                    const SizedBox(height: 4),
-                    Text(tiles[i].$3, textAlign: TextAlign.center, style: ui(11.5, color: Pal.muted, height: 1.3)),
-                  ]),
+      const Spacer(flex: 2),
+      // what COUNTER does: one quiet panel, three short lines
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(20)),
+        child: Column(children: [
+          for (var i = 0; i < tiles.length; i++)
+            _Blink(
+              delay: 3000 + i * 260,
+              blink: false,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : const Border(top: BorderSide(color: Color(0xFF26242C))),
                 ),
+                child: Row(children: [
+                  SizedBox(
+                    width: 44,
+                    child: Center(
+                        child: PixelArt(tiles[i].$1, size: 36, ink: _ink, accent: const Color(0xFFE5484D))),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(tiles[i].$2, style: pixel(9, color: _ink)),
+                      const SizedBox(height: 4),
+                      Text(tiles[i].$3.replaceAll('\n', ' '), style: ui(14, color: Pal.muted, height: 1.3)),
+                    ]),
+                  ),
+                ]),
               ),
             ),
-          ],
         ]),
       ),
+      const SizedBox(height: 16),
       _Blink(delay: 4000, child: _button('PRESS START', () => _go(1))),
       const SizedBox(height: 10),
       Center(child: Text('FREE · OPEN SOURCE · NO INTERNET', style: pixel(8, color: Pal.faint))),
@@ -448,8 +462,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         child: ListView(children: [
           _tag('M-01', 'YOUR MEMBER CARD'),
           const SizedBox(height: 14),
-          TypeText('WHO ARE YOU?', style: t(48, color: Pal.ink), delay: 80),
-          Text('ALL OPTIONAL. STORED ON THIS PHONE ONLY.', style: t(22, color: alpha(_c, 0.75))),
+          TypeText('WHAT SHOULD WE CALL YOU?', style: t(48, color: Pal.ink), delay: 80),
+          Text('OPTIONAL. STORED ON THIS PHONE ONLY.', style: t(22, color: alpha(_c, 0.75))),
           const SizedBox(height: 20),
           TextField(
             controller: _name,
@@ -460,47 +474,12 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             cursorColor: _c,
             decoration: _input('NAME'),
           ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: () async {
-              final d = await showDatePicker(
-                context: context,
-                initialDate: _dob ?? DateTime(2008, 1, 1),
-                firstDate: DateTime(1920),
-                lastDate: DateTime.now(),
-              );
-              if (d != null) setState(() => _dob = d);
-            },
-            child: Container(
-              height: 62,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(border: Border.all(color: alpha(_c, 0.6))),
-              child: Row(children: [
-                Text('BIRTHDAY', style: t(22, color: alpha(_c, 0.7))),
-                const Spacer(),
-                Text(
-                    _dob == null
-                        ? 'SET >'
-                        : '${two(_dob!.day)} ${monthsShort[_dob!.month - 1]} ${_dob!.year}',
-                    style: t(30, color: Colors.white)),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _city,
-            maxLength: 18,
-            textCapitalization: TextCapitalization.characters,
-            onChanged: (_) => setState(() {}),
-            style: t(32, color: Colors.white),
-            cursorColor: _c,
-            decoration: _input('CITY'),
-          ),
-          const SizedBox(height: 6),
-          Text('YOUR BIRTHDAY SHOWS AS DAY + MONTH ONLY.', style: t(20, color: alpha(_c, 0.6))),
+          const SizedBox(height: 10),
+          Text('PICTURE, COLOUR, SIGNATURE, BIRTHDAY: ALL IN SETTINGS > EDIT MEMBER CARD, WHENEVER YOU LIKE.',
+              style: t(20, color: alpha(_c, 0.6))),
         ]),
       ),
-      _button('NEXT', () => _go(4)),
+      _button(_name.text.trim().isEmpty ? 'SKIP, MAKE MY CARD' : 'MAKE MY CARD', () => _go(_last)),
     ]);
   }
 

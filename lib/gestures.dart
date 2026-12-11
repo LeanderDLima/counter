@@ -55,14 +55,17 @@ class MotionGestures {
         _downSince = null;
       }
     }
-    // shake: two strong jolts within 700 ms
+    // shake: three separate hard jolts within a second. One jolt spans several
+    // sensor readings, so readings closer than 150 ms count as the same jolt;
+    // a bump, a pocket or walking no longer sets it off
     final action = store.opt('shake');
     if (action == 'off') return;
     final g = math.sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
-    if (g > 24) {
+    if (g > 30) {
+      if (_peaks.isNotEmpty && now - _peaks.last < 150) return;
       _peaks.add(now);
-      _peaks.removeWhere((t) => now - t > 700);
-      if (_peaks.length >= 2) {
+      _peaks.removeWhere((t) => now - t > 1000);
+      if (_peaks.length >= 3) {
         _peaks.clear();
         _cooldown = now + 1500;
         HapticFeedback.mediumImpact();

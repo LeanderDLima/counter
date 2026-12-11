@@ -135,27 +135,31 @@ def patch_gradle():
             if name.endswith(".kts"):
                 s = s.replace("buildTypes {", """signingConfigs {
         create("counterRelease") {
-            val p = java.util.Properties()
+            val p = Properties()
             p.load(rootProject.file("key.properties").inputStream())
             storeFile = file(p.getProperty("storeFile"))
-            storePassword = p.getProperty("storePassword")
+            val pw = (System.getenv("KEYSTORE_PASSWORD") ?: "").trimEnd()
+            storePassword = pw
             keyAlias = p.getProperty("keyAlias")
-            keyPassword = p.getProperty("keyPassword")
+            keyPassword = pw
         }
     }
 
     buildTypes {""", 1)
                 s = s.replace('signingConfig = signingConfigs.getByName("debug")',
                               'signingConfig = signingConfigs.getByName("counterRelease")')
+                # inside android { } the name `java` means the Java extension, so import it up top
+                if "import java.util.Properties" not in s:
+                    s = "import java.util.Properties\n" + s
             else:
                 s = s.replace("buildTypes {", """signingConfigs {
         counterRelease {
             def p = new Properties()
             p.load(rootProject.file("key.properties").newInputStream())
             storeFile file(p['storeFile'])
-            storePassword p['storePassword']
+            storePassword System.getenv('KEYSTORE_PASSWORD')
             keyAlias p['keyAlias']
-            keyPassword p['keyPassword']
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
         }
     }
 
