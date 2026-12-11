@@ -155,7 +155,7 @@ class CardFace extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (showIcon && store.flag('faceLogo'))
+                    if (showIcon && store.flag('faceLogo') && c.data['hideLogo'] != true)
                       Align(
                         alignment: Alignment.topRight,
                         child: hasOwnIcon(c)

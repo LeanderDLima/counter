@@ -126,6 +126,7 @@ class _AddCardPageState extends State<AddCardPage> {
   /// Until someone has a few cards, the LOOK step shows colour and pattern
   /// only, with everything else behind MORE LOOKS.
   bool _allLooks = false;
+  bool _hideLogo = false; // this card only: no logo in the corner of the card page
   bool get _simpleLook => !_allLooks;
 
   /// One line saying what's set behind MORE LOOKS, so nothing feels hidden.
@@ -205,6 +206,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _chip = e.s('chip');
       _chipSrc = e.s('chipSrc', _chip);
       _chipPx = e.n('chipPx').toInt();
+      _hideLogo = e.data['hideLogo'] == true;
       if (_chip.isNotEmpty) {
         _iconMode = 'picture';
       } else if (px != null) {
@@ -555,6 +557,11 @@ class _AddCardPageState extends State<AddCardPage> {
     putStr('backText');
     data['font'] = _font;
     data['corners'] = _corners;
+    if (_hideLogo) {
+      data['hideLogo'] = true;
+    } else {
+      data.remove('hideLogo');
+    }
     if (_nameColor == null) {
       data.remove('nameColor');
     } else {
@@ -629,6 +636,11 @@ class _AddCardPageState extends State<AddCardPage> {
     }
     data['font'] = _font;
     data['corners'] = _corners;
+    if (_hideLogo) {
+      data['hideLogo'] = true;
+    } else {
+      data.remove('hideLogo');
+    }
     if (_nameColor == null) {
       data.remove('nameColor');
     } else {
@@ -2013,7 +2025,15 @@ class _AddCardPageState extends State<AddCardPage> {
             },
           ),
         ]),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
+        // per card: a picture you made shouldn't have to sit under a logo
+        Row(children: [
+          Expanded(
+            child: Text('Show the logo on this card', style: ui(15, weight: FontWeight.w600)),
+          ),
+          Switch(value: !_hideLogo, onChanged: (v) => setState(() => _hideLogo = !v)),
+        ]),
+        const SizedBox(height: 8),
         if (_iconMode == 'type')
           Text('Uses the ${typeOf(_type ?? 'points').label.toLowerCase()} icon.',
               style: ui(14, color: Pal.muted)),
