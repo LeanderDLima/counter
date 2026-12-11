@@ -16,7 +16,7 @@ building anything big.
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 - Smoother card tilt: glide between sensor readings (animate at screen refresh) without bringing back the heat. Leander to confirm on build 67 first
 
-## Next release (after build 25)
+## 1.0.0 — 11 Dec 2026 (first official release)
 
 - Stickers: up to 4, each with its own size and turn (tap one on the board). They start in spots that keep clear of the name, tag and icon, and the board now shows your real card behind them.
 - Draw a sticker in colour: 16×16 pixels, 12 colours plus the card's own, with fill, mirror, erase and undo.
