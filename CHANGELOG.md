@@ -18,7 +18,7 @@ building anything big.
 - Smoother heavy editions (Negative, Glitch, Holo, Polychrome): draw the card once as a still picture and apply the edition effect on top while it tilts, instead of redrawing the whole card every frame
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
-## Next release
+## 1.0.3 — 12 Dec 2026
 
 - Haptics you can actually feel: COUNTER now uses the phone's own vibration effects (tick, click, heavy click) instead of the system touch feedback, which is very faint or off on many Samsung phones. Settings > Haptics now turns off every vibration in the app, not just some.
 - Under the hood, nothing looks different: the member card in Settings stops reading the motion sensor while you're on another tab; clocks and countdowns rest while COUNTER is in the background; photo stickers are decoded once instead of on every tilt.
