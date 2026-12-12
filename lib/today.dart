@@ -83,7 +83,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       _print.value = 1;
     }
     _t = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
+      if (!mounted || !Perf.visible(context)) return;
       if (Perf.shouldTick(t.tick, store.upcomingTickets.map((c) => c.date('when')))) setState(() {});
     });
   }

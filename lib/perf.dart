@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,21 @@ import 'package:flutter/services.dart';
 /// and everything calms down in battery saver.
 class Perf {
   Perf._();
+
+  /// False while this widget sits in a tab you're not looking at. Timers check
+  /// it so hidden tabs don't keep counting down and rebuilding in the background.
+  static bool visible(BuildContext c) {
+    var shown = true;
+    c.visitAncestorElements((e) {
+      final w = e.widget;
+      if (w is Offstage) {
+        shown = !w.offstage;
+        return false;
+      }
+      return true;
+    });
+    return shown;
+  }
 
   /// True after 10 seconds with no touch or tilt.
   static final idle = ValueNotifier<bool>(false);

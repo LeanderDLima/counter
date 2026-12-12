@@ -511,7 +511,7 @@ class _StatusStripState extends State<StatusStrip> {
   void initState() {
     super.initState();
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
+      if (mounted && Perf.visible(context)) {
         setState(() {
           _now = DateTime.now();
           _blink = !_blink;
@@ -586,7 +586,7 @@ class _CardsPageState extends State<CardsPage> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted || store.upcomingTickets.isEmpty) return;
+      if (!mounted || store.upcomingTickets.isEmpty || !Perf.visible(context)) return;
       if (Perf.shouldTick(t.tick, store.upcomingTickets.map((c) => c.date('when')))) setState(() {});
     });
   }
