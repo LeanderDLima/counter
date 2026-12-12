@@ -207,7 +207,7 @@ class MySticker extends StatelessWidget {
         inner = CustomPaint(painter: _PxPainter(n, cols));
         break;
       case 'img':
-        inner = Image.memory(base64Decode(data['b'] as String), fit: BoxFit.cover, gaplessPlayback: true);
+        inner = Image.memory(_stickerBytes(data['b'] as String), fit: BoxFit.cover, gaplessPlayback: true);
         break;
       default: // drawn
         final rows = (data['rows'] as List).cast<String>();
@@ -653,3 +653,13 @@ Widget builtInSticker(int i, {double size = 34}) => PostageStamp(design: stampOf
 
 /// Theme helpers kept here so the decor file stands alone.
 TextStyle decorLabel() => pixel(11, color: Pal.muted);
+
+
+// A photo sticker used to be decoded again on every redraw (every tilt), which also
+// made Flutter treat it as a new picture each time. Now each one is decoded once.
+final _stickerCache = <int, Uint8List>{};
+Uint8List _stickerBytes(String b) {
+  final key = Object.hash(b.length, b.hashCode);
+  if (_stickerCache.length > 64) _stickerCache.clear();
+  return _stickerCache[key] ??= base64Decode(b);
+}

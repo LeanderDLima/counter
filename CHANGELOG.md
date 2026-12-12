@@ -20,6 +20,7 @@ building anything big.
 
 ## Next release
 
+- Under the hood, nothing looks different: the member card in Settings stops reading the motion sensor while you're on another tab; clocks and countdowns rest while COUNTER is in the background; photo stickers are decoded once instead of on every tilt.
 - Hidden tabs stay still: countdowns and clocks in tabs you're not looking at no longer tick and redraw every second. Lighter on battery.
 - A split-second soft blur as each tab opens. Turn it off in Settings > Power user > View > Blur when switching tabs (it's also off when Animations or Blur are off).
 - Smoother tab switching: the tab you leave disappears straight away (no more seeing it under the new one), and the hidden tabs no longer get redrawn in the background, which is lighter on battery too.

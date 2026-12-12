@@ -12,6 +12,9 @@ class Perf {
   /// False while this widget sits in a tab you're not looking at. Timers check
   /// it so hidden tabs don't keep counting down and rebuilding in the background.
   static bool visible(BuildContext c) {
+    // COUNTER in the background or the screen off: nothing to update
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return false;
     var shown = true;
     c.visitAncestorElements((e) {
       final w = e.widget;

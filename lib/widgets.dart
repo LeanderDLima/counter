@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as dui;
 
 import 'package:barcode_widget/barcode_widget.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -1644,6 +1645,8 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
 
   bool _onTop = true; // this card's screen is the one you're looking at
   AppLifecycleState _life = AppLifecycleState.resumed;
+  ValueListenable<bool>? _tabOn; // false while this card sits in a tab you're not on
+  void _tabChanged() => _restart();
 
   @override
   void initState() {
@@ -1659,6 +1662,13 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
     final top = ModalRoute.of(context)?.isCurrent ?? true;
     if (top != _onTop) {
       _onTop = top;
+      _restart();
+    }
+    // e.g. the member card in Settings while you're on Cards: no sensor
+    final n = TickerMode.getNotifier(context);
+    if (!identical(n, _tabOn)) {
+      _tabOn?.removeListener(_tabChanged);
+      _tabOn = n..addListener(_tabChanged);
       _restart();
     }
   }
@@ -1685,6 +1695,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
 
   void _listen() {
     if (!widget.enabled || !_onTop || _life != AppLifecycleState.resumed || _sub != null) return;
+    if (!(_tabOn?.value ?? true)) return;
     try {
       _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
           .listen((e) {
@@ -1709,6 +1720,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _tabOn?.removeListener(_tabChanged);
     _sub?.cancel();
     _glide.dispose();
     super.dispose();
