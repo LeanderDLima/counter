@@ -180,7 +180,15 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
         final v = (0.5 + tilt.dx * 0.35 + tilt.dy * 0.2).clamp(0.0, 1.0);
         // cache the card underneath so the moving sheen doesn't redraw it every frame
         Widget body = RepaintBoundary(child: widget.child);
-        if (ed == 'negative' || ed == 'poly') {
+        if ((ed == 'negative' || ed == 'poly') && c.type == 'ticket') {
+          // tickets change shape and hold the live QR code, so they keep the live filter
+          body = ColorFiltered(
+            colorFilter: ColorFilter.matrix(ed == 'negative'
+                ? const [-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]
+                : _hue(v * 540)),
+            child: body,
+          );
+        } else if (ed == 'negative' || ed == 'poly') {
           // Negative and Polychrome colour the whole card. Done as a live filter, the
           // phone re-renders the card off-screen on every tilt frame, which is what
           // made these cards stutter. Instead the card is drawn once as a picture and
