@@ -42,6 +42,7 @@ def patch_manifest():
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
         '    <!-- Tap phones to share a card: this phone acts as an NFC tag for a moment. -->\n'
         '    <uses-permission android:name="android.permission.NFC" />\n'
+        '    <uses-permission android:name="android.permission.VIBRATE" />\n'
         '    <!-- Android 16 Live Updates: a ticket counting down in the status bar -->\n'
         '    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />\n'
         '    <uses-feature android:name="android.hardware.nfc" android:required="false" />\n'
@@ -327,6 +328,31 @@ class MainActivity : FlutterFragmentActivity() {{
                         call.argument<List<String>>("labels") ?: listOf(),
                         (call.argument<List<Number>>("times") ?: listOf()).map {{ it.toLong() }},
                         call.argument<String>("seats") ?: "", call.argument<String>("show") ?: "")
+                    result.success(null)
+                }}
+                "buzz" -> {{
+                    // real vibration, so taps can be felt even where the system's
+                    // touch feedback is weak or off (Samsung)
+                    try {{
+                        val kind = call.arguments as? String ?: "tick"
+                        val v = if (Build.VERSION.SDK_INT >= 31)
+                            (getSystemService(android.os.VibratorManager::class.java)).defaultVibrator
+                        else
+                            @Suppress("DEPRECATION") getSystemService(android.os.Vibrator::class.java)
+                        if (v != null && v.hasVibrator()) {{
+                            if (Build.VERSION.SDK_INT >= 29) {{
+                                val e = when (kind) {{
+                                    "heavy" -> android.os.VibrationEffect.EFFECT_HEAVY_CLICK
+                                    "click" -> android.os.VibrationEffect.EFFECT_CLICK
+                                    else -> android.os.VibrationEffect.EFFECT_TICK
+                                }}
+                                v.vibrate(android.os.VibrationEffect.createPredefined(e))
+                            }} else if (Build.VERSION.SDK_INT >= 26) {{
+                                val ms = when (kind) {{ "heavy" -> 40L; "click" -> 20L; else -> 10L }}
+                                v.vibrate(android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                            }}
+                        }}
+                    }} catch (e: Exception) {{ }}
                     result.success(null)
                 }}
                 "liveAllowed" -> {{

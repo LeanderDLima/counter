@@ -11,6 +11,7 @@ import 'settings.dart' show SignatureControls;
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 /// Retro first launch: a terminal in one pixel font, tinted in the colour you
 /// pick. At the end your card is printed, then everything morphs into the
@@ -75,7 +76,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
 
   void _go(int s) {
     FocusScope.of(context).unfocus();
-    HapticFeedback.selectionClick();
+    buzz('tick');
     setState(() => _step = s < 0 ? 0 : (s > _last ? _last : s));
     if (_step == _last) {
       _print.forward(from: 0);
@@ -84,7 +85,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
 
   Future<void> _finish(bool addFirst) async {
     if (_morph) return;
-    HapticFeedback.heavyImpact();
+    buzz('heavy');
     await widget.store.saveProfile(
       accent: _c,
       name: _name.text,
@@ -500,7 +501,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               for (var i = 0; i < avatars.length; i++)
                 GestureDetector(
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    buzz('tick');
                     setState(() => _avatar = i);
                   },
                   child: AnimatedContainer(
@@ -538,7 +539,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               for (final p in cardPatterns)
                 GestureDetector(
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    buzz('tick');
                     setState(() => _pattern = p);
                   },
                   child: AnimatedContainer(
@@ -1150,7 +1151,7 @@ class _DepixelState extends State<Depixel> {
       if (!mounted) return;
       for (var i = 0; i < _frames.length; i++) {
         setState(() => _i = i);
-        HapticFeedback.selectionClick();
+        buzz('tick');
         await Future<void>.delayed(Duration(milliseconds: i == 0 ? 420 : 170));
         if (!mounted) return;
       }

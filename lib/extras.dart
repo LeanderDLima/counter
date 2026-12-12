@@ -10,6 +10,7 @@ import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 /// '21:15' on the day of [day], or null.
 DateTime? timeOn(DateTime? day, String hhmm) {
@@ -330,7 +331,7 @@ class _PointsCalcState extends State<PointsCalc> {
                   foregroundColor: onColor(c.main),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
               onPressed: () {
-                HapticFeedback.mediumImpact();
+                buzz('click');
                 widget.store!.update(c, (x) {
                   x.data['points'] = ((x.n('points') + pts) * 100).round() / 100;
                   logPoints(x, pts);
@@ -467,7 +468,7 @@ class MemberValue extends StatelessWidget {
           const SizedBox(height: 10),
           _row('GUEST PASSES LEFT', '$guests',
               trailing: _miniBtn('USE', () {
-                HapticFeedback.mediumImpact();
+                buzz('click');
                 store.update(c, (x) => x.data['guests'] = guests - 1);
               }, color: c.main)),
         ],

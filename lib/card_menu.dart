@@ -14,7 +14,7 @@ import 'theme.dart';
 
 /// Everything you can do to one card. Long-press a card, or swipe it left.
 void showCardMenu(BuildContext context, Store store, CardItem c) {
-  HapticFeedback.mediumImpact();
+  buzz('click');
   final pinned = c.data['pinned'] == true;
   final vault = c.data['vault'] == true;
   Widget item(IconData i, String t, VoidCallback onTap, {String? sub, Color? color}) => ListTile(

@@ -10,6 +10,7 @@ import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'types.dart';
+import 'platform.dart';
 
 /// Add several cards at once from barcode screenshots: pick them, COUNTER
 /// reads each one on the phone, you name them, done.
@@ -89,7 +90,7 @@ class _BulkPageState extends State<_BulkPage> {
       ));
       n++;
     }
-    HapticFeedback.mediumImpact();
+    buzz('click');
     sfx('stamp');
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$n CARDS ADDED')));

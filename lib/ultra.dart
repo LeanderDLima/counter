@@ -11,6 +11,7 @@ import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 /// ULTRA MINIMAL: black and white, terminal type, only what you need at the
 /// counter. No colour, no gradients, no animation.
@@ -72,7 +73,7 @@ class _UltraShellState extends State<UltraShell> {
 
   Widget _btn(String label, VoidCallback onTap, {bool solid = false}) => InkWell(
         onTap: () {
-          HapticFeedback.selectionClick();
+          buzz('tick');
           onTap();
         },
         child: Container(
@@ -107,7 +108,7 @@ class _UltraShellState extends State<UltraShell> {
                   // a small way out, up top and out of the way of the list
                   InkWell(
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      buzz('tick');
                       store.put('ultra', false);
                     },
                     child: Container(
@@ -129,7 +130,7 @@ class _UltraShellState extends State<UltraShell> {
                             final c = list[i];
                             return InkWell(
                               onTap: () {
-                                HapticFeedback.selectionClick();
+                                buzz('tick');
                                 store.markUsed(c);
                                 Navigator.of(context).push(MaterialPageRoute<void>(
                                     builder: (_) => UltraCard(store: store, cardId: c.id)));
@@ -231,7 +232,7 @@ class _UltraCardState extends State<UltraCard> {
   Widget _act(String label, VoidCallback onTap) => Expanded(
         child: InkWell(
           onTap: () {
-            HapticFeedback.mediumImpact();
+            buzz('click');
             onTap();
           },
           child: Container(

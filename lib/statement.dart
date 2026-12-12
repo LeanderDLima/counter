@@ -7,6 +7,7 @@ import 'editions.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'today.dart';
+import 'platform.dart';
 
 // ---------------------------------------------------------------------------
 // The monthly statement: a long receipt for last month, worked out on the
@@ -37,7 +38,7 @@ int showsIn(Store s, DateTime m) =>
 bool statementReady(Store s) => DateTime.now().day <= 7 && showsIn(s, lastMonth()) > 0;
 
 void openStatement(BuildContext context, Store store, [DateTime? month]) {
-  HapticFeedback.mediumImpact();
+  buzz('click');
   Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (_) => _StatementPage(store: store, month: month ?? lastMonth()),
   ));

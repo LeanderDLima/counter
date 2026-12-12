@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -191,7 +192,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         );
         if (yes == true) {
           await store.upsert(got);
-          HapticFeedback.heavyImpact();
+          buzz('heavy');
           sfx('stamp');
           if (mounted) openCard(context, store, got);
         }
@@ -312,28 +313,24 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           final mode = store.opt('panic');
           if (mode == 'triple_any' || (mode == 'triple_top' && e.position.dy < 120)) {
             if (_taps.tap()) {
-              HapticFeedback.heavyImpact();
+              buzz('heavy');
               _panic();
             }
           }
         },
         child: Scaffold(
+        // Only the open tab is laid out and painted. The others stay alive offstage
+        // (scroll position and state kept) but cost nothing, and the tab you leave
+        // vanishes at once, so you never see it under the one you picked.
         body: Stack(children: [
           for (var i = 0; i < pages.length; i++)
             Positioned.fill(
-              child: IgnorePointer(
-                ignoring: i != _tab,
-                child: AnimatedOpacity(
-                  opacity: i == _tab ? 1 : 0,
-                  duration: Duration(milliseconds: motion ? 260 : 0),
-                  curve: Curves.easeOut,
-                  child: AnimatedSlide(
-                    offset: i == _tab ? Offset.zero : const Offset(0, 0.015),
-                    duration: Duration(milliseconds: motion ? 320 : 0),
-                    curve: Curves.easeOutCubic,
-                    // pause the hidden tab's own animations, not the fade
-                    child: TickerMode(enabled: i == _tab, child: pages[i]),
-                  ),
+              child: Offstage(
+                offstage: i != _tab,
+                child: TickerMode(
+                  enabled: i == _tab,
+                  // same widget whether open or not, so a tab keeps its state
+                  child: _TabFade(active: i == _tab, motion: motion, blur: motion && store.flag('tabBlur') && store.flag('blur'), child: RepaintBoundary(child: pages[i])),
                 ),
               ),
             ),
@@ -369,6 +366,55 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
     ]);
   }
+}
+
+/// Fades and lifts a tab in when it becomes the open one.
+class _TabFade extends StatefulWidget {
+  const _TabFade({required this.active, required this.motion, required this.blur, required this.child});
+  final bool active, motion, blur;
+  final Widget child;
+
+  @override
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 180), value: 1);
+
+  @override
+  void didUpdateWidget(_TabFade old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) {
+      if (widget.motion) {
+        _c.forward(from: 0);
+      } else {
+        _c.value = 1;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = Curves.easeOutCubic.transform(_c.value);
+          Widget w = Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child);
+          // a split-second soft focus as the tab arrives, gone by the time it's in place
+          if (widget.blur && t < 1) {
+            final b = 6 * (1 - t);
+            w = ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: b, sigmaY: b), child: w);
+          }
+          return Opacity(opacity: t, child: w);
+        },
+      );
 }
 
 class _TabBar extends StatelessWidget {
@@ -465,7 +511,7 @@ class _StatusStripState extends State<StatusStrip> {
   void initState() {
     super.initState();
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
+      if (mounted && Perf.visible(context)) {
         setState(() {
           _now = DateTime.now();
           _blink = !_blink;
@@ -540,7 +586,7 @@ class _CardsPageState extends State<CardsPage> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted || store.upcomingTickets.isEmpty) return;
+      if (!mounted || store.upcomingTickets.isEmpty || !Perf.visible(context)) return;
       if (Perf.shouldTick(t.tick, store.upcomingTickets.map((c) => c.date('when')))) setState(() {});
     });
   }
@@ -584,7 +630,7 @@ class _CardsPageState extends State<CardsPage> {
     final earned = store.flag('unlockEditions') ? editionEarned(before, before + 1) : null;
     if (earned != null) {
       // a new edition: this beats the usual "counted" bar
-      HapticFeedback.heavyImpact();
+      buzz('heavy');
       sfx('stamp');
       final m = ScaffoldMessenger.of(context);
       m.hideCurrentSnackBar();
@@ -1098,7 +1144,7 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
                   if (c.type == 'stamps')
                     Expanded(
                       child: _quick('+1 STAMP', () {
-                        HapticFeedback.mediumImpact();
+                        buzz('click');
                         store.update(c, (x) {
                           final t = x.n('total', 10).toInt();
                           final s = x.n('stamps').toInt();

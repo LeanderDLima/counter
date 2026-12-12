@@ -10,6 +10,7 @@ import 'pixel.dart';
 import 'stamps.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'platform.dart';
 
 // ---------------------------------------------------------------------------
 // Wax seals: pressed pixel wax with an emblem.
@@ -207,7 +208,7 @@ class MySticker extends StatelessWidget {
         inner = CustomPaint(painter: _PxPainter(n, cols));
         break;
       case 'img':
-        inner = Image.memory(base64Decode(data['b'] as String), fit: BoxFit.cover, gaplessPlayback: true);
+        inner = Image.memory(_stickerBytes(data['b'] as String), fit: BoxFit.cover, gaplessPlayback: true);
         break;
       default: // drawn
         final rows = (data['rows'] as List).cast<String>();
@@ -422,11 +423,11 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
                   top: f.dy * h - 20,
                   child: GestureDetector(
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      buzz('tick');
                       widget.onSelect?.call(key);
                     },
                     onPanStart: (_) {
-                      HapticFeedback.selectionClick();
+                      buzz('tick');
                       widget.onSelect?.call(key);
                       setState(() => _held = key);
                     },
@@ -439,7 +440,7 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
                       widget.onMoved(key, next);
                     },
                     onPanEnd: (_) {
-                      HapticFeedback.lightImpact();
+                      buzz('tick');
                       setState(() => _held = null);
                     },
                     child: AnimatedScale(
@@ -550,7 +551,7 @@ class _ColorPixelEditorState extends State<ColorPixelEditor> {
 
   Widget _chip(String label, bool on, VoidCallback tap) => GestureDetector(
         onTap: () {
-          HapticFeedback.selectionClick();
+          buzz('tick');
           tap();
         },
         child: Container(
@@ -581,7 +582,7 @@ class _ColorPixelEditorState extends State<ColorPixelEditor> {
         for (final col in _palette)
           GestureDetector(
             onTap: () {
-              HapticFeedback.selectionClick();
+              buzz('tick');
               setState(() {
                 _ink = col;
                 if (_tool == 'erase') _tool = 'paint';
@@ -653,3 +654,13 @@ Widget builtInSticker(int i, {double size = 34}) => PostageStamp(design: stampOf
 
 /// Theme helpers kept here so the decor file stands alone.
 TextStyle decorLabel() => pixel(11, color: Pal.muted);
+
+
+// A photo sticker used to be decoded again on every redraw (every tilt), which also
+// made Flutter treat it as a new picture each time. Now each one is decoded once.
+final _stickerCache = <int, Uint8List>{};
+Uint8List _stickerBytes(String b) {
+  final key = Object.hash(b.length, b.hashCode);
+  if (_stickerCache.length > 64) _stickerCache.clear();
+  return _stickerCache[key] ??= base64Decode(b);
+}

@@ -29,7 +29,7 @@ class _TicketsPageState extends State<TicketsPage> {
   void initState() {
     super.initState();
     _t = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted || widget.store.upcomingTickets.isEmpty) return;
+      if (!mounted || widget.store.upcomingTickets.isEmpty || !Perf.visible(context)) return;
       if (Perf.shouldTick(t.tick, widget.store.upcomingTickets.map((c) => c.date('when')))) {
         setState(() {});
       }

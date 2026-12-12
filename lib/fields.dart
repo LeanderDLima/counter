@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 /// Custom fields: anyone can add their own, with a type that decides how it
 /// looks and what tapping it does.
@@ -486,7 +487,7 @@ class _FieldsPanelState extends State<FieldsPanel> {
           Text(fmtNum(n), style: mono(30, color: Colors.white)),
           IconButton(
               onPressed: () {
-                HapticFeedback.selectionClick();
+                buzz('tick');
                 _update({...f, 'value': n + 1});
               },
               icon: Icon(Icons.add_rounded, color: c.main)),

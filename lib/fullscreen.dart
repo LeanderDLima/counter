@@ -9,11 +9,12 @@ import 'summary.dart';
 import 'theme.dart';
 import 'types.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 /// Full screen: just the code, huge, on paper, with what the person at the
 /// counter needs to see. Tap anywhere to close.
 void openFullCode(BuildContext context, Store store, CardItem c) {
-  HapticFeedback.mediumImpact();
+  buzz('click');
   Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: true,
     transitionDuration: const Duration(milliseconds: 380),
@@ -179,7 +180,7 @@ class _FullCodeState extends State<_FullCode> {
 /// The number alone, as big as it goes, for the cashier to type in when the
 /// scanner won't read the code. Tap anywhere to close.
 void showCashierNumber(BuildContext context, String code, Color ink, Color paper) {
-  HapticFeedback.mediumImpact();
+  buzz('click');
   final groups = groupedCode(code).split(' ');
   showGeneralDialog<void>(
     context: context,

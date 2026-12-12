@@ -11,12 +11,21 @@ building anything big.
 > Rule for all of this: restraint. Keep 3–4 signature moments (the receipt, the real card,
 > the seal, 1-bit) perfect and let everything else be quiet. Fun is best when it's rare.
 
-- F-Droid submission (needs the signing secrets first)
-- iOS version (needs Apple's $99/year developer account for TestFlight or the App Store)
+- F-Droid submission (signing key is set up, so this is ready to start)
+- iPhone: free web version (PWA, Add to Home Screen, no widget/NFC/live notification); a real iOS app needs Apple's $99/year account
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
+- Smoother heavy editions (Negative, Glitch, Holo, Polychrome): draw the card once as a still picture and apply the edition effect on top while it tilts, instead of redrawing the whole card every frame
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
-- Smoother card tilt: glide between sensor readings (animate at screen refresh) without bringing back the heat. Leander to confirm on build 67 first
+
+## 1.0.3 — 12 Dec 2026
+
+- Haptics you can actually feel: COUNTER now uses the phone's own vibration effects (tick, click, heavy click) instead of the system touch feedback, which is very faint or off on many Samsung phones. Settings > Haptics now turns off every vibration in the app, not just some.
+- Under the hood, nothing looks different: the member card in Settings stops reading the motion sensor while you're on another tab; clocks and countdowns rest while COUNTER is in the background; photo stickers are decoded once instead of on every tilt.
+- Hidden tabs stay still: countdowns and clocks in tabs you're not looking at no longer tick and redraw every second. Lighter on battery.
+- A split-second soft blur as each tab opens. Turn it off in Settings > Power user > View > Blur when switching tabs (it's also off when Animations or Blur are off).
+- Smoother tab switching: the tab you leave disappears straight away (no more seeing it under the new one), and the hidden tabs no longer get redrawn in the background, which is lighter on battery too.
+- Test builds now name themselves after the version they lead up to (like 1.0.3-test.120), in the app and on GitHub, so Obtainium can follow them.
 
 ## 1.0.2 — 12 Dec 2026
 

@@ -184,6 +184,7 @@ const defaultSettings = <String, Object>{
   'dither': true,
   'motion': true,
   'blur': true,
+  'tabBlur': true, // a quick soft focus as a tab opens
   'sounds': false, // quiet unless you turn it on
   'tilt': true,
   'memberEdition': 'foil',
@@ -415,6 +416,7 @@ class Store extends ChangeNotifier {
     clock24 = flag('clock24');
     bigCodeNumber = opt('codeNumber') != 'small';
     showCodes = flag('showTags');
+    hapticsOn = flag('haptics');
     Perf.user.value = flag('calm');
   }
 

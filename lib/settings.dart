@@ -170,6 +170,8 @@ class SettingsPage extends StatelessWidget {
                     (v) => v.toString().toUpperCase()),
                 _toggle('suggest', Icons.auto_awesome_outlined, Pal.ink, 'Suggestions',
                     'Suggests the card you usually need around now, at the top'),
+                _toggle('tabBlur', Icons.blur_linear_rounded, Pal.ink, 'Blur when switching tabs',
+                    'A split-second soft focus as each tab opens'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
                     'A fresh launch opens straight into search, keyboard up. Switching apps never does'),
               ]),
@@ -989,7 +991,7 @@ class MakerCard extends StatelessWidget {
   static const _repo = 'https://github.com/LeanderDLima/counter';
 
   Future<void> _open(BuildContext context, String url) async {
-    HapticFeedback.selectionClick();
+    buzz('tick');
     final ok = await Launch.i.openUrl(url);
     if (!ok && context.mounted) {
       await Clipboard.setData(ClipboardData(text: url));
