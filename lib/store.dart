@@ -184,6 +184,7 @@ const defaultSettings = <String, Object>{
   'dither': true,
   'motion': true,
   'blur': true,
+  'tabBlur': true, // a quick soft focus as a tab opens
   'sounds': false, // quiet unless you turn it on
   'tilt': true,
   'memberEdition': 'foil',

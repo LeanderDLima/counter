@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -329,7 +330,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 child: TickerMode(
                   enabled: i == _tab,
                   // same widget whether open or not, so a tab keeps its state
-                  child: _TabFade(active: i == _tab, motion: motion, child: RepaintBoundary(child: pages[i])),
+                  child: _TabFade(active: i == _tab, motion: motion, blur: motion && store.flag('tabBlur') && store.flag('blur'), child: RepaintBoundary(child: pages[i])),
                 ),
               ),
             ),
@@ -369,8 +370,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
 /// Fades and lifts a tab in when it becomes the open one.
 class _TabFade extends StatefulWidget {
-  const _TabFade({required this.active, required this.motion, required this.child});
-  final bool active, motion;
+  const _TabFade({required this.active, required this.motion, required this.blur, required this.child});
+  final bool active, motion, blur;
   final Widget child;
 
   @override
@@ -405,7 +406,13 @@ class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin 
         child: widget.child,
         builder: (_, child) {
           final t = Curves.easeOutCubic.transform(_c.value);
-          return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child));
+          Widget w = Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child);
+          // a split-second soft focus as the tab arrives, gone by the time it's in place
+          if (widget.blur && t < 1) {
+            final b = 6 * (1 - t);
+            w = ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: b, sigmaY: b), child: w);
+          }
+          return Opacity(opacity: t, child: w);
         },
       );
 }

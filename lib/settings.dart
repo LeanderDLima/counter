@@ -170,6 +170,8 @@ class SettingsPage extends StatelessWidget {
                     (v) => v.toString().toUpperCase()),
                 _toggle('suggest', Icons.auto_awesome_outlined, Pal.ink, 'Suggestions',
                     'Suggests the card you usually need around now, at the top'),
+                _toggle('tabBlur', Icons.blur_linear_rounded, Pal.ink, 'Blur when switching tabs',
+                    'A split-second soft focus as each tab opens'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
                     'A fresh launch opens straight into search, keyboard up. Switching apps never does'),
               ]),

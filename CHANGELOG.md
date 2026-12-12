@@ -20,6 +20,7 @@ building anything big.
 
 ## Next release
 
+- A split-second soft blur as each tab opens. Turn it off in Settings > Power user > View > Blur when switching tabs (it's also off when Animations or Blur are off).
 - Smoother tab switching: the tab you leave disappears straight away (no more seeing it under the new one), and the hidden tabs no longer get redrawn in the background, which is lighter on battery too.
 - Test builds now name themselves after the version they lead up to (like 1.0.3-test.120), in the app and on GitHub, so Obtainium can follow them.
 
