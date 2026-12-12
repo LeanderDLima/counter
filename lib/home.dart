@@ -602,6 +602,8 @@ class _CardsPageState extends State<CardsPage> {
         .where((c) => _filter == null || c.type == _filter)
         .where((c) => _folder == null || c.s('folder') == _folder)
         .toList();
+    // your own arranged order wins when you've chosen it
+    if (store.opt('cardOrder') == 'manual') return store.sortedByUse(list);
     list.sort((a, b) {
       final pa = a.data['pinned'] == true ? 0 : 1;
       final pb = b.data['pinned'] == true ? 0 : 1;
@@ -663,9 +665,11 @@ class _CardsPageState extends State<CardsPage> {
         final layout = store.opt('layout');
         if (layout == 'minimal') {
           const order = ['points', 'stamps', 'member', 'gift', 'id', 'ticket'];
+          // grouped by type; inside a group, the order you already see (yours or automatic)
+          final pos = {for (var i = 0; i < cards.length; i++) cards[i].id: i};
           cards.sort((a, b) {
             final t = order.indexOf(a.type).compareTo(order.indexOf(b.type));
-            return t;
+            return t != 0 ? t : pos[a.id]!.compareTo(pos[b.id]!);
           });
         }
         final data = layout == 'data';

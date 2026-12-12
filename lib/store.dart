@@ -184,7 +184,9 @@ const defaultSettings = <String, Object>{
   'dither': true,
   'motion': true,
   'blur': true,
-  'tabBlur': true, // a quick soft focus as a tab opens
+  'tabBlur': true,
+  'cardOrder': 'auto', // auto: pinned, most used, newest | manual: your own order
+  'myOrder': <String>[], // card ids in the order you arranged them // a quick soft focus as a tab opens
   'sounds': false, // quiet unless you turn it on
   'tilt': true,
   'memberEdition': 'foil',
@@ -440,9 +442,25 @@ class Store extends ChangeNotifier {
     return l;
   }
 
-  /// Pinned first, then most used, then newest.
+  /// Pinned first, then most used, then newest. Or, if you've chosen your own
+  /// order (Power user), exactly the order you dragged them into; new cards go last.
   List<CardItem> sortedByUse(Iterable<CardItem> src) {
     final l = List<CardItem>.of(src);
+    if (opt('cardOrder') == 'manual') {
+      final order = <String, int>{};
+      final saved = settings['myOrder'];
+      if (saved is List) {
+        for (var i = 0; i < saved.length; i++) {
+          order[saved[i].toString()] = i;
+        }
+      }
+      l.sort((a, b) {
+        final ia = order[a.id] ?? 1 << 30, ib = order[b.id] ?? 1 << 30;
+        if (ia != ib) return ia.compareTo(ib);
+        return a.created.compareTo(b.created);
+      });
+      return l;
+    }
     l.sort((a, b) {
       final pa = a.data['pinned'] == true ? 0 : 1;
       final pb = b.data['pinned'] == true ? 0 : 1;

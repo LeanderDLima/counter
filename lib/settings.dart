@@ -207,6 +207,13 @@ class SettingsPage extends StatelessWidget {
                     (v) => '${v}H'),
                 _toggle('scrapbook', Icons.photo_album_outlined, Pal.ink, 'Scrapbook',
                     'Past tickets as a grid of stubs'),
+                _cycle('cardOrder', Icons.swap_vert_rounded, Pal.ink, 'Card order',
+                    'Automatic: pinned, then most used. Yours: the order you arrange', const ['auto', 'manual'],
+                    (v) => v == 'manual' ? 'YOURS' : 'AUTO'),
+                _row(Icons.drag_indicator_rounded, Pal.ink, 'Arrange cards', 'Drag your cards into any order',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => ArrangeCardsPage(store: store)))),
               ]),
               _section('AT THE COUNTER'),
               _group([
@@ -1085,4 +1092,77 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPainter old) => old.color != color;
+}
+
+
+/// Drag cards into your own order. Saving switches Card order to "Yours".
+class ArrangeCardsPage extends StatefulWidget {
+  const ArrangeCardsPage({super.key, required this.store});
+  final Store store;
+
+  @override
+  State<ArrangeCardsPage> createState() => _ArrangeCardsPageState();
+}
+
+class _ArrangeCardsPageState extends State<ArrangeCardsPage> {
+  late final List<CardItem> _cards =
+      widget.store.sortedByUse(widget.store.cards.where((c) => c.type != 'ticket'));
+
+  Future<void> _save() async {
+    await widget.store.put('myOrder', _cards.map((c) => c.id).toList());
+    await widget.store.put('cardOrder', 'manual');
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Pal.bg,
+      appBar: AppBar(
+        title: Text('ARRANGE CARDS', style: pixel(12)),
+        actions: [
+          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(10, color: widget.store.tint))),
+        ],
+      ),
+      body: _cards.isEmpty
+          ? Center(child: Text('No cards yet.', style: ui(15, color: Pal.muted)))
+          : ReorderableListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+              itemCount: _cards.length,
+              onReorder: (from, to) => setState(() {
+                if (to > from) to -= 1;
+                _cards.insert(to, _cards.removeAt(from));
+                buzz('tick');
+              }),
+              itemBuilder: (_, i) {
+                final c = _cards[i];
+                return Container(
+                  key: ValueKey(c.id),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                  decoration: BoxDecoration(
+                    color: Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Pal.line),
+                  ),
+                  child: Row(children: [
+                    CardChip.of(c, size: 34),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(c.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(15, weight: FontWeight.w600)),
+                    ),
+                    ReorderableDragStartListener(
+                      index: i,
+                      child: const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: Icon(Icons.drag_indicator_rounded, color: Pal.faint),
+                      ),
+                    ),
+                  ]),
+                );
+              },
+            ),
+    );
+  }
 }

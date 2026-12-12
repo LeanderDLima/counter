@@ -15,12 +15,12 @@ building anything big.
 - iPhone: free web version (PWA, Add to Home Screen, no widget/NFC/live notification); a real iOS app needs Apple's $99/year account
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
-- Smoother heavy editions (Negative, Glitch, Holo, Polychrome): draw the card once as a still picture and apply the edition effect on top while it tilts, instead of redrawing the whole card every frame
-- Arrange cards in any order: a manual order you set by dragging (Power user setting), alongside the automatic sorting
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
 ## Next release
 
+- Smoother heavy editions: Negative and Polychrome cards are drawn once as a picture and recoloured while you tilt, instead of being re-rendered every frame. Holo's film grid and Glitch's scanlines are drawn once and reused. Same look, smoother tilt, less heat.
+- Your own card order: Settings > Power user > Cards > Arrange cards lets you drag cards into any order. Card order switches between Automatic (pinned, then most used) and Yours. New cards go at the end.
 ## 1.0.3 — 12 Dec 2026
 
 - Haptics you can actually feel: COUNTER now uses the phone's own vibration effects (tick, click, heavy click) instead of the system touch feedback, which is very faint or off on many Samsung phones. Settings > Haptics now turns off every vibration in the app, not just some.

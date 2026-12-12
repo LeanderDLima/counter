@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'decor.dart';
 import 'perf.dart';
@@ -121,6 +122,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
     super.initState();
     Perf.calmChanges.addListener(_sync);
     _sync();
+    _sig = _signatureOf(widget.card);
   }
 
   void _sync() {
@@ -135,6 +137,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
   void didUpdateWidget(covariant EditionLayer old) {
     super.didUpdateWidget(old);
     _sync();
+    _sig = _signatureOf(widget.card);
   }
 
   @override
@@ -154,6 +157,12 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
     ];
   }
 
+  // changes whenever anything drawn on the card could change, so the picture is redrawn.
+  // Worked out when the card is (re)built, not on every tilt frame.
+  String _sig = '';
+  String _signatureOf(CardItem c) =>
+      '${c.name}|${c.code}|${c.format}|${c.color}|${c.color2}|${c.uses}|${c.data.toString().hashCode}';
+
   @override
   Widget build(BuildContext context) {
     final c = widget.card;
@@ -171,18 +180,18 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
         final v = (0.5 + tilt.dx * 0.35 + tilt.dy * 0.2).clamp(0.0, 1.0);
         // cache the card underneath so the moving sheen doesn't redraw it every frame
         Widget body = RepaintBoundary(child: widget.child);
-        if (ed == 'negative') {
-          body = ColorFiltered(
-            colorFilter: const ColorFilter.matrix([
-              -1, 0, 0, 0, 255, //
-              0, -1, 0, 0, 255, //
-              0, 0, -1, 0, 255, //
-              0, 0, 0, 1, 0,
-            ]),
-            child: body,
+        if (ed == 'negative' || ed == 'poly') {
+          // Negative and Polychrome colour the whole card. Done as a live filter, the
+          // phone re-renders the card off-screen on every tilt frame, which is what
+          // made these cards stutter. Instead the card is drawn once as a picture and
+          // the colour change is applied while painting that picture: same look.
+          body = _Baked(
+            signature: _sig,
+            filter: ed == 'negative'
+                ? const [-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]
+                : _hue(v * 540),
+            child: widget.child,
           );
-        } else if (ed == 'poly') {
-          body = ColorFiltered(colorFilter: ColorFilter.matrix(_hue(v * 540)), child: body);
         }
         final shift = (v * 2 - 1) + tilt.dx * 1.4;
         Widget? sheen;
@@ -320,12 +329,8 @@ class _Holo extends CustomPainter {
       ..blendMode = BlendMode.dstOut
       ..color = const Color(0x99000000)
       ..strokeWidth = 1.3;
-    for (var x = 0.0; x < size.width; x += 4) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), cut);
-    }
-    for (var y = 0.0; y < size.height; y += 4) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), cut);
-    }
+    // the grid never changes: recorded once per card size, then replayed
+    canvas.drawPicture(_gridOf(size, cut));
     canvas.restore();
     // one soft streak of light that follows the phone
     final c = Offset(size.width * (0.5 - tilt.dx * 0.6), size.height * (0.4 - tilt.dy * 0.6));
@@ -432,10 +437,7 @@ class _Glitch extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final line = Paint()..color = const Color(0x22000000);
-    for (var y = 0.0; y < size.height; y += 3) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
-    }
+    canvas.drawPicture(_scanOf(size));
     final r = math.Random((t * 20).floor());
     for (var i = 0; i < 3; i++) {
       final y = r.nextDouble() * size.height;
@@ -480,5 +482,150 @@ class SealBadge extends StatelessWidget {
       ),
       child: PixelArt(_art, size: size, ink: color, accent: dark),
     );
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Pictures recorded once and replayed: cheap to draw on every tilt frame
+// ---------------------------------------------------------------------------
+
+final _grids = <Size, ui.Picture>{};
+ui.Picture _gridOf(Size size, Paint cut) {
+  if (_grids.length > 8) _grids.clear();
+  return _grids[size] ??= () {
+    final rec = ui.PictureRecorder();
+    final cv = Canvas(rec);
+    for (var x = 0.0; x < size.width; x += 4) {
+      cv.drawLine(Offset(x, 0), Offset(x, size.height), cut);
+    }
+    for (var y = 0.0; y < size.height; y += 4) {
+      cv.drawLine(Offset(0, y), Offset(size.width, y), cut);
+    }
+    return rec.endRecording();
+  }();
+}
+
+final _scans = <Size, ui.Picture>{};
+ui.Picture _scanOf(Size size) {
+  if (_scans.length > 8) _scans.clear();
+  return _scans[size] ??= () {
+    final rec = ui.PictureRecorder();
+    final cv = Canvas(rec);
+    final line = Paint()..color = const Color(0x22000000);
+    for (var y = 0.0; y < size.height; y += 3) {
+      cv.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
+    }
+    return rec.endRecording();
+  }();
+}
+
+/// Shows [child] live for a frame, takes a picture of it, then paints that picture
+/// with a colour [filter]. Redraws the picture when [signature] or the size changes.
+class _Baked extends StatefulWidget {
+  const _Baked({required this.signature, required this.filter, required this.child});
+  final String signature;
+  final List<double> filter;
+  final Widget child;
+
+  @override
+  State<_Baked> createState() => _BakedState();
+}
+
+class _BakedState extends State<_Baked> {
+  final _key = GlobalKey();
+  ui.Image? _img;
+  Size? _size;
+  String? _sig;
+  bool _busy = false;
+
+  @override
+  void didUpdateWidget(covariant _Baked old) {
+    super.didUpdateWidget(old);
+    if (old.signature != widget.signature) _drop();
+  }
+
+  void _drop() {
+    _img?.dispose();
+    _img = null;
+  }
+
+  void _capture(Size size, double dpr) {
+    if (_busy) return;
+    _busy = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final b = _key.currentContext?.findRenderObject();
+        if (b is RenderRepaintBoundary && mounted) {
+          final img = await b.toImage(pixelRatio: dpr);
+          if (!mounted) {
+            img.dispose();
+          } else {
+            setState(() {
+              _drop();
+              _img = img;
+              _size = size;
+              _sig = widget.signature;
+            });
+          }
+        }
+      } catch (_) {
+        // keep showing it live if the picture can't be taken
+      } finally {
+        _busy = false;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _drop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(builder: (context, box) {
+      final size = box.biggest;
+      final ready = _img != null && _size == size && _sig == widget.signature;
+      if (ready) {
+        return CustomPaint(size: size, painter: _BakedPainter(_img!, widget.filter));
+      }
+      _capture(size, dpr);
+      return ColorFiltered(
+        colorFilter: ColorFilter.matrix(widget.filter),
+        child: RepaintBoundary(key: _key, child: widget.child),
+      );
+    });
+  }
+}
+
+class _BakedPainter extends CustomPainter {
+  _BakedPainter(this.img, this.filter);
+  final ui.Image img;
+  final List<double> filter;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawImageRect(
+      img,
+      Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+      Offset.zero & size,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = ColorFilter.matrix(filter),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _BakedPainter old) => old.img != img || !_same(old.filter, filter);
+
+  static bool _same(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 }
