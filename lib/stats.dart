@@ -9,6 +9,7 @@ import 'today.dart';
 import 'theme.dart';
 import 'types.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 /// STATS: what you actually do with your cards, in numbers and percentages.
 /// One period picker drives the whole page, and every number compares
@@ -390,7 +391,7 @@ class _StatsPageState extends State<StatsPage> {
             Expanded(
               child: GestureDetector(
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  buzz('tick');
                   setState(() => _range = r);
                 },
                 child: AnimatedContainer(

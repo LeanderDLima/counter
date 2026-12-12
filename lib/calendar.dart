@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'card_view.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'platform.dart';
 
 class CalEvent {
   const CalEvent(this.card, this.when, this.label, this.color);
@@ -149,7 +150,7 @@ class _CalendarStripState extends State<CalendarStrip> {
                           final isSel = selected != null && _same(date, selected);
                           return GestureDetector(
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              buzz('tick');
                               setState(() => _day = isSel ? null : date);
                             },
                             child: AnimatedContainer(

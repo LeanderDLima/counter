@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'store.dart';
 import 'theme.dart';
+import 'platform.dart';
 
 /// The four home layouts, in plain words, each with a tiny preview drawn
 /// from your own cards so you can see what you'd get before you pick.
@@ -41,7 +42,7 @@ class LayoutPicker extends StatelessWidget {
             for (final (id, name, line) in homeLayouts)
               GestureDetector(
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  buzz('tick');
                   store.put('layout', id);
                 },
                 child: AnimatedContainer(
@@ -200,7 +201,7 @@ class VisualsPicker extends StatelessWidget {
     Widget seg(String id, String label) => Expanded(
           child: GestureDetector(
             onTap: () async {
-              HapticFeedback.selectionClick();
+              buzz('tick');
               for (final kv in visualPresets[id]!.entries) {
                 await store.put(kv.key, kv.value);
               }

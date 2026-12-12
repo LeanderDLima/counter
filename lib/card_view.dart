@@ -254,7 +254,7 @@ class _CardViewState extends State<CardView> {
                   else ...[
                     GestureDetector(
                       onDoubleTap: () {
-                        HapticFeedback.mediumImpact();
+                        buzz('click');
                         setState(() => _flipped = !_flipped);
                       },
                       child: TiltCard(
@@ -319,7 +319,7 @@ class _CardViewState extends State<CardView> {
                           child: SoftButton(
                               label: 'Flip',
                               onPressed: () {
-                                HapticFeedback.mediumImpact();
+                                buzz('click');
                                 setState(() => _flipped = !_flipped);
                               })),
                     ],
@@ -659,7 +659,7 @@ class _CardViewState extends State<CardView> {
             color: c.main,
             height: 56,
             onPressed: () {
-              HapticFeedback.heavyImpact();
+              buzz('heavy');
               sfx('chest');
               store.update(c, (x) {
                 x.data['stamps'] = 0;
@@ -676,7 +676,7 @@ class _CardViewState extends State<CardView> {
                 color: c.main,
                 height: 56,
                 onPressed: () {
-                  HapticFeedback.mediumImpact();
+                  buzz('click');
                   sfx('stamp');
                   store.update(c, (x) {
                     x.data['stamps'] = x.n('stamps').toInt() + 1;

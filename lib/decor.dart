@@ -10,6 +10,7 @@ import 'pixel.dart';
 import 'stamps.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'platform.dart';
 
 // ---------------------------------------------------------------------------
 // Wax seals: pressed pixel wax with an emblem.
@@ -422,11 +423,11 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
                   top: f.dy * h - 20,
                   child: GestureDetector(
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      buzz('tick');
                       widget.onSelect?.call(key);
                     },
                     onPanStart: (_) {
-                      HapticFeedback.selectionClick();
+                      buzz('tick');
                       widget.onSelect?.call(key);
                       setState(() => _held = key);
                     },
@@ -439,7 +440,7 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
                       widget.onMoved(key, next);
                     },
                     onPanEnd: (_) {
-                      HapticFeedback.lightImpact();
+                      buzz('tick');
                       setState(() => _held = null);
                     },
                     child: AnimatedScale(
@@ -550,7 +551,7 @@ class _ColorPixelEditorState extends State<ColorPixelEditor> {
 
   Widget _chip(String label, bool on, VoidCallback tap) => GestureDetector(
         onTap: () {
-          HapticFeedback.selectionClick();
+          buzz('tick');
           tap();
         },
         child: Container(
@@ -581,7 +582,7 @@ class _ColorPixelEditorState extends State<ColorPixelEditor> {
         for (final col in _palette)
           GestureDetector(
             onTap: () {
-              HapticFeedback.selectionClick();
+              buzz('tick');
               setState(() {
                 _ink = col;
                 if (_tool == 'erase') _tool = 'paint';

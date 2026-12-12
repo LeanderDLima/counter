@@ -6,6 +6,7 @@ import 'pixel.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 // ---------------------------------------------------------------------------
 // Ticket kinds. Each kind asks for its own fields and gets its own extras.
@@ -158,7 +159,7 @@ class _SeatPickerState extends State<SeatPicker> {
   void _add(String seat) {
     final s = seat.toUpperCase().trim();
     if (seatCell(s) == null || widget.seats.contains(s)) return;
-    HapticFeedback.selectionClick();
+    buzz('tick');
     widget.onChanged([...widget.seats, s]);
   }
 
@@ -690,7 +691,7 @@ class PlanChecklist extends StatelessWidget {
         for (final it in items)
           InkWell(
             onTap: () {
-              HapticFeedback.selectionClick();
+              buzz('tick');
               store.update(card, (x) {
                 final d = (x.data['done'] is List)
                     ? (x.data['done'] as List).map((e) => e.toString()).toSet()

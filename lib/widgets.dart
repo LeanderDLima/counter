@@ -17,6 +17,7 @@ import 'editions.dart';
 import 'perf.dart';
 import 'theme.dart';
 import 'types.dart';
+import 'platform.dart';
 
 // ---------------------------------------------------------------------------
 // Barcodes
@@ -806,7 +807,7 @@ class SoftButton extends StatelessWidget {
 }
 
 void haptic(bool on) {
-  if (on) HapticFeedback.selectionClick();
+  if (on) buzz('tick');
 }
 
 // ---------------------------------------------------------------------------

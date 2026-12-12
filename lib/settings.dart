@@ -991,7 +991,7 @@ class MakerCard extends StatelessWidget {
   static const _repo = 'https://github.com/LeanderDLima/counter';
 
   Future<void> _open(BuildContext context, String url) async {
-    HapticFeedback.selectionClick();
+    buzz('tick');
     final ok = await Launch.i.openUrl(url);
     if (!ok && context.mounted) {
       await Clipboard.setData(ClipboardData(text: url));

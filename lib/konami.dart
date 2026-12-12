@@ -7,6 +7,7 @@ import 'decor.dart';
 import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'platform.dart';
 
 // ---------------------------------------------------------------------------
 // ↑ ↑ ↓ ↓ ← → ← → B A
@@ -23,7 +24,7 @@ Future<void> playKonami(BuildContext context, Store store) async {
   final first = !store.flag('konami');
   await store.put('konami', true);
   for (var i = 0; i < 3; i++) {
-    HapticFeedback.heavyImpact();
+    buzz('heavy');
     await Future<void>.delayed(const Duration(milliseconds: 90));
   }
   sfx('stamp');
@@ -102,7 +103,7 @@ class _KonamiPadState extends State<KonamiPad> {
   void _add(String k) {
     _got.add(k);
     if (_got.length > _code.length) _got.removeAt(0);
-    HapticFeedback.selectionClick();
+    buzz('tick');
     if (_got.length == _code.length && List.generate(_code.length, (i) => _got[i] == _code[i]).every((x) => x)) {
       _got.clear();
       playKonami(context, widget.store);

@@ -192,7 +192,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         );
         if (yes == true) {
           await store.upsert(got);
-          HapticFeedback.heavyImpact();
+          buzz('heavy');
           sfx('stamp');
           if (mounted) openCard(context, store, got);
         }
@@ -313,7 +313,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           final mode = store.opt('panic');
           if (mode == 'triple_any' || (mode == 'triple_top' && e.position.dy < 120)) {
             if (_taps.tap()) {
-              HapticFeedback.heavyImpact();
+              buzz('heavy');
               _panic();
             }
           }
@@ -630,7 +630,7 @@ class _CardsPageState extends State<CardsPage> {
     final earned = store.flag('unlockEditions') ? editionEarned(before, before + 1) : null;
     if (earned != null) {
       // a new edition: this beats the usual "counted" bar
-      HapticFeedback.heavyImpact();
+      buzz('heavy');
       sfx('stamp');
       final m = ScaffoldMessenger.of(context);
       m.hideCurrentSnackBar();
@@ -1144,7 +1144,7 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
                   if (c.type == 'stamps')
                     Expanded(
                       child: _quick('+1 STAMP', () {
-                        HapticFeedback.mediumImpact();
+                        buzz('click');
                         store.update(c, (x) {
                           final t = x.n('total', 10).toInt();
                           final s = x.n('stamps').toInt();

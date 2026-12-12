@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
 import 'theme.dart';
+import 'platform.dart';
 
 // ---------------------------------------------------------------------------
 // Your own picture on the front of a card. Pick a photo, move and pinch it
@@ -97,7 +98,7 @@ class _CropPageState extends State<_CropPage> {
     final src = _src, frame = _frame;
     if (src == null || frame == null || _busy) return;
     setState(() => _busy = true);
-    HapticFeedback.mediumImpact();
+    buzz('click');
     // what's inside the window, back in the picture's own pixels
     final inv = Matrix4.inverted(_ctl.value);
     final a = MatrixUtils.transformPoint(inv, Offset.zero) / _s0;

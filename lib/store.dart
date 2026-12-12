@@ -416,6 +416,7 @@ class Store extends ChangeNotifier {
     clock24 = flag('clock24');
     bigCodeNumber = opt('codeNumber') != 'small';
     showCodes = flag('showTags');
+    hapticsOn = flag('haptics');
     Perf.user.value = flag('calm');
   }
 

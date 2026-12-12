@@ -14,6 +14,7 @@ import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 /// TODAY: every morning COUNTER prints you a little receipt for the day.
 const iconToday = [
@@ -253,7 +254,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
           onTap: l.card == null
               ? null
               : () {
-                  HapticFeedback.selectionClick();
+                  buzz('tick');
                   openCard(context, store, l.card!);
                 },
           child: Padding(

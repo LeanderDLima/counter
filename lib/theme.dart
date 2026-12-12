@@ -267,3 +267,7 @@ String countdown(Duration d) {
   final h = d.inHours;
   return '${two(h)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
 }
+
+
+/// Haptics on or off (Settings), set when settings load.
+bool hapticsOn = true;

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import 'store.dart';
+import 'platform.dart';
 
 /// Shake and face-down detection. The sensor only runs when one of them is
 /// switched on in settings.
@@ -47,7 +48,7 @@ class MotionGestures {
         if (now - _downSince! > 500) {
           _downSince = null;
           _cooldown = now + 3000;
-          HapticFeedback.heavyImpact();
+          buzz('heavy');
           onPanic();
           return;
         }
@@ -68,7 +69,7 @@ class MotionGestures {
       if (_peaks.length >= 3) {
         _peaks.clear();
         _cooldown = now + 1500;
-        HapticFeedback.mediumImpact();
+        buzz('click');
         onShake(action);
       }
     }

@@ -30,6 +30,7 @@ import 'summary.dart';
 import 'theme.dart';
 import 'types.dart';
 import 'widgets.dart';
+import 'platform.dart';
 
 Future<void> openAddCard(BuildContext context, Store store,
     {CardItem? editing, String? type, bool scan = false, bool fromImage = false, Uint8List? sharedImage}) {
@@ -310,7 +311,7 @@ class _AddCardPageState extends State<AddCardPage> {
         MaterialPageRoute<ScanResult>(builder: (_) => const ScanPage()));
     if (r == null || !mounted) return;
     if (await _maybeShared(r.code)) return;
-    HapticFeedback.mediumImpact();
+    buzz('click');
     setState(() {
       _code.text = r.code;
       _format = r.format;
@@ -322,7 +323,7 @@ class _AddCardPageState extends State<AddCardPage> {
     final c = decodeShared(code, store.newId());
     if (c == null) return false;
     await store.upsert(c);
-    HapticFeedback.heavyImpact();
+    buzz('heavy');
     sfx('stamp');
     if (!mounted) return true;
     ScaffoldMessenger.of(context)
@@ -355,7 +356,7 @@ class _AddCardPageState extends State<AddCardPage> {
       return;
     }
     if (await _maybeShared(r.code)) return;
-    HapticFeedback.mediumImpact();
+    buzz('click');
     setState(() {
       _code.text = r.code;
       _format = r.format;
@@ -594,7 +595,7 @@ class _AddCardPageState extends State<AddCardPage> {
       created: e?.created ?? DateTime.now().millisecondsSinceEpoch,
     );
     await store.upsert(card);
-    HapticFeedback.mediumImpact();
+    buzz('click');
     sfx('stamp');
     if (mounted) Navigator.of(context).pop();
   }
@@ -1604,7 +1605,7 @@ class _AddCardPageState extends State<AddCardPage> {
   void _roll() {
     final r = math.Random();
     T pick<T>(List<T> l) => l[r.nextInt(l.length)];
-    HapticFeedback.mediumImpact();
+    buzz('click');
     sfx('stamp');
     setState(() {
       if (!_keep.contains('COLOUR')) {
@@ -2266,7 +2267,7 @@ class _AddCardPageState extends State<AddCardPage> {
               return GestureDetector(
                 onTap: () {
                   if (left > 0) {
-                    HapticFeedback.heavyImpact();
+                    buzz('heavy');
                     ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()
                       ..showSnackBar(SnackBar(

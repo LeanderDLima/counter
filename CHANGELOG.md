@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Haptics you can actually feel: COUNTER now uses the phone's own vibration effects (tick, click, heavy click) instead of the system touch feedback, which is very faint or off on many Samsung phones. Settings > Haptics now turns off every vibration in the app, not just some.
 - Under the hood, nothing looks different: the member card in Settings stops reading the motion sensor while you're on another tab; clocks and countdowns rest while COUNTER is in the background; photo stickers are decoded once instead of on every tilt.
 - Hidden tabs stay still: countdowns and clocks in tabs you're not looking at no longer tick and redraw every second. Lighter on battery.
 - A split-second soft blur as each tab opens. Turn it off in Settings > Power user > View > Blur when switching tabs (it's also off when Animations or Blur are off).

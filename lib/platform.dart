@@ -220,3 +220,12 @@ const liveLabels = {
   'lock': 'On lock screen',
   'chip': 'Time in status bar',
 };
+
+
+/// Taps you can feel. Uses the phone's own vibration effects (tick, click,
+/// heavy click), which are much clearer on Samsung than the system touch
+/// feedback. Respects Settings > Haptics everywhere.
+void buzz([String kind = 'tick']) {
+  if (!hapticsOn) return;
+  Launch._ch.invokeMethod('buzz', kind).catchError((_) {});
+}
