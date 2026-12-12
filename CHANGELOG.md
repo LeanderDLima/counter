@@ -20,6 +20,7 @@ building anything big.
 
 ## Next release
 
+- Smoother tab switching: the tab you leave disappears straight away (no more seeing it under the new one), and the hidden tabs no longer get redrawn in the background, which is lighter on battery too.
 - Test builds now name themselves after the version they lead up to (like 1.0.3-test.120), in the app and on GitHub, so Obtainium can follow them.
 
 ## 1.0.2 — 12 Dec 2026

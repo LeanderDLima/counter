@@ -318,22 +318,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           }
         },
         child: Scaffold(
+        // Only the open tab is laid out and painted. The others stay alive offstage
+        // (scroll position and state kept) but cost nothing, and the tab you leave
+        // vanishes at once, so you never see it under the one you picked.
         body: Stack(children: [
           for (var i = 0; i < pages.length; i++)
             Positioned.fill(
-              child: IgnorePointer(
-                ignoring: i != _tab,
-                child: AnimatedOpacity(
-                  opacity: i == _tab ? 1 : 0,
-                  duration: Duration(milliseconds: motion ? 260 : 0),
-                  curve: Curves.easeOut,
-                  child: AnimatedSlide(
-                    offset: i == _tab ? Offset.zero : const Offset(0, 0.015),
-                    duration: Duration(milliseconds: motion ? 320 : 0),
-                    curve: Curves.easeOutCubic,
-                    // pause the hidden tab's own animations, not the fade
-                    child: TickerMode(enabled: i == _tab, child: pages[i]),
-                  ),
+              child: Offstage(
+                offstage: i != _tab,
+                child: TickerMode(
+                  enabled: i == _tab,
+                  // same widget whether open or not, so a tab keeps its state
+                  child: _TabFade(active: i == _tab, motion: motion, child: RepaintBoundary(child: pages[i])),
                 ),
               ),
             ),
@@ -369,6 +365,49 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
     ]);
   }
+}
+
+/// Fades and lifts a tab in when it becomes the open one.
+class _TabFade extends StatefulWidget {
+  const _TabFade({required this.active, required this.motion, required this.child});
+  final bool active, motion;
+  final Widget child;
+
+  @override
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 180), value: 1);
+
+  @override
+  void didUpdateWidget(_TabFade old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) {
+      if (widget.motion) {
+        _c.forward(from: 0);
+      } else {
+        _c.value = 1;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = Curves.easeOutCubic.transform(_c.value);
+          return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child));
+        },
+      );
 }
 
 class _TabBar extends StatelessWidget {
