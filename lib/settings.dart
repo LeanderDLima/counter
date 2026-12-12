@@ -171,7 +171,7 @@ class SettingsPage extends StatelessWidget {
                 _toggle('suggest', Icons.auto_awesome_outlined, Pal.ink, 'Suggestions',
                     'Suggests the card you usually need around now, at the top'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
-                    'The app opens straight into search with the keyboard up'),
+                    'A fresh launch opens straight into search, keyboard up. Switching apps never does'),
               ]),
               _section('HOME & TABS'),
               _group([
@@ -196,6 +196,8 @@ class SettingsPage extends StatelessWidget {
                     'A soft shine across every card'),
                 _toggle('emboss', Icons.pin_outlined, Pal.ink, 'Raised number',
                     'The card number pressed into the plastic, like a bank card'),
+                _toggle('faceLogo', Icons.image_outlined, Pal.ink, 'Logo on the card',
+                    'The logo in the corner when you open a card. Off: just your picture'),
                 _toggle('confirmDelete', Icons.delete_outline_rounded, Pal.ink, 'Ask before deleting',
                     'Undo works either way'),
                 _cycle('archiveHours', Icons.history_rounded, Pal.ink, 'File tickets away',
@@ -242,7 +244,7 @@ class SettingsPage extends StatelessWidget {
                         }[v.toString()] ??
                         v.toString()),
                 _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
-                    'Blur card numbers until you tap them'),
+                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
                 _cycle('autoLockMin', Icons.lock_clock_outlined, blue, 'Lock again after',
                     'With app lock on: how long you can be away', const [0, 1, 5, 15],
                     (v) => v == 0 ? 'RIGHT AWAY' : '$v MIN'),
@@ -376,7 +378,13 @@ class SettingsPage extends StatelessWidget {
                   style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
               const SizedBox(height: 14),
               _section('YOUR MEMBER CARD'),
-              MemberCard(
+              // tilts with the phone like every other card
+              TiltCard(
+                enabled: store.flag('tilt') && store.flag('motion'),
+                radius: 21,
+                edge: store.tint,
+                depth: 8,
+                child: MemberCard(
                 p: MemberProfile(
                   color: store.tint,
                   name: store.memberName,
@@ -395,6 +403,7 @@ class SettingsPage extends StatelessWidget {
                   shows: store.all.fold<int>(0, (a, c) => a + c.uses),
                 ),
                 animate: store.flag('motion'),
+              ),
               ),
               const SizedBox(height: 10),
               SoftButton(
@@ -895,7 +904,7 @@ class ArchivedPage extends StatelessWidget {
 
 
 const _currencies = [
-  'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'JOD',
+  'AED', dirham, 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'EGP', 'JOD',
   'USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'SGD',
   'INR', 'PKR', 'LKR', 'BDT', 'NPR', 'PHP', 'IDR', 'MYR',
   'JPY', 'CNY', 'KRW', 'HKD', 'THB', 'TRY', 'ZAR', 'NGN',
@@ -963,63 +972,6 @@ Future<void> pickCurrency(BuildContext context, Store store) {
   );
 }
 
-
-/// "More settings": the less-used sections, folded away until you want them.
-class MoreSettings extends StatefulWidget {
-  const MoreSettings({super.key, required this.children});
-  final List<Widget> children;
-
-  @override
-  State<MoreSettings> createState() => _MoreSettingsState();
-}
-
-class _MoreSettingsState extends State<MoreSettings> {
-  static bool _open = false; // stays open while the app is open
-
-  @override
-  Widget build(BuildContext context) {
-    final tint = Theme.of(context).colorScheme.primary;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 26),
-      GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _open = !_open);
-        },
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Pal.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Pal.line),
-          ),
-          child: Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: alpha(tint, 0.14), borderRadius: BorderRadius.circular(12)),
-              child: Icon(Icons.tune_rounded, size: 20, color: tint),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('More settings', style: ui(16, weight: FontWeight.w700, color: Colors.white)),
-                const SizedBox(height: 2),
-                Text('Tabs, Today receipt, region, sound and power user', style: ui(13, color: Pal.muted)),
-              ]),
-            ),
-            AnimatedRotation(
-              turns: _open ? 0.5 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: const Icon(Icons.expand_more_rounded, color: Pal.muted),
-            ),
-          ]),
-        ),
-      ),
-      if (_open) ...widget.children,
-    ]);
-  }
-}
 
 
 const _kBuild = String.fromEnvironment('BUILD');

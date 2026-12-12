@@ -142,12 +142,11 @@ class CardItem {
 
 /// Settings with their defaults.
 const defaultSettings = <String, Object>{
-  'layout': 'data', // data | minimal | grid | stack
-  'openSearch': true, // open the app straight into search, keyboard up
+  'layout': 'stack', // data | minimal | grid | stack (wallet is the default)
+  'openSearch': false, // optional: open the app straight into search (fresh launch only)
   'seenWhatsNew': 0, // last What's new sheet shown
   'whatsNew': true, // show What's new after an update
   'countOnOpen': true, // opening a card counts a visit (with undo)
-  'simpleStart': true, // keep the add screen short for the first few cards
   'unlockEditions': false, // on: editions open as you show cards. Off (default): all open
   'editionsOpenOnce': false, // one-time: everything unlocked for existing installs
   'konami': false, // the secret seal
@@ -168,8 +167,10 @@ const defaultSettings = <String, Object>{
   'paper': 'cream', // receipt paper: cream | white | pink | mint
   'gloss': true, // glossy plastic shine on cards
   'emboss': true, // raised card number on cards
+  'faceLogo': true, // the logo in the top corner of the card page
   'weekStart': 'mon', // mon | sun
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
+  'searchOffOnce': false, // 1.0.1: search on launch becomes opt-in, turned off once for everyone
   'brightness': true,
   'awake': true,
   'haptics': true,
@@ -201,7 +202,6 @@ const defaultSettings = <String, Object>{
   'confirmDelete': false, // ask before deleting (undo is always there)
   'swipe': true, // swipe a row right to open, left for actions
   'autoLockMin': 0, // lock again after this many minutes away (0 = right away)
-  'peek': true, // long-press the search bar to peek at your top card
   'suggest': true, // suggest a card at the top based on habit
   'reminders': false, // local notifications, scheduled on the phone
   'soundSet': 'square', // square | soft | blip
@@ -340,6 +340,11 @@ class Store extends ChangeNotifier {
         if (s.settings['searchFirstOnce'] != true) {
           s.settings['openSearch'] = true;
           s.settings['searchFirstOnce'] = true;
+        }
+        // 1.0.1: search waits for a tap; anyone can turn the launch search back on
+        if (s.settings['searchOffOnce'] != true) {
+          s.settings['openSearch'] = false;
+          s.settings['searchOffOnce'] = true;
         }
         // every look is open from the start; earning editions is opt-in now
         if (s.settings['editionsOpenOnce'] != true) {

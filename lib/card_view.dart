@@ -11,6 +11,7 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'add_card.dart';
+import 'card_face.dart';
 import 'files.dart';
 import 'sounds.dart';
 import 'stamps.dart';
@@ -456,120 +457,8 @@ class _CardViewState extends State<CardView> {
     );
   }
 
-  /// The card number as it would be embossed on plastic: last 8, in fours.
-  String _embossed(CardItem c) {
-    final d = c.code.replaceAll(RegExp(r'\s'), '');
-    if (d.isEmpty) return '';
-    final tail = d.length > 8 ? d.substring(d.length - 8) : d;
-    final groups = <String>[];
-    for (var i = 0; i < tail.length; i += 4) {
-      groups.add(tail.substring(i, math.min(i + 4, tail.length)));
-    }
-    return '${d.length > 8 ? '•••• ' : ''}${groups.join(' ')}';
-  }
-
-  Widget _face(CardItem c, CardType t) {
-    final fg = faceInk(c);
-    final made = DateTime.fromMillisecondsSinceEpoch(c.created);
-    final hide = store.flag('hideNumbers');
-    // raised digits: a light edge on top, a shadow under, like embossed plastic
-    TextStyle emboss(double size) => mono(size, color: alpha(fg, 0.92)).copyWith(
-          letterSpacing: 2,
-          shadows: [
-            Shadow(color: alpha(Colors.white, 0.45), offset: const Offset(-0.6, -0.8)),
-            Shadow(color: alpha(Colors.black, 0.55), offset: const Offset(0.8, 1.1), blurRadius: 0.6),
-          ],
-        );
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(cornerOf(c, 16)),
-        // a crisp card edge: dark outline, like a real card against a table
-        border: Border.all(color: alpha(Colors.black, 0.65), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-              color: alpha(c.main, 0.3), blurRadius: 50, offset: const Offset(0, 20))
-        ],
-      ),
-      child: AspectRatio(
-       aspectRatio: 1.586, // a real card: 85.6 x 54 mm
-       child: CardSurface(
-        card: c,
-        store: store,
-        radius: cornerOf(c, 15),
-        child: Stack(children: [
-         // glossy plastic: a soft diagonal shine and a lit top edge
-         if (store.flag('gloss')) Positioned.fill(
-           child: IgnorePointer(
-             child: DecoratedBox(
-               decoration: BoxDecoration(
-                 borderRadius: BorderRadius.circular(cornerOf(c, 15)),
-                 gradient: LinearGradient(
-                   begin: Alignment.topLeft,
-                   end: Alignment.bottomRight,
-                   stops: const [0, 0.35, 0.36, 1],
-                   colors: [alpha(Colors.white, 0.16), alpha(Colors.white, 0.04), Colors.transparent, alpha(Colors.black, 0.12)],
-                 ),
-                 // the light rim just inside the edge, brightest along the top
-                 border: Border(
-                   top: BorderSide(color: alpha(Colors.white, 0.45), width: 2),
-                   left: BorderSide(color: alpha(Colors.white, 0.28), width: 2),
-                   right: BorderSide(color: alpha(Colors.white, 0.16), width: 2),
-                   bottom: BorderSide(color: alpha(Colors.black, 0.3), width: 2),
-                 ),
-               ),
-             ),
-           ),
-         ),
-         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Tag(store.labelOf(c, t.label),
-                        color: alpha(Colors.black, 0.35), fg: Colors.white),
-                    const Spacer(),
-                    Text(c.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: nameStyle(c, 40, nameInk(c))),
-                    const SizedBox(height: 6),
-                    Text(summaryOf(c),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: pixel(9, color: fg)),
-                    if (_embossed(c).isNotEmpty && store.flag('emboss')) ...[
-                      const SizedBox(height: 10),
-                      Row(children: [
-                        Expanded(
-                          child: Text(hide ? '•••• ••••' : _embossed(c),
-                              maxLines: 1, overflow: TextOverflow.clip, style: emboss(22)),
-                        ),
-                        Text('MEMBER SINCE\n${two(made.month)}/${(made.year % 100).toString().padLeft(2, '0')}',
-                            textAlign: TextAlign.right,
-                            style: pixel(6, color: alpha(fg, 0.7), height: 1.4)),
-                      ]),
-                    ],
-                  ],
-                ),
-              ),
-              Align(
-                alignment: Alignment.topRight,
-                child: customIconOf(c) != null || pictureOf(c) != null
-                    ? CardChip.of(c, size: 64)
-                    : PixelArt(t.art, size: 56, ink: fg, accent: fg),
-              ),
-            ],
-          ),
-         ),
-        ]),
-       ),
-      ),
-    );
-  }
+  /// The front: the same face the Cards list draws, with the logo.
+  Widget _face(CardItem c, CardType t) => CardFace(card: c, store: store);
 
   List<Widget> _typePanels(CardItem c) {
     switch (c.type) {

@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'widgets.dart';
+import 'theme.dart';
 
 /// Links into the app: counter://search, counter://scan, counter://add,
 /// counter://card/<id>. They come from app-icon shortcuts, the quick settings
@@ -148,7 +149,7 @@ class Launch {
           'widget_line',
           c == null
               ? 'ADD YOUR FIRST CARD'
-              : '${next != null ? 'UP NEXT · ' : ''}${summaryOf(c)}');
+              : plainMoney('${next != null ? 'UP NEXT · ' : ''}${summaryOf(c)}'));
       await p.setString('widget_id', c?.id ?? '');
       await p.setInt('widget_color', c?.color ?? s.tint.toARGB32());
       // the barcode itself, drawn here and saved as a picture the widget shows

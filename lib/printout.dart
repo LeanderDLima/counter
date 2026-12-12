@@ -59,7 +59,7 @@ Future<Uint8List> _build(Store store) async {
     final pin = c.s('pin');
     final lines = <String>[
       typeOf(c.type).label + (c.type == 'ticket' ? ' · ${ticketKindOf(c).label}' : ''),
-      summaryOf(c),
+      plainMoney(summaryOf(c)),
       if (pin.isNotEmpty) 'PIN $pin',
       if (c.note.isNotEmpty) c.note,
     ];

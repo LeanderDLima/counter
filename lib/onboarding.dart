@@ -475,7 +475,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             decoration: _input('NAME'),
           ),
           const SizedBox(height: 10),
-          Text('PICTURE, COLOUR, SIGNATURE, BIRTHDAY: ALL IN SETTINGS > EDIT MEMBER CARD, WHENEVER YOU LIKE.',
+          Text('PICTURE, SIGNATURE, BIRTHDAY: SETTINGS > EDIT MEMBER CARD. COLOUR: YOUR ACCENT IN SETTINGS > LOOK.',
               style: t(20, color: alpha(_c, 0.6))),
         ]),
       ),

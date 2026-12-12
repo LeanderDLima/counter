@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import 'card_face.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
@@ -116,11 +118,15 @@ class _AddCardPageState extends State<AddCardPage> {
   // your own front picture: what's shown, the cropped original, and pixels across (0 = smooth)
   String _bg = '', _bgSrc = '';
   int _bgPx = 0;
+  // your own logo picture: what's shown, the cropped original, and pixels across (0 = smooth)
+  String _chip = '', _chipSrc = '';
+  int _chipPx = 0;
   String? _picked; // the sticker being resized on the board
 
   /// Until someone has a few cards, the LOOK step shows colour and pattern
   /// only, with everything else behind MORE LOOKS.
   bool _allLooks = false;
+  bool _hideLogo = false; // this card only: no logo in the corner of the card page
   bool get _simpleLook => !_allLooks;
 
   /// One line saying what's set behind MORE LOOKS, so nothing feels hidden.
@@ -197,7 +203,13 @@ class _AddCardPageState extends State<AddCardPage> {
       _codeGuard = e.data['codeGuard'] != false;
       final ic = customIconOf(e);
       final px = pictureOf(e);
-      if (px != null) {
+      _chip = e.s('chip');
+      _chipSrc = e.s('chipSrc', _chip);
+      _chipPx = e.n('chipPx').toInt();
+      _hideLogo = e.data['hideLogo'] == true;
+      if (_chip.isNotEmpty) {
+        _iconMode = 'picture';
+      } else if (px != null) {
         _iconMode = 'picture';
         _pix = px;
       } else if (ic != null) {
@@ -545,6 +557,11 @@ class _AddCardPageState extends State<AddCardPage> {
     putStr('backText');
     data['font'] = _font;
     data['corners'] = _corners;
+    if (_hideLogo) {
+      data['hideLogo'] = true;
+    } else {
+      data.remove('hideLogo');
+    }
     if (_nameColor == null) {
       data.remove('nameColor');
     } else {
@@ -552,8 +569,13 @@ class _AddCardPageState extends State<AddCardPage> {
     }
     data.remove('icon');
     data.remove('pix');
+    data..remove('chip')..remove('chipSrc')..remove('chipPx');
     if (_iconMode == 'draw' && _iconRows.any((r) => r.contains('#'))) {
       data['icon'] = _iconRows;
+    } else if (_iconMode == 'picture' && _chip.isNotEmpty) {
+      data['chip'] = _chip;
+      data['chipSrc'] = _chipSrc;
+      data['chipPx'] = _chipPx;
     } else if (_iconMode == 'picture' && _pix != null) {
       data['pix'] = _pix;
     }
@@ -614,6 +636,11 @@ class _AddCardPageState extends State<AddCardPage> {
     }
     data['font'] = _font;
     data['corners'] = _corners;
+    if (_hideLogo) {
+      data['hideLogo'] = true;
+    } else {
+      data.remove('hideLogo');
+    }
     if (_nameColor == null) {
       data.remove('nameColor');
     } else {
@@ -624,6 +651,10 @@ class _AddCardPageState extends State<AddCardPage> {
     });
     if (_iconMode == 'draw' && _iconRows.any((r) => r.contains('#'))) {
       data['icon'] = _iconRows;
+    } else if (_iconMode == 'picture' && _chip.isNotEmpty) {
+      data['chip'] = _chip;
+      data['chipSrc'] = _chipSrc;
+      data['chipPx'] = _chipPx;
     } else if (_iconMode == 'picture' && _pix != null) {
       data['pix'] = _pix;
     }
@@ -861,7 +892,7 @@ class _AddCardPageState extends State<AddCardPage> {
           ),
           Align(
             alignment: Alignment.topRight,
-            child: customIconOf(c) != null || pictureOf(c) != null
+            child: hasOwnIcon(c)
                 ? CardChip.of(c, size: 64)
                 : PixelArt(t.art, size: 56, ink: fg, accent: fg),
           ),
@@ -879,7 +910,18 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _shapedPreview(CardItem c) => Center(
         child: SizedBox(
           height: c.type == 'ticket' ? 112 : 140,
-          child: AspectRatio(aspectRatio: _aspectOf(c), child: _miniFace(c, fill: true)),
+          child: AspectRatio(
+            aspectRatio: _aspectOf(c),
+            // the real card face, so what you make here is what the card shows
+            child: c.type == 'ticket'
+                ? _miniFace(c, fill: true)
+                : CardFace(
+                    card: c,
+                    store: store,
+                    shadow: false,
+                    label: 'PREVIEW · ${typeOf(c.type).label}',
+                  ),
+          ),
         ),
       );
 
@@ -914,7 +956,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 ],
               ),
             ),
-            customIconOf(c) != null || pictureOf(c) != null
+            hasOwnIcon(c)
                 ? CardChip.of(c, size: fill ? 44 : 56)
                 : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art,
                     size: fill ? 44 : 56, ink: fg, accent: fg),
@@ -1979,11 +2021,19 @@ class _AddCardPageState extends State<AddCardPage> {
             selected: {_iconMode},
             onSelectionChanged: (v) {
               setState(() => _iconMode = v.first);
-              if (v.first == 'picture' && _pix == null) _pickPicture();
+              if (v.first == 'picture' && _pix == null && _chip.isEmpty) _pickPicture();
             },
           ),
         ]),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
+        // per card: a picture you made shouldn't have to sit under a logo
+        Row(children: [
+          Expanded(
+            child: Text('Show the logo on this card', style: ui(15, weight: FontWeight.w600)),
+          ),
+          Switch(value: !_hideLogo, onChanged: (v) => setState(() => _hideLogo = !v)),
+        ]),
+        const SizedBox(height: 8),
         if (_iconMode == 'type')
           Text('Uses the ${typeOf(_type ?? 'points').label.toLowerCase()} icon.',
               style: ui(14, color: Pal.muted)),
@@ -2007,28 +2057,64 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           ]),
         ],
-        if (_iconMode == 'picture')
+        if (_iconMode == 'picture') ...[
           Row(children: [
             Container(
               width: 96,
               height: 96,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                  color: Pal.surface2, borderRadius: BorderRadius.circular(20)),
-              child: _pix == null
-                  ? Center(child: Text('NONE', style: pixel(9, color: Pal.muted)))
-                  : CustomPaint(painter: PixPainter(_pix!), size: const Size.square(96)),
+                  color: Pal.surface2, borderRadius: BorderRadius.circular(96 * 0.3)),
+              child: _chip.isNotEmpty
+                  ? Image.memory(base64Decode(_chip),
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      filterQuality: _chipPx > 0 ? FilterQuality.none : FilterQuality.medium)
+                  : _pix == null
+                      ? Center(child: Text('NONE', style: pixel(9, color: Pal.muted)))
+                      : CustomPaint(painter: PixPainter(_pix!), size: const Size.square(96)),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Pick a logo or poster from your photos. It gets shrunk to 16x16 pixels on your phone.',
+                Text('Pick a logo from your photos, then move and pinch it into the square. Stays on your phone.',
                     style: ui(14, color: Pal.muted, height: 1.35)),
                 const SizedBox(height: 10),
-                SoftButton(label: _pix == null ? 'Pick a picture' : 'Pick another', onPressed: _pickPicture),
+                SoftButton(
+                    label: _pix == null && _chip.isEmpty ? 'Pick a picture' : 'Pick another',
+                    onPressed: _pickPicture),
               ]),
             ),
           ]),
+          if (_chip.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('PIXELS ACROSS', style: pixel(9, color: Pal.faint)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final n in const [0, 64, 32, 16, 12])
+                GestureDetector(
+                  onTap: () {
+                    haptic(store.flag('haptics'));
+                    setState(() {
+                      _chipPx = n;
+                      _chip = n == 0 ? _chipSrc : pixelateBackground(_chipSrc, n, aspect: 1);
+                    });
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: _chipPx == n ? _main : Pal.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _chipPx == n ? _main : Pal.line),
+                    ),
+                    child: Text(n == 0 ? 'SMOOTH' : '$n×$n',
+                        style: pixel(9, color: _chipPx == n ? onColor(_main) : Pal.ink)),
+                  ),
+                ),
+            ]),
+          ],
+        ],
         ],
       ],
     );
@@ -2401,21 +2487,20 @@ class _AddCardPageState extends State<AddCardPage> {
     ]);
   }
 
+  /// A logo picture, cropped like the card's front picture: move and pinch
+  /// it into a square, then keep it smooth or turn it into pixels.
   Future<void> _pickPicture() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (x == null || !mounted) return;
-    final px = await pixelate(await x.readAsBytes());
-    if (!mounted) return;
-    if (px == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('COULD NOT READ THAT PICTURE')));
-      return;
-    }
+    final got = await pickCropped(context,
+        aspect: 1, outWidth: 320, title: 'FIT YOUR LOGO', hint: 'WHAT\'S INSIDE THE SQUARE IS YOUR LOGO');
+    if (got == null || !mounted) return;
     setState(() {
-      _pix = px;
+      _chipSrc = got;
+      _chip = _chipPx > 0 ? pixelateBackground(got, _chipPx, aspect: 1) : got;
+      _pix = null;
       _iconMode = 'picture';
     });
   }
+
 }
 
 class _TypeTile extends StatefulWidget {

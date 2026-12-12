@@ -13,6 +13,7 @@ import 'backup.dart';
 import 'card_menu.dart';
 import 'demo.dart';
 import 'extras.dart';
+import 'card_face.dart';
 import 'faces.dart';
 import 'gestures.dart';
 import 'today.dart';
@@ -280,12 +281,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         setState(() => _locked = true);
       }
       store.markOpened();
-      // "Open in search": every time you come back, not just the first launch.
-      // Only from the home screen, so a card you left open stays put.
-      if (!_locked && store.flag('openSearch') && store.cards.isNotEmpty && !searchShowing &&
-          (ModalRoute.of(context)?.isCurrent ?? true)) {
-        search();
-      }
+      // switching back to COUNTER never pops search open; "Open in search" is for a fresh launch only
     }
   }
 
@@ -727,7 +723,7 @@ class _CardsPageState extends State<CardsPage> {
                       crossAxisCount: wide ? 3 : 2,
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 1.25,
+                      childAspectRatio: 1.586, // a real card's shape, same as the card page
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, i) => _GridTile(
@@ -1454,31 +1450,24 @@ class _GridTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = faceInk(c);
+    // the card exactly as you made it (picture, name, stickers, seal),
+    // minus the logo: that's for when you open it
     return Pressable(
       onTap: onTap,
       onLongPress: onLongPress,
-      child: CardSurface(
-        card: c,
-        store: store,
-        radius: cornerOf(c, 22),
-        animate: false,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              if (c.data['pinned'] == true) Icon(Icons.push_pin, size: 13, color: fg),
-              const Spacer(),
-              PixelArt(c.type == 'ticket' ? ticketArt(c) : typeOf(c.type).icon,
-                  size: 22, ink: fg, accent: fg),
-            ]),
-            const Spacer(),
-            Text(c.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: nameStyle(c, 20, fg)),
-            const SizedBox(height: 4),
-            Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(7, color: fg)),
-          ]),
-        ),
-      ),
+      child: Stack(children: [
+        CardFace(card: c, store: store, showIcon: false, animate: false, shadow: false),
+        if (c.data['pinned'] == true)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: alpha(Colors.black, 0.45), borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.push_pin, size: 12, color: Colors.white),
+            ),
+          ),
+      ]),
     );
   }
 }
@@ -1494,62 +1483,43 @@ class _WalletStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const h = 190.0, peek = 62.0;
-    return SizedBox(
-      height: cards.isEmpty ? 0 : peek * (cards.length - 1) + h,
-      child: Stack(children: [
-        for (var i = 0; i < cards.length; i++)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: peek * i,
-            height: h,
-            child: Pressable(
-              onTap: () => onOpen(cards[i]),
-              onLongPress: () => onLongPress(cards[i]),
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(cornerOf(cards[i], 24)),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, -6)),
-                  ],
-                ),
-                child: CardSurface(
-                  card: cards[i],
-                  store: store,
-                  radius: cornerOf(cards[i], 24),
-                  animate: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(
-                          child: Text(cards[i].name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: nameStyle(cards[i], 22, faceInk(cards[i]))),
-                        ),
-                        Text(summaryOf(cards[i]),
-                            style: pixel(8, color: faceInk(cards[i]))),
-                      ]),
-                      const Spacer(),
-                      Align(
-                        alignment: Alignment.bottomRight,
-                        child: PixelArt(
-                            cards[i].type == 'ticket'
-                                ? ticketArt(cards[i])
-                                : typeOf(cards[i].type).art,
-                            size: 64,
-                            ink: faceInk(cards[i]),
-                            accent: faceInk(cards[i])),
-                      ),
-                    ]),
+    // the same face as the card page, minus the logo (that's for when you open it)
+    return LayoutBuilder(builder: (context, box) {
+      final h = box.maxWidth / 1.586, peek = 62.0;
+      final last = cards.length - 1;
+      return SizedBox(
+        height: cards.isEmpty ? 0 : peek * last + h,
+        child: Stack(children: [
+          for (var i = 0; i < cards.length; i++)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: peek * i,
+              height: h,
+              child: Pressable(
+                onTap: () => onOpen(cards[i]),
+                onLongPress: () => onLongPress(cards[i]),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(cornerOf(cards[i], 16)),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, -6)),
+                    ],
+                  ),
+                  child: CardFace(
+                    card: cards[i],
+                    store: store,
+                    showIcon: false,
+                    animate: false,
+                    shadow: false,
+                    // a tucked-in card only shows its top edge, so name it there
+                    label: i < last ? cards[i].name.toUpperCase() : null,
                   ),
                 ),
               ),
             ),
-          ),
-      ]),
-    );
+        ]),
+      );
+    });
   }
 }

@@ -13,8 +13,28 @@ building anything big.
 
 - F-Droid submission (needs the signing secrets first)
 - iOS version (needs Apple's $99/year developer account for TestFlight or the App Store)
+- Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
+- Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 - Smoother card tilt: glide between sensor readings (animate at screen refresh) without bringing back the heat. Leander to confirm on build 67 first
+
+## 1.0.2 — 12 Dec 2026
+
+- Live ticket notification, bigger and tidier: on Android 16 it uses the new progress style, a bar split into the parts of your night in the ticket's colour, a dot at each step and the COUNTER C riding along it. The text is organised: what's next and when, then what comes after, where and your seats, each on its own line. The bar starts moving two hours before you leave.
+- Wallet is the default card layout for new installs (your current layout stays).
+- COUNTER DEV sample wallet: 8 more cards and tickets, so every edition, finish, font and ticket kind shows up (theatre, expo, theme park, a nearly full stamp card, and more).
+- The new UAE dirham sign: pick it in Settings > Power user > Region > Currency. COUNTER draws it itself (smooth and pixel versions) since phones can't show it yet; notifications, the widget and the printable PDF still say AED.
+- Your member card in Settings now tilts with the phone, like your other cards.
+- Card corners: the shiny rim along the card's edge was drawn square, so it clipped the rounded corners. It now follows the curve.
+- Clearer wording: onboarding now says colour comes from your accent in Settings > Look, and "Hide numbers" says what it actually does.
+- Tidy-up: two old settings that did nothing and the unused More settings fold-out are gone.
+- Per-card logo switch: Edit > Look > Icon > "Show the logo on this card". Turn it off so your picture shows uncovered on the card page. (The Power user switch still turns it off for every card.)
+- Cards grid shows each card exactly as you designed it (picture, name, number, stickers, seal), just without the logo. The logo appears when you open the card.
+- Search no longer pops up by itself: tap it when you want it. Switching back to COUNTER from another app never opens search. "Open in search" (Power user) is now off by default and only applies to a fresh launch.
+- The Cards list now shows each card exactly as it looks when you open it (your picture, name, points and card number, in a real card's shape), minus the logo: that only shows on the card page. Both screens draw the same card face, so they can't drift apart again.
+- The preview at the top of Add / Edit card is now that same real card face too (picture, name, points, card number, logo), so what you make is exactly what you'll see.
+- New setting, Settings › Cards › Logo on the card: turn off the logo in the corner of the card page.
+- Logo pictures now work like the front picture: move and pinch it into a square, then keep it SMOOTH or pick 64, 32, 16 or 12 pixels across. Old 16×16 logos still show as before.
 
 ## 1.0.0 — 11 Dec 2026 (first official release)
 
