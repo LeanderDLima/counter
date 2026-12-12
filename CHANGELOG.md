@@ -18,6 +18,10 @@ building anything big.
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 - Smoother card tilt: glide between sensor readings (animate at screen refresh) without bringing back the heat. Leander to confirm on build 67 first
 
+## Next release
+
+- Test builds now name themselves after the version they lead up to (like 1.0.3-test.120), in the app and on GitHub, so Obtainium can follow them.
+
 ## 1.0.2 — 12 Dec 2026
 
 - Live ticket notification, bigger and tidier: on Android 16 it uses the new progress style, a bar split into the parts of your night in the ticket's colour, a dot at each step and the COUNTER C riding along it. The text is organised: what's next and when, then what comes after, where and your seats, each on its own line. The bar starts moving two hours before you leave.
