@@ -16,6 +16,7 @@ building anything big.
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Smoother heavy editions (Negative, Glitch, Holo, Polychrome): draw the card once as a still picture and apply the edition effect on top while it tilts, instead of redrawing the whole card every frame
+- Arrange cards in any order: a manual order you set by dragging (Power user setting), alongside the automatic sorting
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
 ## Next release
