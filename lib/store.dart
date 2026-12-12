@@ -419,6 +419,7 @@ class Store extends ChangeNotifier {
     bigCodeNumber = opt('codeNumber') != 'small';
     showCodes = flag('showTags');
     hapticsOn = flag('haptics');
+    faceLogoOn = flag('faceLogo');
     Perf.user.value = flag('calm');
   }
 

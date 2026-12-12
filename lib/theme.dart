@@ -271,3 +271,6 @@ String countdown(Duration d) {
 
 /// Haptics on or off (Settings), set when settings load.
 bool hapticsOn = true;
+
+/// Settings > Power user > Cards > Logo on the card, set when settings load.
+bool faceLogoOn = true;

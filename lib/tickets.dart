@@ -224,7 +224,7 @@ class _Stub extends StatelessWidget {
                     ],
                   ),
                 ),
-                ticketIcon(c, 64, fg),
+                if (showsLogo(c)) ticketIcon(c, 64, fg),
               ]),
             ),
           ),

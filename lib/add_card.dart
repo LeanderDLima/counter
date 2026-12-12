@@ -861,7 +861,7 @@ class _AddCardPageState extends State<AddCardPage> {
               ]),
             ),
             const SizedBox(width: 12),
-            Align(alignment: Alignment.topRight, child: ticketIcon(c, 72, fg)),
+            if (showsLogo(c)) Align(alignment: Alignment.topRight, child: ticketIcon(c, 72, fg)),
           ]),
         ),
       );
@@ -891,6 +891,7 @@ class _AddCardPageState extends State<AddCardPage> {
               ],
             ]),
           ),
+          if (showsLogo(c))
           Align(
             alignment: Alignment.topRight,
             child: hasOwnIcon(c)
@@ -957,6 +958,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 ],
               ),
             ),
+            if (showsLogo(c))
             hasOwnIcon(c)
                 ? CardChip.of(c, size: fill ? 44 : 56)
                 : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art,

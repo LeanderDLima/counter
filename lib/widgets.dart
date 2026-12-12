@@ -291,6 +291,11 @@ Uint8List? chipBytes(CardItem c) {
   return _chipCache[key] ??= base64Decode(b);
 }
 
+/// Whether a card's face shows its logo: the Power user switch for every card,
+/// and the per-card "Show the logo on this card" switch. Small icons in lists
+/// and search always show, so you can still tell cards apart.
+bool showsLogo(CardItem c) => faceLogoOn && c.data['hideLogo'] != true;
+
 /// The card has its own icon: drawn, an old 16x16 picture, or a logo picture.
 bool hasOwnIcon(CardItem c) => customIconOf(c) != null || pictureOf(c) != null || c.s('chip').isNotEmpty;
 

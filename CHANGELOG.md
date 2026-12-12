@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- The logo switches now work on tickets too: turning off "Show the logo on this card" (or Logo on the card in Power user) hides the logo on the ticket, its preview in the editor and the ticket list, not just on cards.
 - Smoother heavy editions: Negative and Polychrome cards are drawn once as a picture and recoloured while you tilt, instead of being re-rendered every frame. Holo's film grid and Glitch's scanlines are drawn once and reused. Same look, smoother tilt, less heat.
 - Your own card order: Settings > Power user > Cards > Arrange cards lets you drag cards into any order. Card order switches between Automatic (pinned, then most used) and Yours. New cards go at the end.
 ## 1.0.3 — 12 Dec 2026

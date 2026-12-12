@@ -1002,7 +1002,7 @@ class _CardViewState extends State<CardView> {
                   const SizedBox(width: 12),
                   Align(
                     alignment: Alignment.topRight,
-                    child: ticketIcon(c, 72, fg),
+                    child: showsLogo(c) ? ticketIcon(c, 72, fg) : const SizedBox.shrink(),
                   ),
                 ]),
               ),
