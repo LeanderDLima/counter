@@ -191,10 +191,6 @@ MAIN_ACTIVITY = """package {pkg}
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -662,11 +658,11 @@ class CounterLive : BroadcastReceiver() {
         // the COUNTER C on a rounded square in the ticket's colour
         private fun badge(ctx: Context, color: Int): Icon {
             val n = 96
-            val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
-            val cv = Canvas(bmp)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+            val cv = android.graphics.Canvas(bmp)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             p.color = color
-            cv.drawRoundRect(RectF(0f, 0f, n.toFloat(), n.toFloat()), 22f, 22f, p)
+            cv.drawRoundRect(android.graphics.RectF(0f, 0f, n.toFloat(), n.toFloat()), 22f, 22f, p)
             val rows = listOf("..######..", ".########.", "###....###", "##........", "##........",
                 "##........", "##........", "###....###", ".########.", "..######..")
             val px = 6f
