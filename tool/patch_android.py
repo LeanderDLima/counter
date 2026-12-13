@@ -738,8 +738,6 @@ class CounterLive : BroadcastReceiver() {
                 // a little space so the countdown doesn't sit right against the name
                 .setContentTitle(name + "\u2003")
                 .setContentText(head)
-                // the ticket's own colour behind the C, like the bar
-                .setLargeIcon(badge(ctx, color))
                 .setSubText(if ("venue" in show && where.isNotEmpty()) where.substringBefore(" · ") else null)
                 // plain dark card like a normal Samsung banner: dark grey, white C in a dark circle
                 .setColor(0xFF2B2B2B.toInt())

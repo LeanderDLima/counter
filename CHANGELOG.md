@@ -19,7 +19,7 @@ building anything big.
 
 ## Next release
 
-- Live ticket notification: the COUNTER C now sits on the ticket's own colour (matching the bar), there's a gap between the name and the countdown, and the lines read cleaner ("Then: Half-time 08:25", "Seats: ...").
+- Live ticket notification: there's a gap between the name and the countdown, and the lines read cleaner ("Then: Half-time 08:25", "Seats: ...").
 - Fixed: Polychrome and Negative broke tickets (missing QR, square corner). Tickets keep the live effect; only cards use the faster picture.
 - The logo switches now work on tickets too: turning off "Show the logo on this card" (or Logo on the card in Power user) hides the logo on the ticket, its preview in the editor and the ticket list, not just on cards.
 - Smoother heavy editions: Negative and Polychrome cards are drawn once as a picture and recoloured while you tilt, instead of being re-rendered every frame. Holo's film grid and Glitch's scanlines are drawn once and reused. Same look, smoother tilt, less heat.
