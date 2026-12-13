@@ -191,6 +191,10 @@ MAIN_ACTIVITY = """package {pkg}
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -655,6 +659,29 @@ class CounterLive : BroadcastReceiver() {
             PendingIntent.getBroadcast(ctx, NID, Intent(ctx, CounterLive::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+        // the COUNTER C on a rounded square in the ticket's colour
+        private fun badge(ctx: Context, color: Int): Icon {
+            val n = 96
+            val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.color = color
+            cv.drawRoundRect(RectF(0f, 0f, n.toFloat(), n.toFloat()), 22f, 22f, p)
+            val rows = listOf("..######..", ".########.", "###....###", "##........", "##........",
+                "##........", "##........", "###....###", ".########.", "..######..")
+            val px = 6f
+            val off = (n - 10 * px) / 2f
+            val lum = (0.299 * ((color shr 16) and 0xFF) + 0.587 * ((color shr 8) and 0xFF) + 0.114 * (color and 0xFF))
+            p.isAntiAlias = false
+            p.color = if (lum > 170) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
+            for ((y, row) in rows.withIndex()) {
+                for ((x, ch) in row.withIndex()) {
+                    if (ch == '#') cv.drawRect(off + x * px, off + y * px, off + (x + 1) * px, off + (y + 1) * px, p)
+                }
+            }
+            return Icon.createWithBitmap(bmp)
+        }
+
         private fun blend(a: Int, b: Int, t: Float): Int {
             fun ch(x: Int, sh: Int) = (x shr sh) and 0xFF
             fun mix(sh: Int) = (ch(a, sh) + (ch(b, sh) - ch(a, sh)) * t).toInt()
@@ -708,13 +735,15 @@ class CounterLive : BroadcastReceiver() {
             // short line: what's next and when. The rest goes in tidy lines when you expand it
             val head = label + " · " + hm(times[next])
             val detail = buildList {
-                if (after.isNotBlank()) add("Then   " + after)
-                if ("venue" in show && where.isNotEmpty()) add("Where  " + where)
-                if ("seats" in show && seats.isNotEmpty()) add("Seats  " + seats)
+                if (after.isNotBlank()) add("Then: " + after)
+                if ("seats" in show && seats.isNotEmpty()) add("Seats: " + seats)
             }
             b.setSmallIcon(R.drawable.ic_counter_live)
-                .setContentTitle(name)
+                // a little space so the countdown doesn't sit right against the name
+                .setContentTitle(name + "\u2003")
                 .setContentText(head)
+                // the ticket's own colour behind the C, like the bar
+                .setLargeIcon(badge(ctx, color))
                 .setSubText(if ("venue" in show && where.isNotEmpty()) where.substringBefore(" · ") else null)
                 // plain dark card like a normal Samsung banner: dark grey, white C in a dark circle
                 .setColor(0xFF2B2B2B.toInt())
