@@ -1004,6 +1004,42 @@ def patch_icon():
         folder = os.path.join(res, "mipmap-" + d)
         os.makedirs(folder, exist_ok=True)
         open(os.path.join(folder, "ic_launcher.png"), "wb").write(png(px))
+    # Adaptive icon (Android 8+): red background + the pixel C as a vector. The
+    # phone then shapes it the same everywhere, so the lock screen shows the
+    # rounded icon too instead of a sharp square.
+    cell = 4.0
+    off = (108 - 12 * cell) / 2
+    path = ""
+    for y, row in enumerate(ICON):
+        for x, ch in enumerate(row):
+            if ch == "#":
+                path += "M%g,%gh%gv%gh-%gz" % (off + x * cell, off + y * cell, cell, cell, cell)
+    vec = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android" '
+        'android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'
+        '    <path android:fillColor="#FFFFFFFF" android:pathData="' + path + '" />\n'
+        "</vector>\n"
+    )
+    drawable = os.path.join(res, "drawable")
+    os.makedirs(drawable, exist_ok=True)
+    open(os.path.join(drawable, "ic_launcher_fg.xml"), "w").write(vec)
+    values = os.path.join(res, "values")
+    os.makedirs(values, exist_ok=True)
+    open(os.path.join(values, "ic_launcher_bg.xml"), "w").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+        '    <color name="ic_launcher_bg">#FFE5484D</color>\n</resources>\n'
+    )
+    anydpi = os.path.join(res, "mipmap-anydpi-v26")
+    os.makedirs(anydpi, exist_ok=True)
+    open(os.path.join(anydpi, "ic_launcher.xml"), "w").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@color/ic_launcher_bg" />\n'
+        '    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
+        '    <monochrome android:drawable="@drawable/ic_launcher_fg" />\n'
+        "</adaptive-icon>\n"
+    )
     print("icons written")
 
 

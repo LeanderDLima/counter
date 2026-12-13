@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- The app icon is now a proper adaptive icon, so the phone rounds it the same everywhere, including the lock screen and notifications (it was a sharp square there). It also works with Android's themed icons.
 - Live ticket notification: there's a gap between the name and the countdown, and the lines read cleaner ("Then: Half-time 08:25", "Seats: ...").
 - Fixed: Polychrome and Negative broke tickets (missing QR, square corner). Tickets keep the live effect; only cards use the faster picture.
 - The logo switches now work on tickets too: turning off "Show the logo on this card" (or Logo on the card in Power user) hides the logo on the ticket, its preview in the editor and the ticket list, not just on cards.
