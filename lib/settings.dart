@@ -7,6 +7,12 @@ import 'konami.dart';
 import 'demo.dart' show kDev;
 import 'onboarding.dart' show LogoPainter;
 import 'layouts.dart';
+import 'member.dart';
+import 'stamps.dart' show stampDesigns;
+import 'decor.dart' show builtInSticker;
+import 'cardbg.dart';
+import 'material.dart';
+import 'faces.dart';
 import 'lock.dart';
 import 'platform.dart';
 import 'printout.dart';
@@ -389,34 +395,18 @@ class SettingsPage extends StatelessWidget {
                   style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
               const SizedBox(height: 14),
               _section('YOUR MEMBER CARD'),
-              // tilts with the phone like every other card
-              TiltCard(
-                enabled: store.flag('tilt') && store.flag('motion'),
-                radius: 21,
-                edge: store.tint,
-                depth: 8,
-                drag: true,
-                child: MemberCard(
-                held: store.flag('tilt') && store.flag('motion'),
-                p: MemberProfile(
-                  color: store.tint,
-                  name: store.memberName,
-                  signature: store.signature,
-                  since: store.memberSince == 0
-                      ? DateTime.now()
-                      : DateTime.fromMillisecondsSinceEpoch(store.memberSince),
-                  dob: store.dob == 0 ? null : DateTime.fromMillisecondsSinceEpoch(store.dob),
-                  city: store.city,
-                  avatar: store.avatar,
-                  pattern: store.pattern,
-                  sigColor: store.sigColor,
-                  sigStyle: store.sigStyle,
-                  edition: store.opt('memberEdition'),
-                  cards: store.all.length,
-                  shows: store.all.fold<int>(0, (a, c) => a + c.uses),
+              // tilts with the phone like every other card; double-tap to flip it
+              MemberCardHolder(
+                store: store,
+                front: MemberCard(
+                  p: memberProfileOf(store),
+                  held: store.flag('tilt') && store.flag('motion'),
+                  animate: store.flag('motion'),
                 ),
-                animate: store.flag('motion'),
               ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('DOUBLE-TAP TO FLIP IT', textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
               ),
               const SizedBox(height: 10),
               SoftButton(
@@ -581,16 +571,35 @@ class _ProfilePageState extends State<ProfilePage> {
   late int _sigColor = widget.store.sigColor;
   late String _sigStyle = widget.store.sigStyle;
   int _brush = 1;
+  // the card's own looks and member-only details; saved with SAVE
+  late Map<String, dynamic> _look = memberLookOf(widget.store);
+  late String _edition = widget.store.opt('memberEdition');
+  bool _more = false;
+  late final _tag = TextEditingController(text: (_look['tag'] ?? '').toString());
+  late final _engrave = TextEditingController(text: (_look['engrave'] ?? '').toString());
+
+  void _set(String k, Object? v) => setState(() {
+        _look = {..._look};
+        if (v == null) {
+          _look.remove(k);
+        } else {
+          _look[k] = v;
+        }
+      });
 
   @override
   void dispose() {
     _name.dispose();
     _city.dispose();
+    _tag.dispose();
+    _engrave.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final s = widget.store;
+    await s.put('memberLook', {..._look, 'tag': _tag.text.trim(), 'engrave': _engrave.text.trim()});
+    await s.put('memberEdition', _edition);
     await s.saveProfile(
       accent: s.tint,
       name: _name.text,
@@ -618,24 +627,18 @@ class _ProfilePageState extends State<ProfilePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          MemberCard(
-            p: MemberProfile(
-              color: s.tint,
-              name: _name.text,
-              signature: _sig,
-              since: s.memberSince == 0
-                  ? DateTime.now()
-                  : DateTime.fromMillisecondsSinceEpoch(s.memberSince),
-              dob: _dob == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_dob),
-              city: _city.text,
-              avatar: _avatar,
-              pattern: _pattern,
-              sigColor: _sigColor,
-              sigStyle: _sigStyle,
-              edition: s.opt('memberEdition'),
-              cards: s.all.length,
-              shows: s.all.fold<int>(0, (a, c) => a + c.uses),
+          MemberCardHolder(
+            store: s,
+            look: {..._look, 'tag': _tag.text, 'engrave': _engrave.text},
+            onLook: (l) => setState(() => _look = {...l}),
+            front: MemberCard(
+              held: s.flag('tilt') && s.flag('motion'),
+              p: _profile(s),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('DOUBLE-TAP THE CARD TO SEE ITS BACK', textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
           ),
           const SizedBox(height: 20),
           TextField(
@@ -743,11 +746,240 @@ class _ProfilePageState extends State<ProfilePage> {
             onStyle: (v) => setState(() => _sigStyle = v),
             onColor: (c) => setState(() => _sigColor = c),
           ),
+          const SizedBox(height: 22),
+          Pressable(
+            onTap: () => setState(() => _more = !_more),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('MORE LOOKS', style: pixel(11, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text('Colour, finish, texture, shine, edition, seal, stickers, picture, name style, number, stats, milestones and the back',
+                        style: ui(13, color: Pal.muted, height: 1.3)),
+                  ]),
+                ),
+                Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Pal.muted),
+              ]),
+            ),
+          ),
+          if (_more) ..._moreLooks(s),
           const SizedBox(height: 24),
           BigButton(label: 'Save', color: s.tint, onPressed: _save),
         ],
       ),
     );
+  }
+
+  MemberProfile _profile(Store s) => memberProfileOf(
+        s,
+        look: {..._look, 'tag': _tag.text},
+        name: _name.text,
+        signature: _sig,
+        dob: _dob,
+        city: _city.text,
+        avatar: _avatar,
+        pattern: _pattern,
+        sigColor: _sigColor,
+        sigStyle: _sigStyle,
+      );
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 10),
+        child: Text(t, style: pixel(10, color: Pal.muted)),
+      );
+
+  Widget _chips(List<String> values, String current, ValueChanged<String> pick, {Map<String, String> labels = const {}}) =>
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final v in values)
+          ChoiceChip(
+            label: Text(labels[v] ?? (v[0].toUpperCase() + v.substring(1))),
+            selected: current == v,
+            onSelected: (_) {
+              buzz('tick');
+              pick(v);
+            },
+          ),
+      ]);
+
+  /// Little card previews in each finish or texture.
+  Widget _swatches(Store s, List<String> values, String current, String key, Map<String, String> labels) =>
+      Wrap(spacing: 10, runSpacing: 12, children: [
+        for (final v in values)
+          GestureDetector(
+            onTap: () {
+              buzz('tick');
+              _set(key, v);
+            },
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: v == current ? Colors.white : Colors.transparent, width: 2),
+                ),
+                child: SizedBox(
+                  width: 86,
+                  height: 86 / 1.586,
+                  child: CardSurface(
+                    card: memberItem(s, {..._look, key: v}..remove('bg'), _pattern),
+                    store: s,
+                    radius: 9,
+                    decor: false,
+                    animate: false,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(labels[v] ?? v.toUpperCase(), style: pixel(8, color: v == current ? Colors.white : Pal.muted)),
+            ]),
+          ),
+      ]);
+
+  List<Widget> _moreLooks(Store s) {
+    final colour = _look['color'];
+    final stickers = (_look['stickers'] is List) ? (_look['stickers'] as List).whereType<int>().toList() : <int>[];
+    final stats = memberStatsOf(_look);
+    final bg = (_look['bg'] ?? '').toString();
+    final back = (_look['back'] ?? 'engrave').toString();
+    return [
+      // ---- the same as every card ----
+      _label('COLOUR'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: colour is! int,
+        onChanged: (v) => _set('color', v ? null : s.tint.toARGB32()),
+        title: Text('Follow my accent colour', style: ui(15, weight: FontWeight.w700)),
+      ),
+      if (colour is int)
+        ColorWheel(
+          value: Color(colour),
+          size: 150,
+          compact: true,
+          onChanged: (c) => _set('color', c.toARGB32()),
+        ),
+      _label('FINISH'),
+      _swatches(s, cardFinishes, (_look['finish'] ?? 'gradient').toString(), 'finish', finishLabel),
+      _label('SHINE'),
+      Slider(
+        value: ((_look['shine'] as num?) ?? 1).toDouble().clamp(0.0, 2.0),
+        min: 0,
+        max: 2,
+        divisions: 20,
+        onChanged: (v) => _set('shine', v),
+      ),
+      _label('TEXTURE'),
+      _swatches(s, cardTextures, (_look['texture'] ?? 'none').toString(), 'texture', textureLabel),
+      _label('EDITION'),
+      _chips(cardEditions, _edition, (v) => setState(() => _edition = v)),
+      _label('WAX SEAL'),
+      _chips(cardSeals, (_look['seal'] ?? 'none').toString(), (v) => _set('seal', v)),
+      _label('STICKERS · UP TO 3'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (var i = 0; i < stampDesigns.length; i++)
+          GestureDetector(
+            onTap: () {
+              buzz('tick');
+              final l = [...stickers];
+              if (l.contains(i)) {
+                l.remove(i);
+              } else if (l.length < 3) {
+                l.add(i);
+              }
+              _set('stickers', l);
+            },
+            child: Opacity(
+              opacity: stickers.contains(i) ? 1 : 0.4,
+              child: builtInSticker(i, size: 38),
+            ),
+          ),
+      ]),
+      _label('YOUR OWN PICTURE'),
+      Row(children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              final got = await pickCardBackground(context);
+              if (got != null) _set('bg', got);
+            },
+            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+            label: Text(bg.isEmpty ? 'UPLOAD A PICTURE' : 'CHANGE PICTURE'),
+          ),
+        ),
+        if (bg.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          TextButton(onPressed: () => _set('bg', null), child: const Text('Remove')),
+        ],
+      ]),
+      // ---- only on your member card ----
+      _label('YOUR NAME ON THE CARD'),
+      _chips(const ['classic', 'emboss', 'signature'], (_look['holder'] ?? 'classic').toString(), (v) => _set('holder', v),
+          labels: const {'classic': 'Classic', 'emboss': 'Embossed caps', 'signature': 'Your signature'}),
+      _label('CARD NUMBER'),
+      _chips(const ['classic', 'tag'], (_look['number'] ?? 'classic').toString(), (v) => _set('number', v),
+          labels: const {'classic': 'No. 000 001', 'tag': 'My own tag'}),
+      if ((_look['number'] ?? 'classic') == 'tag') ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _tag,
+          maxLength: 14,
+          textCapitalization: TextCapitalization.characters,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'YOUR TAG', hintText: 'e.g. LEANDER-01'),
+        ),
+      ],
+      _label('STATS STRIP'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final e in memberStats.entries)
+          FilterChip(
+            label: Text(e.value),
+            selected: stats.contains(e.key),
+            onSelected: (on) {
+              buzz('tick');
+              final l = [...stats];
+              on ? l.add(e.key) : l.remove(e.key);
+              // keep them in a steady order
+              _set('stats', [for (final k in memberStats.keys) if (l.contains(k)) k]);
+            },
+          ),
+      ]),
+      _label('MILESTONES'),
+      Text("No tiers, no ranks. Your wallet is yours and offline, so these just mark your own firsts.",
+          style: ui(13, color: Pal.muted, height: 1.35)),
+      const SizedBox(height: 10),
+      for (final m in milestonesOf(s))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            MilestoneBadge(got: m.got, color: s.tint, size: 18),
+            const SizedBox(width: 10),
+            Expanded(child: Text(m.title, style: ui(15, weight: FontWeight.w700, color: m.got ? Colors.white : Pal.muted))),
+            Text(m.got ? 'DONE' : m.how.toUpperCase(), style: pixel(7, color: m.got ? s.tint : Pal.faint)),
+          ]),
+        ),
+      _label('THE BACK OF THE CARD'),
+      _chips(memberBacks.keys.toList(), back, (v) => _set('back', v), labels: memberBacks),
+      const SizedBox(height: 8),
+      Text(
+          const {
+            'plain': 'Just the stripe.',
+            'engrave': 'Words cut into the back, in the card\'s own colours.',
+            'scratch': 'Draw on the back with your finger. It keeps what you draw.',
+            'game': 'Tilt the phone to roll the ball into the hole.',
+          }[back]!,
+          style: ui(13, color: Pal.muted)),
+      if (back == 'engrave') ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _engrave,
+          maxLength: 40,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'ENGRAVING', hintText: 'Leave empty for the default'),
+        ),
+      ],
+    ];
   }
 }
 

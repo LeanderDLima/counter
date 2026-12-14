@@ -70,9 +70,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  // the short path: title, question, the deal, your name, your card
-  static const _shown = 3;
-  void _back() => _go(_step == _last ? 3 : _step - 1);
+  // the short path: title, question, the deal, your name, your signature, your card
+  static const _shown = 4;
+  void _back() => _go(_step == _last ? 6 : _step == 6 ? 3 : _step - 1);
 
   void _go(int s) {
     FocusScope.of(context).unfocus();
@@ -476,11 +476,11 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             decoration: _input('NAME'),
           ),
           const SizedBox(height: 10),
-          Text('PICTURE, SIGNATURE, BIRTHDAY: SETTINGS > EDIT MEMBER CARD. COLOUR: YOUR ACCENT IN SETTINGS > LOOK.',
+          Text('PICTURE, BIRTHDAY AND MORE: SETTINGS > EDIT MEMBER CARD. COLOUR: YOUR ACCENT IN SETTINGS > LOOK.',
               style: t(20, color: alpha(_c, 0.6))),
         ]),
       ),
-      _button(_name.text.trim().isEmpty ? 'SKIP, MAKE MY CARD' : 'MAKE MY CARD', () => _go(_last)),
+      _button(_name.text.trim().isEmpty ? 'SKIP NAME' : 'NEXT: SIGN IT', () => _go(6)),
     ]);
   }
 
@@ -606,9 +606,12 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           _tag('M-05', 'SIGN YOUR CARD'),
           const SizedBox(height: 14),
           TypeText('DRAW WITH YOUR FINGER.', style: t(40, color: Pal.ink), delay: 80),
-          Text('IT COMES OUT PIXELATED. LIKE EVERYTHING HERE.',
+          Text('IT COMES OUT PIXELATED. LIKE EVERYTHING HERE. OR SKIP IT.',
               style: t(22, color: alpha(_c, 0.75))),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+          // your card, signing itself as you draw
+          IgnorePointer(child: MemberCard(p: _profile, retro: true, animate: false)),
+          const SizedBox(height: 14),
           Container(
             decoration: BoxDecoration(border: Border.all(color: _c, width: 2)),
             child: SignaturePad(

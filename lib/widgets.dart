@@ -14,7 +14,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'editions.dart';
-import 'faces.dart' show finishOf, textureOf, shineOf;
+import 'faces.dart' show finishOf, textureOf, shineOf, CardSurface, subInk, nameInk;
 import 'material.dart';
 import 'perf.dart';
 import 'theme.dart';
@@ -1206,7 +1206,31 @@ class MemberProfile {
     this.cards = 0,
     this.shows = 0,
     this.glow = true,
+    this.look,
+    this.store,
+    this.holder = 'classic',
+    this.numberStyle = 'classic',
+    this.tag = '',
+    this.stats = const ['cards', 'shown', 'milestones', 'since'],
+    this.milestones = 0,
+    this.milestonesTotal = 0,
   });
+
+  /// The card's own looks (finish, texture, picture…); null keeps the classic face.
+  final CardItem? look;
+  final Store? store;
+
+  /// How your name is set: classic, embossed capitals, or your signature.
+  final String holder;
+
+  /// classic "No. 000 001", or your own [tag].
+  final String numberStyle;
+  final String tag;
+
+  /// What the stats strip shows: cards, shown, milestones, since.
+  final List<String> stats;
+  final int milestones;
+  final int milestonesTotal;
   final String edition;
   final int cards;
   final int shows;
@@ -1359,141 +1383,169 @@ class _MemberCardState extends State<MemberCard> {
   }
 
   Widget _modern(MemberProfile p, double w, double h) {
+    final look = p.look;
     final b = partnerOf(p.color);
-    final fg = onColor(p.color);
+    final fg = look != null ? subInk(look) : onColor(p.color);
+    final nameFg = look != null ? nameInk(look) : fg;
+    final name = p.name.trim().isEmpty ? 'Your name' : p.name.trim();
+    final sigInk = p.sigColor != 0 ? Color(p.sigColor) : fg;
+    final sigOnly = p.holder == 'signature' && p.signature.isNotEmpty;
+
+    Widget signature(double width) {
+      final size = Size(width, width * sigRows / sigCols);
+      return Stack(children: [
+        if (p.glow)
+          ImageFiltered(
+            imageFilter: dui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+            child: CustomPaint(size: size, painter: SignaturePainter(p.signature, color: alpha(sigInk, 0.9), style: p.sigStyle)),
+          ),
+        CustomPaint(size: size, painter: SignaturePainter(p.signature, color: sigInk, style: p.sigStyle)),
+      ]);
+    }
+
+    Widget holder() {
+      if (sigOnly) return signature(w * 0.46);
+      if (p.holder == 'emboss') {
+        // raised capitals, like a pressed plastic card
+        final t = name.toUpperCase();
+        return Stack(children: [
+          Transform.translate(
+              offset: const Offset(1, 1),
+              child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(30, color: alpha(Colors.black, 0.45), height: 1))),
+          Transform.translate(
+              offset: const Offset(-0.8, -0.8),
+              child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(30, color: alpha(Colors.white, 0.55), height: 1))),
+          Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(30, color: nameFg, height: 1)),
+        ]);
+      }
+      return Text(name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ui(24, weight: FontWeight.w800, color: nameFg, spacing: -0.6));
+    }
+
+    final stats = <Widget>[
+      for (final k in p.stats)
+        if (k == 'cards')
+          _stat('${p.cards}', 'CARDS', fg)
+        else if (k == 'shown')
+          _stat('${p.shows}', 'SHOWN', fg)
+        else if (k == 'milestones' && p.milestonesTotal > 0)
+          _stat('${p.milestones}/${p.milestonesTotal}', 'MILESTONES', fg),
+    ];
+    final number = p.numberStyle == 'tag' && p.tag.trim().isNotEmpty ? p.tag.trim().toUpperCase() : 'NO. 000 001';
+
+    final content = Stack(children: [
+      if (!widget.held && look == null)
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(_shine.dx * 2 - 1, _shine.dy * 2 - 1),
+                radius: 0.8,
+                colors: [alpha(Colors.white, 0.35), alpha(Colors.white, 0)],
+              ),
+            ),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Text('COUNTER', style: pixel(15, color: fg)),
+              const Spacer(),
+              Tag('MEMBER', color: alpha(Colors.black, 0.35), fg: Colors.white),
+            ]),
+            const Spacer(),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Container(
+                width: w * 0.17,
+                height: w * 0.17,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: alpha(Colors.white, 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: alpha(Colors.white, 0.3)),
+                ),
+                child: PixelArt(avatars[p.avatar % avatars.length], size: w * 0.17, ink: fg, accent: fg),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    holder(),
+                    const SizedBox(height: 2),
+                    Text(
+                        [
+                          if (sigOnly) name.toUpperCase(),
+                          if (p.dob != null) _born(p.dob),
+                          if (p.city.trim().isNotEmpty) p.city.trim().toUpperCase(),
+                          if (p.stats.contains('since')) 'SINCE ${monthsShort[p.since.month - 1]} ${p.since.year}',
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: pixel(8, color: fg)),
+                  ],
+                ),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (!sigOnly) signature(w * 0.4),
+              const Spacer(),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (stats.isNotEmpty)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (var i = 0; i < stats.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 10),
+                      stats[i],
+                    ],
+                  ]),
+                const SizedBox(height: 4),
+                Text('$number · 0 BYTES UPLOADED', style: pixel(6, color: alpha(fg, 0.8))),
+              ]),
+            ]),
+          ],
+        ),
+      ),
+    ]);
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: alpha(Colors.white, 0.35)),
         boxShadow: widget.held
             ? null
-            : [
-                BoxShadow(
-                    color: alpha(p.color, 0.35),
-                    blurRadius: 50,
-                    offset: const Offset(0, 24))
-              ],
+            : [BoxShadow(color: alpha(p.color, 0.35), blurRadius: 50, offset: const Offset(0, 24))],
       ),
-      child: EditionLayer(
-        radius: 21,
-        card: CardItem(
-          id: 'me',
-          type: 'member',
-          name: p.name,
-          code: '',
-          format: 'qr',
-          color: p.color.toARGB32(),
-          note: '',
-          data: {'edition': p.edition},
-          created: 0,
-        ),
-        child: LiveGradient(
-        a: p.color,
-        b: b,
-        pattern: p.pattern,
-        animate: widget.animate,
-        borderRadius: 21,
-        child: Stack(children: [
-          if (!widget.held) Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(_shine.dx * 2 - 1, _shine.dy * 2 - 1),
-                  radius: 0.8,
-                  colors: [alpha(Colors.white, 0.35), alpha(Colors.white, 0)],
-                ),
+      child: look != null && p.store != null
+          // your own looks: the same surface every card uses
+          ? CardSurface(card: look, store: p.store!, radius: 21, animate: widget.animate, child: content)
+          : EditionLayer(
+              radius: 21,
+              card: CardItem(
+                id: 'me',
+                type: 'member',
+                name: p.name,
+                code: '',
+                format: 'qr',
+                color: p.color.toARGB32(),
+                note: '',
+                data: {'edition': p.edition},
+                created: 0,
+              ),
+              child: LiveGradient(
+                a: p.color,
+                b: b,
+                pattern: p.pattern,
+                animate: widget.animate,
+                borderRadius: 21,
+                child: content,
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Text('COUNTER', style: pixel(15, color: fg)),
-                  const Spacer(),
-                  Tag('MEMBER', color: alpha(Colors.black, 0.35), fg: Colors.white),
-                ]),
-                const Spacer(),
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Container(
-                    width: w * 0.17,
-                    height: w * 0.17,
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: alpha(Colors.white, 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: alpha(Colors.white, 0.3)),
-                    ),
-                    child: PixelArt(avatars[p.avatar % avatars.length],
-                        size: w * 0.17, ink: fg, accent: fg),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                            p.name.trim().isEmpty ? 'Your name' : p.name.trim(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ui(24,
-                                weight: FontWeight.w800, color: fg, spacing: -0.6)),
-                        const SizedBox(height: 2),
-                        Text(
-                            [
-                              if (p.dob != null) _born(p.dob),
-                              if (p.city.trim().isNotEmpty)
-                                p.city.trim().toUpperCase(),
-                              'SINCE ${monthsShort[p.since.month - 1]} ${p.since.year}',
-                            ].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: pixel(8, color: fg)),
-                      ],
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 10),
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Builder(builder: (context) {
-                    final ink = p.sigColor != 0 ? Color(p.sigColor) : fg;
-                    final size = Size(w * 0.4, w * 0.4 * sigRows / sigCols);
-                    return Stack(children: [
-                      if (p.glow)
-                        ImageFiltered(
-                          imageFilter: dui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                          child: CustomPaint(
-                              size: size,
-                              painter: SignaturePainter(p.signature,
-                                  color: alpha(ink, 0.9), style: p.sigStyle)),
-                        ),
-                      CustomPaint(
-                          size: size,
-                          painter: SignaturePainter(p.signature, color: ink, style: p.sigStyle)),
-                    ]);
-                  }),
-                  const Spacer(),
-                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      _stat('${p.cards}', 'CARDS', fg),
-                      const SizedBox(width: 10),
-                      _stat('${p.shows}', 'SHOWN', fg),
-                      const SizedBox(width: 10),
-                      _stat('${1 + p.shows ~/ 10}', 'LVL', fg),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text('NO. 000 001 · 0 BYTES UPLOADED',
-                        style: pixel(6, color: alpha(fg, 0.8))),
-                  ]),
-                ]),
-              ],
-            ),
-          ),
-        ]),
-      ),
-      ),
     );
   }
 
