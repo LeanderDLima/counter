@@ -70,9 +70,12 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  // the short path: title, question, the deal, your name, your signature, your card
-  static const _shown = 4;
-  void _back() => _go(_step == _last ? 6 : _step == 6 ? 3 : _step - 1);
+  // the short path: title, question, the deal, your name, your colour, your signature, your card
+  static const _shown = 5;
+  void _back() => _go(_step == _last ? 6 : _step == 5 ? 3 : _step - 1);
+
+  /// Where you are in the short path (steps 4, the avatar, is skipped).
+  int get _idx => const {5: 4, 6: 5, 7: 5}[_step] ?? _step;
 
   void _go(int s) {
     FocusScope.of(context).unfocus();
@@ -249,14 +252,14 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                   duration: const Duration(milliseconds: 300),
                   height: 8,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
-                  color: i < _step ? _c : _edge,
+                  color: i < _idx ? _c : _edge,
                 ),
               ),
             ),
           ),
         ),
         const SizedBox(width: 12),
-        Text('${two(_step > _shown ? _shown : _step)}/${two(_shown)}', style: t(22, color: Pal.muted)),
+        Text('${two(_idx)}/${two(_shown)}', style: t(22, color: Pal.muted)),
       ]),
     );
   }
@@ -480,7 +483,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               style: t(20, color: alpha(_c, 0.6))),
         ]),
       ),
-      _button(_name.text.trim().isEmpty ? 'SKIP NAME' : 'NEXT: SIGN IT', () => _go(6)),
+      _button(_name.text.trim().isEmpty ? 'SKIP NAME' : 'NEXT: YOUR COLOUR', () => _go(5)),
     ]);
   }
 
@@ -592,8 +595,10 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             retro: true,
             onChanged: (c) => setState(() => _c = c),
           ),
+          const SizedBox(height: 20),
         ]),
       ),
+      const SizedBox(height: 14),
       _button('USE THIS COLOUR', () => _go(6)),
     ]);
   }
@@ -608,10 +613,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           TypeText('DRAW WITH YOUR FINGER.', style: t(40, color: Pal.ink), delay: 80),
           Text('IT COMES OUT PIXELATED. LIKE EVERYTHING HERE. OR SKIP IT.',
               style: t(22, color: alpha(_c, 0.75))),
-          const SizedBox(height: 14),
-          // your card, signing itself as you draw
-          IgnorePointer(child: MemberCard(p: _profile, retro: true, animate: false)),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           Container(
             decoration: BoxDecoration(border: Border.all(color: _c, width: 2)),
             child: SignaturePad(
@@ -697,8 +699,11 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               ),
             ),
           ]),
+          // room to breathe above the big button, so the last row never touches it
+          const SizedBox(height: 28),
         ]),
       ),
+      const SizedBox(height: 14),
       _button(_sig.isEmpty ? 'SKIP SIGNATURE' : 'PRINT MY CARD', () => _go(_last)),
     ]);
   }

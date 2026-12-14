@@ -14,7 +14,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'editions.dart';
-import 'faces.dart' show finishOf, textureOf, shineOf, CardSurface, subInk, nameInk;
+import 'faces.dart' show finishOf, textureOf, shineOf, lightOf, CardSurface, subInk, nameInk;
 import 'material.dart';
 import 'perf.dart';
 import 'theme.dart';
@@ -1371,10 +1371,17 @@ class _MemberCardState extends State<MemberCard> {
             ]),
             const SizedBox(height: 6),
             Container(
-              height: h * 0.16,
+              height: h * 0.2,
               width: double.infinity,
               decoration: BoxDecoration(border: Border.all(color: alpha(c, 0.6))),
-              child: CustomPaint(painter: SignaturePainter(p.signature, color: p.sigColor != 0 ? Color(p.sigColor) : c, style: p.sigStyle)),
+              // same shape as the pad you signed on, so it isn't stretched or squashed
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: sigCols / sigRows,
+                  child: CustomPaint(
+                      painter: SignaturePainter(p.signature, color: p.sigColor != 0 ? Color(p.sigColor) : c, style: p.sigStyle)),
+                ),
+              ),
             ),
           ],
         ),
@@ -1848,6 +1855,8 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
     final finish = widget.finish ?? (c == null ? 'gradient' : finishOf(c));
     final texture = widget.texture ?? (c == null ? 'none' : textureOf(c));
     final shine = widget.shine ?? (c == null ? 1.0 : shineOf(c));
+    final light = c == null ? 'studio' : lightOf(c);
+    final tint = c == null ? (widget.edge ?? const Color(0xFF7AA2F7)) : c.second;
     // the side of the card: one smooth solid edge, drawn in one go
     Widget side() => Positioned.fill(
           child: IgnorePointer(
@@ -1881,7 +1890,8 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
         Positioned.fill(
           child: IgnorePointer(
             child: _shape(CustomPaint(
-              painter: SpecPainter(x: _x, y: _y, finish: finish, shine: shine, texture: texture),
+              painter: SpecPainter(
+                  x: _x, y: _y, finish: finish, shine: shine, texture: texture, light: light, tint: tint),
             )),
           ),
         ),

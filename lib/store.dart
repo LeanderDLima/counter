@@ -171,6 +171,7 @@ const defaultSettings = <String, Object>{
   'weekStart': 'mon', // mon | sun
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'searchOffOnce': false, // 1.0.1: search on launch becomes opt-in, turned off once for everyone
+  'walletOnce': false, // 2.0: everyone starts in the Wallet layout once; they can switch after
   'brightness': true,
   'awake': true,
   'haptics': true,
@@ -351,6 +352,11 @@ class Store extends ChangeNotifier {
         if (s.settings['searchOffOnce'] != true) {
           s.settings['openSearch'] = false;
           s.settings['searchOffOnce'] = true;
+        }
+        // 2.0: Wallet is the layout for everyone, set once; other layouts stay a tap away
+        if (s.settings['walletOnce'] != true) {
+          s.settings['layout'] = 'stack';
+          s.settings['walletOnce'] = true;
         }
         // every look is open from the start; earning editions is opt-in now
         if (s.settings['editionsOpenOnce'] != true) {

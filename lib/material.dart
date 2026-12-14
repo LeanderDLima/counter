@@ -32,6 +32,18 @@ const finishReflect = <String, double>{
   'chrome': 1.0,
 };
 
+/// Where the light comes from. Studio follows the material (the new one);
+/// Classic is the old soft glow; Window is a pane of daylight; Neon is a
+/// coloured light from the edge.
+const cardLights = <String>['studio', 'classic', 'window', 'neon'];
+
+const lightLabel = <String, String>{
+  'studio': 'STUDIO',
+  'classic': 'CLASSIC',
+  'window': 'WINDOW',
+  'neon': 'NEON',
+};
+
 /// The shape of a finish's highlight.
 enum Spec { soft, gloss, brushed, mirror, pearl }
 
@@ -182,23 +194,96 @@ class _TexPainter extends CustomPainter {
 // ---------------------------------------------------------------------------
 
 class SpecPainter extends CustomPainter {
-  SpecPainter({required this.x, required this.y, required this.finish, required this.shine, required this.texture});
+  SpecPainter({
+    required this.x,
+    required this.y,
+    required this.finish,
+    required this.shine,
+    required this.texture,
+    this.light = 'studio',
+    this.tint = const Color(0xFF7AA2F7),
+  });
   final double x, y;
   final String finish;
   final double shine;
   final String texture;
+  final String light;
+  final Color tint;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = (finishReflect[finish] ?? 0.55) * shine;
-    if (s <= 0.01 || size.isEmpty) return;
+    if (size.isEmpty) return;
     final rect = Offset.zero & size;
     final w = size.width, h = size.height;
     // where the light lands: moves the opposite way to the turn, like a real reflection
     final c = Offset(w * (0.5 - x * 0.95).clamp(-0.2, 1.2), h * (0.3 + y * 0.95).clamp(-0.2, 1.2));
+
+    if (light == 'classic') {
+      // the original: one soft white glow, the same on every finish
+      final s = 0.28 * shine;
+      if (s <= 0.01) return;
+      final ax = (-x * 2).clamp(-1.2, 1.2), ay = (y * 2 - 0.4).clamp(-1.2, 1.2);
+      final at = rect.center + Offset(ax * w / 2, ay * h / 2);
+      canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = RadialGradient(colors: [Color.fromRGBO(255, 255, 255, s.clamp(0.0, 1.0)), const Color(0x00FFFFFF)])
+                .createShader(Rect.fromCircle(center: at, radius: 0.9 * math.min(w, h))));
+      return;
+    }
+
+    final s = (finishReflect[finish] ?? 0.55) * shine;
+    if (s <= 0.01) return;
     final textured = texture != 'none';
     final k = textured ? 0.65 : 1.0;
     Color white(double a) => Color.fromRGBO(255, 255, 255, (a * k).clamp(0.0, 1.0));
+
+    if (light == 'window') {
+      // daylight through a window: two tall panes and the bar between them,
+      // slanted, sliding across the card as it turns
+      canvas.save();
+      canvas.clipRect(rect);
+      canvas.translate(c.dx, h / 2);
+      canvas.rotate(-0.32);
+      final pane = Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [white(0.36 * s), white(0.16 * s), white(0.04 * s)],
+        ).createShader(Rect.fromLTWH(-w * 0.2, -h, w * 0.4, h * 2));
+      final pw = w * 0.15, gap = w * 0.025;
+      canvas.drawRect(Rect.fromLTWH(-pw - gap / 2, -h, pw, h * 2), pane);
+      canvas.drawRect(Rect.fromLTWH(gap / 2, -h, pw, h * 2), pane);
+      canvas.restore();
+      _glints(canvas, size, c, s, textured);
+      return;
+    }
+
+    if (light == 'neon') {
+      // a coloured light off to the side: the edge it faces glows in the
+      // card's second colour, with a tinted bloom where it lands
+      final dir = Alignment((-x * 1.4).clamp(-1.0, 1.0), (y * 1.4 - 0.6).clamp(-1.0, 1.0));
+      canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = LinearGradient(
+              begin: dir,
+              end: Alignment(-dir.x, -dir.y),
+              colors: [tint.withValues(alpha: (0.55 * s).clamp(0.0, 1.0)), tint.withValues(alpha: 0)],
+              stops: const [0, 0.45],
+            ).createShader(rect));
+      canvas.drawRect(
+          rect,
+          Paint()
+            ..blendMode = BlendMode.screen
+            ..shader = RadialGradient(colors: [
+              Color.lerp(tint, Colors.white, 0.5)!.withValues(alpha: (0.4 * s).clamp(0.0, 1.0)),
+              tint.withValues(alpha: 0),
+            ]).createShader(Rect.fromCircle(center: c, radius: w * 0.45)));
+      _glints(canvas, size, c, s, textured);
+      return;
+    }
 
     switch (specOf(finish)) {
       case Spec.soft:
@@ -253,7 +338,13 @@ class SpecPainter extends CustomPainter {
         break;
     }
 
-    // a texture catches the light: its raised bits glint where the highlight is
+    _glints(canvas, size, c, s, textured);
+  }
+
+  /// A texture catches the light: its raised bits glint where the highlight is.
+  void _glints(Canvas canvas, Size size, Offset c, double s, bool textured) {
+    final rect = Offset.zero & size;
+    final w = size.width;
     if (textured) {
       canvas.saveLayer(rect, Paint());
       canvas.drawPicture(texturePicture(texture, size, glint: true));
@@ -293,7 +384,13 @@ class SpecPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant SpecPainter old) =>
-      old.x != x || old.y != y || old.finish != finish || old.shine != shine || old.texture != texture;
+      old.x != x ||
+      old.y != y ||
+      old.finish != finish ||
+      old.shine != shine ||
+      old.texture != texture ||
+      old.light != light ||
+      old.tint != tint;
 }
 
 /// The card's thickness: many thin slices, so the side reads as one solid

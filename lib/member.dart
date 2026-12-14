@@ -37,6 +37,7 @@ CardItem memberItem(Store s, [Map<String, dynamic>? look, String? pattern]) {
       'finish': l['finish'] ?? 'gradient',
       if (l['texture'] != null) 'texture': l['texture'],
       if (l['shine'] != null) 'shine': l['shine'],
+      if (l['light'] != null) 'light': l['light'],
       'edition': s.opt('memberEdition'),
       'seal': l['seal'] ?? 'none',
       if (l['stickers'] is List) 'stickers': l['stickers'],
@@ -202,7 +203,8 @@ class _Engraving extends StatelessWidget {
   }
 }
 
-/// Draw on the back of your card with a finger. Kept until you clear it.
+/// Draw on the back of your card with a finger, like a little notepad: up to
+/// five pages, flipped over the top with the arrows. Kept until you clear them.
 class _Scratch extends StatefulWidget {
   const _Scratch({required this.look, required this.ink, this.onChanged});
   final Map<String, dynamic> look;
@@ -214,16 +216,26 @@ class _Scratch extends StatefulWidget {
 }
 
 class _ScratchState extends State<_Scratch> {
-  late List<List<double>> _strokes = _read();
+  static const _maxPages = 5;
+  late List<List<List<double>>> _pages = _read();
+  int _page = 0;
+  bool _forward = true;
 
-  List<List<double>> _read() {
-    final v = widget.look['scratch'];
-    if (v is! List) return [];
-    return [
-      for (final s in v)
-        if (s is List) s.whereType<num>().map((e) => e.toDouble()).toList()
-    ];
+  List<List<double>> _strokesOf(Object? v) => v is List
+      ? [
+          for (final s in v)
+            if (s is List) s.whereType<num>().map((e) => e.toDouble()).toList()
+        ]
+      : [];
+
+  List<List<List<double>>> _read() {
+    final p = widget.look['pages'];
+    if (p is List && p.isNotEmpty) return [for (final page in p) _strokesOf(page)];
+    // the first version kept one page under 'scratch'
+    return [_strokesOf(widget.look['scratch'])];
   }
+
+  List<List<double>> get _strokes => _pages[_page];
 
   int get _points => _strokes.fold(0, (a, s) => a + s.length ~/ 2);
 
@@ -236,40 +248,113 @@ class _ScratchState extends State<_Scratch> {
     });
   }
 
-  void _save() => widget.onChanged?.call({...widget.look, 'scratch': _strokes});
+  void _save() {
+    // empty pages at the end aren't worth keeping
+    final keep = [..._pages];
+    while (keep.length > 1 && keep.last.isEmpty) {
+      keep.removeLast();
+    }
+    widget.onChanged?.call({...widget.look, 'pages': keep}..remove('scratch'));
+  }
+
+  void _turn(int to) {
+    if (to < 0 || to >= _maxPages) return;
+    buzz('tick');
+    setState(() {
+      _forward = to > _page;
+      while (_pages.length <= to) {
+        _pages.add([]);
+      }
+      _page = to;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final editable = widget.onChanged != null;
+    final ink = widget.ink;
     return LayoutBuilder(builder: (context, box) {
       final size = Size(box.maxWidth, box.maxHeight);
+      final sheet = KeyedSubtree(
+        key: ValueKey(_page),
+        child: Stack(children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onPanStart: editable ? (d) => _add(d.localPosition, size, start: true) : null,
+              onPanUpdate: editable ? (d) => _add(d.localPosition, size) : null,
+              onPanEnd: editable ? (_) => _save() : null,
+              child: CustomPaint(painter: _InkPainter(_strokes, ink)),
+            ),
+          ),
+          if (_strokes.isEmpty)
+            IgnorePointer(
+              child: Center(
+                child: Text(editable ? 'DRAW HERE' : 'SCRATCHPAD', style: pixel(9, color: alpha(ink, 0.5))),
+              ),
+            ),
+        ]),
+      );
       return Stack(children: [
+        // a page turns over the top, like a reporter's notepad
         Positioned.fill(
-          child: GestureDetector(
-            onPanStart: editable ? (d) => _add(d.localPosition, size, start: true) : null,
-            onPanUpdate: editable ? (d) => _add(d.localPosition, size) : null,
-            onPanEnd: editable ? (_) => _save() : null,
-            child: CustomPaint(painter: _InkPainter(_strokes, widget.ink)),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 420),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, anim) {
+              final incoming = child.key == ValueKey(_page);
+              return AnimatedBuilder(
+                animation: anim,
+                child: child,
+                builder: (context, child) {
+                  final t = 1 - anim.value; // 0 when settled
+                  // the old page lifts away over the top; the new one is underneath
+                  final lifting = incoming ? !_forward : _forward;
+                  final angle = lifting ? -t * math.pi / 2 : 0.0;
+                  return Opacity(
+                    opacity: incoming && !lifting ? anim.value.clamp(0.4, 1.0) : 1,
+                    child: Transform(
+                      alignment: Alignment.topCenter,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, 0.002)
+                        ..rotateX(angle),
+                      child: child,
+                    ),
+                  );
+                },
+              );
+            },
+            child: sheet,
           ),
         ),
-        if (_strokes.isEmpty)
-          IgnorePointer(
-            child: Center(
-              child: Text(editable ? 'DRAW HERE' : 'SCRATCHPAD', style: pixel(9, color: alpha(widget.ink, 0.5))),
-            ),
-          ),
-        if (editable && _strokes.isNotEmpty)
+        if (editable)
           Positioned(
+            left: 10,
             right: 10,
-            bottom: 8,
-            child: GestureDetector(
-              onTap: () {
-                buzz('tick');
-                setState(() => _strokes = []);
-                _save();
-              },
-              child: Text('CLEAR', style: pixel(8, color: alpha(widget.ink, 0.8))),
-            ),
+            bottom: 6,
+            child: Row(children: [
+              GestureDetector(
+                onTap: () => _turn(_page - 1),
+                child: Text('<', style: pixel(10, color: alpha(ink, _page > 0 ? 0.85 : 0.25))),
+              ),
+              const SizedBox(width: 10),
+              Text('${_page + 1}/${math.max(_pages.length, _page + 1)}', style: pixel(8, color: alpha(ink, 0.7))),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: () => _turn(_page + 1),
+                child: Text('>', style: pixel(10, color: alpha(ink, _page < _maxPages - 1 ? 0.85 : 0.25))),
+              ),
+              const Spacer(),
+              if (_strokes.isNotEmpty)
+                GestureDetector(
+                  onTap: () {
+                    buzz('tick');
+                    setState(() => _pages[_page] = []);
+                    _save();
+                  },
+                  child: Text('CLEAR', style: pixel(8, color: alpha(ink, 0.8))),
+                ),
+            ]),
           ),
       ]);
     });
@@ -304,8 +389,9 @@ class _InkPainter extends CustomPainter {
   bool shouldRepaint(covariant _InkPainter old) => true;
 }
 
-/// Tilt the phone to roll the ball into the hole. Uses the same tilt as the
-/// card, so the card itself is the board.
+/// Mini golf on the back of your card: tilt the phone to roll the ball into
+/// the hole. Each hole adds a wall to bounce off; the ball leaves a short trail,
+/// drops into the cup, and a new hole pops up with its flag.
 class _TiltGame extends StatefulWidget {
   const _TiltGame({required this.color, required this.ink, required this.store});
   final Color color;
@@ -316,13 +402,21 @@ class _TiltGame extends StatefulWidget {
   State<_TiltGame> createState() => _TiltGameState();
 }
 
-class _TiltGameState extends State<_TiltGame> with SingleTickerProviderStateMixin {
+class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
   late final Ticker _t = createTicker(_step);
+  // the ball dropping into the cup, then the next hole popping up
+  late final AnimationController _sink =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+  late final AnimationController _pop =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: 1);
   final _r = math.Random();
-  Offset _ball = const Offset(0.5, 0.5), _v = Offset.zero, _hole = const Offset(0.8, 0.6);
+  Offset _ball = const Offset(0.2, 0.55), _v = Offset.zero, _hole = const Offset(0.8, 0.55);
+  final List<Offset> _trail = [];
+  List<Rect> _walls = [];
   Offset _tilt = Offset.zero;
   int _score = 0;
   Duration _last = Duration.zero;
+  int _lastBump = 0;
   Timer? _idle;
 
   @override
@@ -330,7 +424,6 @@ class _TiltGameState extends State<_TiltGame> with SingleTickerProviderStateMixi
     super.didChangeDependencies();
     _tilt = TiltScope.of(context);
     if (!_t.isActive && _tilt.distance > 0.01) _t.start();
-    // stop the loop after a few still seconds; the next tilt starts it again
     _idle?.cancel();
     _idle = Timer(const Duration(seconds: 4), () {
       if (_t.isActive) _t.stop();
@@ -338,78 +431,191 @@ class _TiltGameState extends State<_TiltGame> with SingleTickerProviderStateMixi
     });
   }
 
+  /// A new hole: somewhere away from the ball, with a wall or two in between.
+  void _newHole() {
+    Offset spot() => Offset(0.12 + _r.nextDouble() * 0.76, 0.22 + _r.nextDouble() * 0.6);
+    var h = spot();
+    for (var i = 0; i < 12 && (h - _ball).distance < 0.4; i++) {
+      h = spot();
+    }
+    _hole = h;
+    final n = math.min(1 + _score ~/ 3, 3);
+    final walls = <Rect>[];
+    for (var i = 0; i < 40 && walls.length < n; i++) {
+      final vertical = _r.nextBool();
+      final w = vertical ? 0.035 : 0.22 + _r.nextDouble() * 0.12;
+      final hh = vertical ? 0.3 + _r.nextDouble() * 0.2 : 0.06;
+      final rect = Rect.fromLTWH(0.08 + _r.nextDouble() * (0.84 - w), 0.18 + _r.nextDouble() * (0.74 - hh), w, hh);
+      // never on the hole or the ball
+      if (rect.inflate(0.07).contains(_hole) || rect.inflate(0.07).contains(_ball)) continue;
+      walls.add(rect);
+    }
+    _walls = walls;
+    _pop.forward(from: 0);
+  }
+
   void _step(Duration now) {
     final dt = _last == Duration.zero ? 0.016 : ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = now;
-    if (!mounted || !Perf.visible(context)) return;
+    if (!mounted || !Perf.visible(context) || _sink.isAnimating) return;
     var v = (_v + Offset(_tilt.dx, _tilt.dy) * 2.4 * dt) * 0.985;
     var b = _ball + v * dt * 3;
-    if (b.dx < 0.04 || b.dx > 0.96) v = Offset(-v.dx * 0.6, v.dy);
-    if (b.dy < 0.08 || b.dy > 0.92) v = Offset(v.dx, -v.dy * 0.6);
-    b = Offset(b.dx.clamp(0.04, 0.96), b.dy.clamp(0.08, 0.92));
+    var bumped = false;
+    if (b.dx < 0.04 || b.dx > 0.96) {
+      v = Offset(-v.dx * 0.6, v.dy);
+      bumped = true;
+    }
+    if (b.dy < 0.12 || b.dy > 0.92) {
+      v = Offset(v.dx, -v.dy * 0.6);
+      bumped = true;
+    }
+    b = Offset(b.dx.clamp(0.04, 0.96), b.dy.clamp(0.12, 0.92));
+    // walls: push the ball back out the way it came in, and bounce
+    for (final w in _walls) {
+      final hit = w.inflate(0.025);
+      if (!hit.contains(b)) continue;
+      final fromX = _ball.dx < hit.left || _ball.dx > hit.right;
+      if (fromX) {
+        v = Offset(-v.dx * 0.55, v.dy);
+        b = Offset(_ball.dx, b.dy);
+      } else {
+        v = Offset(v.dx, -v.dy * 0.55);
+        b = Offset(b.dx, _ball.dy);
+      }
+      bumped = true;
+    }
+    if (bumped && v.distance > 0.12 && now.inMilliseconds - _lastBump > 140) {
+      _lastBump = now.inMilliseconds;
+      buzz('tick');
+    }
     setState(() {
       _ball = b;
       _v = v;
-      if ((_ball - _hole).distance < 0.06) {
-        _score++;
-        buzz('click');
-        _hole = Offset(0.12 + _r.nextDouble() * 0.76, 0.2 + _r.nextDouble() * 0.6);
-        final best = widget.store.number('memberGameBest');
-        if (_score > best) widget.store.put('memberGameBest', _score);
-      }
+      _trail.add(b);
+      if (_trail.length > 10) _trail.removeAt(0);
     });
+    // close enough and slow enough: it drops in
+    if ((_ball - _hole).distance < 0.05 && _v.distance < 0.9) {
+      _score++;
+      buzz('click');
+      final best = widget.store.number('memberGameBest');
+      if (_score > best) widget.store.put('memberGameBest', _score);
+      _sink.forward(from: 0).whenComplete(() {
+        if (!mounted) return;
+        setState(() {
+          _v = Offset.zero;
+          _trail.clear();
+          _newHole();
+        });
+        _sink.value = 0;
+      });
+    }
   }
 
   @override
   void dispose() {
     _idle?.cancel();
     _t.dispose();
+    _sink.dispose();
+    _pop.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final on = widget.store.flag('tilt') && widget.store.flag('motion');
+    final ink = widget.ink;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth, h = box.maxHeight;
-      return Stack(children: [
-        Positioned(
-          left: 12,
-          top: 2,
-          child: Text(on ? 'TILT TO SINK IT · $_score · BEST ${widget.store.number('memberGameBest')}' : 'TURN ON TILT TO PLAY',
-              style: pixel(7, color: alpha(widget.ink, 0.75))),
-        ),
-        Positioned(
-          left: _hole.dx * w - 9,
-          top: _hole.dy * h - 9,
-          child: Container(
-            width: 18,
-            height: 18,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFF09090B),
-              border: Border.all(color: alpha(widget.ink, 0.35), width: 1.5),
+      return AnimatedBuilder(
+        animation: Listenable.merge([_sink, _pop]),
+        builder: (context, _) {
+          final sink = _sink.value;
+          final pop = Curves.elasticOut.transform(_pop.value);
+          // the ball slides to the centre of the cup and shrinks away
+          final ball = Offset.lerp(_ball, _hole, sink)!;
+          final size = 14 * (1 - sink * 0.85);
+          return Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+              left: 12,
+              right: 12,
+              top: 2,
+              child: Row(children: [
+                Text(on ? 'HOLE ${_score + 1}' : 'TURN ON TILT TO PLAY', style: pixel(7, color: alpha(ink, 0.85))),
+                const Spacer(),
+                Text('SUNK $_score · BEST ${widget.store.number('memberGameBest')}',
+                    style: pixel(7, color: alpha(ink, 0.6))),
+              ]),
             ),
-          ),
-        ),
-        Positioned(
-          left: _ball.dx * w - 7,
-          top: _ball.dy * h - 7,
-          child: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                center: const Alignment(-0.4, -0.4),
-                colors: [Colors.white, Color.lerp(widget.color, Colors.white, 0.3)!, widget.color],
-                stops: const [0, 0.35, 1],
+            // walls
+            for (final r in _walls)
+              Positioned(
+                left: r.left * w,
+                top: r.top * h,
+                width: r.width * w,
+                height: r.height * h,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: alpha(ink, 0.28),
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: alpha(ink, 0.45)),
+                  ),
+                ),
               ),
-              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(1, 2))],
+            // the cup, with its flag
+            Positioned(
+              left: _hole.dx * w - 10,
+              top: _hole.dy * h - 10,
+              child: Transform.scale(
+                scale: pop,
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF09090B),
+                        border: Border.all(color: alpha(ink, 0.4), width: 1.5),
+                      ),
+                    ),
+                    Positioned(left: 9, bottom: 10, child: Container(width: 1.5, height: 20, color: alpha(ink, 0.8))),
+                    Positioned(left: 10.5, bottom: 22, child: Container(width: 9, height: 6, color: widget.color)),
+                  ]),
+                ),
+              ),
             ),
-          ),
-        ),
-      ]);
+            // the trail
+            for (var i = 0; i < _trail.length; i++)
+              Positioned(
+                left: _trail[i].dx * w - 2,
+                top: _trail[i].dy * h - 2,
+                child: Container(
+                  width: 4,
+                  height: 4,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: alpha(ink, 0.05 + 0.25 * i / _trail.length)),
+                ),
+              ),
+            Positioned(
+              left: ball.dx * w - size / 2,
+              top: ball.dy * h - size / 2,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.4, -0.4),
+                    colors: [Colors.white, Color.lerp(widget.color, Colors.white, 0.3)!, widget.color],
+                    stops: const [0, 0.35, 1],
+                  ),
+                  boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(1, 2))],
+                ),
+              ),
+            ),
+          ]);
+        },
+      );
     });
   }
 }
@@ -454,12 +660,14 @@ class _MemberCardHolderState extends State<MemberCardHolder> {
         drag: !scratching,
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: _back ? math.pi : 0),
-          duration: const Duration(milliseconds: 520),
-          curve: Curves.easeInOutBack,
+          duration: const Duration(milliseconds: 560),
+          curve: Curves.easeInOutCubic,
+          // it lifts off the table a little as it turns, then settles
           builder: (context, v, _) => Transform(
             alignment: Alignment.center,
             transform: Matrix4.identity()
               ..setEntry(3, 2, 0.0014)
+              ..multiply(Matrix4.diagonal3Values(1 + 0.06 * math.sin(v), 1 + 0.06 * math.sin(v), 1))
               ..rotateY(v),
             child: v > math.pi / 2
                 ? Transform(

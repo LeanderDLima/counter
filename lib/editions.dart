@@ -348,7 +348,7 @@ class _Holo extends CustomPainter {
     final cut = Paint()
       ..blendMode = BlendMode.dstOut
       ..color = const Color(0x99000000)
-      ..strokeWidth = 1.3;
+      ..strokeWidth = 0.8;
     // the grid never changes: recorded once per card size, then replayed
     canvas.drawPicture(_gridOf(size, cut));
     canvas.restore();
@@ -516,10 +516,11 @@ ui.Picture _gridOf(Size size, Paint cut) {
   return _grids[size] ??= () {
     final rec = ui.PictureRecorder();
     final cv = Canvas(rec);
-    for (var x = 0.0; x < size.width; x += 4) {
+    // a fine film: small cells, so it reads as detail, not a chequerboard
+    for (var x = 0.0; x < size.width; x += 2.4) {
       cv.drawLine(Offset(x, 0), Offset(x, size.height), cut);
     }
-    for (var y = 0.0; y < size.height; y += 4) {
+    for (var y = 0.0; y < size.height; y += 2.4) {
       cv.drawLine(Offset(0, y), Offset(size.width, y), cut);
     }
     return rec.endRecording();
@@ -565,10 +566,10 @@ class _BakedState extends State<_Baked> {
     if (old.signature != widget.signature) _drop();
   }
 
-  void _drop() {
-    _img?.dispose();
-    _img = null;
-  }
+  // An old picture can still be on screen for a frame after it's replaced, so
+  // it's left to be freed on its own; disposing it here made a swatch, and
+  // whatever was painted after it (its label), vanish.
+  void _drop() => _img = null;
 
   void _capture(Size size, double dpr) {
     if (_busy) return;
@@ -578,9 +579,7 @@ class _BakedState extends State<_Baked> {
         final b = _key.currentContext?.findRenderObject();
         if (b is RenderRepaintBoundary && mounted) {
           final img = await b.toImage(pixelRatio: dpr);
-          if (!mounted) {
-            img.dispose();
-          } else {
+          if (mounted) {
             setState(() {
               _drop();
               _img = img;
@@ -608,6 +607,11 @@ class _BakedState extends State<_Baked> {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return LayoutBuilder(builder: (context, box) {
       final size = box.biggest;
+      // small previews (the edition picker, list tiles) are cheap to filter
+      // live, and rebuild too often for a picture to be worth taking
+      if (!size.isFinite || size.width < 180) {
+        return ColorFiltered(colorFilter: ColorFilter.matrix(widget.filter), child: widget.child);
+      }
       final ready = _img != null && _size == size && _sig == widget.signature;
       if (ready) {
         return CustomPaint(size: size, painter: _BakedPainter(_img!, widget.filter));

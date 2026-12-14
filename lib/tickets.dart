@@ -213,7 +213,8 @@ class _Stub extends StatelessWidget {
             card: c,
             store: store,
             radius: 0,
-            corners: BorderRadius.zero,
+            // rounded on top like the stub, so a glass rim follows the corner
+            corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 24))),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(children: [
@@ -327,7 +328,7 @@ class _MiniStub extends StatelessWidget {
                     card: c,
                     store: store,
                     radius: 0,
-                    corners: BorderRadius.zero,
+                    corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 16))),
                     animate: false,
                     decor: false,
                     child: Padding(

@@ -120,6 +120,7 @@ class _AddCardPageState extends State<AddCardPage> {
   bool _subWheel = false;
   String _texture = 'none';
   double _shine = 1.0;
+  String _light = 'studio';
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
@@ -190,6 +191,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _finish = finishOf(e);
       _texture = textureOf(e);
       _shine = shineOf(e);
+      _light = lightOf(e);
       final sc = e.data['subColor'];
       if (sc is int) _subColor = sc;
       _font = e.s('font', 'modern');
@@ -616,6 +618,11 @@ class _AddCardPageState extends State<AddCardPage> {
     } else {
       data['shine'] = _shine;
     }
+    if (_light == 'studio') {
+      data.remove('light');
+    } else {
+      data['light'] = _light;
+    }
     data.remove('icon');
     data.remove('pix');
     data..remove('chip')..remove('chipSrc')..remove('chipPx');
@@ -709,6 +716,11 @@ class _AddCardPageState extends State<AddCardPage> {
       data.remove('shine');
     } else {
       data['shine'] = _shine;
+    }
+    if (_light == 'studio') {
+      data.remove('light');
+    } else {
+      data['light'] = _light;
     }
     _dates.forEach((k, v) {
       if (v != null) data[k] = v.millisecondsSinceEpoch;
@@ -929,41 +941,15 @@ class _AddCardPageState extends State<AddCardPage> {
         ),
       );
     }
-    final code = c.code.replaceAll(RegExp(r'\s'), '');
-    final tail = code.length > 4 ? code.substring(code.length - 4) : code;
-    return CardSurface(
-      card: c,
-      store: store,
-      radius: 18,
-      decor: decor,
-      animate: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Tag(store.labelOf(c, t.label), color: alpha(Colors.black, 0.35), fg: Colors.white),
-              const Spacer(),
-              Text(c.name.isEmpty ? 'Your card' : c.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle(c, 40, nameInk(c))),
-              const SizedBox(height: 6),
-              Text(summaryOf(c), maxLines: 1, overflow: TextOverflow.ellipsis, style: pixel(9, color: fg)),
-              if (code.isNotEmpty && store.flag('emboss')) ...[
-                const SizedBox(height: 10),
-                Text('•••• $tail', maxLines: 1, style: mono(22, color: alpha(fg, 0.92))),
-              ],
-            ]),
-          ),
-          if (showsLogo(c))
-          Align(
-            alignment: Alignment.topRight,
-            child: hasOwnIcon(c)
-                ? CardChip.of(c, size: 64)
-                : PixelArt(t.art, size: 56, ink: fg, accent: fg),
-          ),
-        ]),
-      ),
-    );
+    // not a copy of the card page's face: the very same widget, at the same
+    // size, so the name, logo and stickers sit exactly where they will
+    final face = decor
+        ? c
+        : (CardItem.fromJson(c.toJson())
+          ..data.remove('stickers')
+          ..data.remove('mine')
+          ..data['seal'] = 'none');
+    return CardFace(card: face, store: store, shadow: false, animate: false);
   }
 
   /// Width over height of the real thing: a card, or a ticket's top.
@@ -1106,66 +1092,63 @@ class _AddCardPageState extends State<AddCardPage> {
     if (g.color != null) setState(() => _main = Color(g.color!));
   }
 
-  Widget _typeStep() {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Text('What kind of card?',
-            style: ui(30, weight: FontWeight.w800, color: Colors.white, spacing: -0.8)),
-        const SizedBox(height: 6),
-        Text(
-            _shared != null
-                ? 'Got your screenshot. Pick a type and COUNTER reads the barcode.'
-                : _pendingScan
-                ? 'Pick a type, then the scanner opens.'
-                : 'Each type gets its own screen and its own fields.',
-            style: ui(15, color: Pal.muted)),
-        const SizedBox(height: 12),
-        if (!_editing) _quickAdd(),
-        if (!_editing) ...[
-          const SizedBox(height: 8),
-          Pressable(
-            onTap: () async {
-              final nav = Navigator.of(context);
-              nav.pop();
-              await openBulkAdd(nav.context, store);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Pal.panel,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: alpha(store.tint, 0.5)),
-              ),
-              child: Row(children: [
-                Icon(Icons.collections_rounded, color: store.tint, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(TextSpan(children: [
-                    TextSpan(text: 'Add several at once. ', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
-                    TextSpan(text: 'Pick barcode screenshots and name them.', style: ui(15, color: Pal.muted)),
-                  ])),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Pal.faint),
-              ]),
-            ),
+  /// A wide row for the extras under the six types.
+  Widget _extraRow(IconData icon, String bold, String rest, VoidCallback onTap, {bool accent = false}) => Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: Pal.panel,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: accent ? alpha(store.tint, 0.5) : Pal.surface2),
           ),
-        ],
-        const SizedBox(height: 14),
-        // tiles sized to their content, not a fixed tall ratio, so more of the six fit on screen
-        LayoutBuilder(builder: (context, box) {
-          final w = (box.maxWidth - 12) / 2;
-          final art = (w * 0.68).clamp(104.0, 132.0);
-          final ts = MediaQuery.textScalerOf(context).scale(1);
-          final extent = art + 10 + ts * (3 * 19 + 4 + 2 * 19) + 6;
-          return GridView(
+          child: Row(children: [
+            Icon(icon, color: accent ? store.tint : Pal.muted, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: '$bold ', style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+                TextSpan(text: rest, style: ui(15, color: Pal.muted)),
+              ])),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+          ]),
+        ),
+      );
+
+  Widget _typeStep() {
+    // The six types fill the screen on their own; scan, several at once and
+    // quick add wait just below, a scroll away.
+    return LayoutBuilder(builder: (context, view) {
+      final ts = MediaQuery.textScalerOf(context).scale(1);
+      final w = (view.maxWidth - 32 - 12) / 2;
+      // title block + gaps + bottom room, then three rows of tiles
+      final head = 8 + ts * 36 + 6 + ts * 20 + 14;
+      final text = ts * (2 * 19 + 4 + 19) + 8;
+      final extent = ((view.maxHeight - head - 2 * 14 - 12) / 3).clamp(150.0, 320.0);
+      final art = (extent - text - 10).clamp(64.0, math.min(132.0, w * 0.75));
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Text('What kind of card?',
+              style: ui(30, weight: FontWeight.w800, color: Colors.white, spacing: -0.8)),
+          const SizedBox(height: 6),
+          Text(
+              _shared != null
+                  ? 'Got your screenshot. Pick a type and COUNTER reads the barcode.'
+                  : _pendingScan
+                      ? 'Pick a type, then the scanner opens.'
+                      : 'Each type gets its own screen and its own fields.',
+              style: ui(15, color: _pendingScan ? store.tint : Pal.muted)),
+          const SizedBox(height: 14),
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              mainAxisSpacing: 16,
+              mainAxisSpacing: 14,
               crossAxisSpacing: 12,
-              mainAxisExtent: extent,
+              mainAxisExtent: art + 10 + text,
             ),
             children: [
               for (var i = 0; i < cardTypes.length; i++)
@@ -1179,10 +1162,30 @@ class _AddCardPageState extends State<AddCardPage> {
                   onTap: () => _pickType(cardTypes[i].id),
                 ),
             ],
-          );
-        }),
-      ],
-    );
+          ),
+          if (!_editing) ...[
+            const SizedBox(height: 22),
+            Text('OR', style: pixel(10, color: Pal.muted)),
+            const SizedBox(height: 10),
+            _extraRow(Icons.qr_code_scanner_rounded, 'Scan a code.', 'Point the camera at it, then pick its type.', () {
+              buzz('tick');
+              setState(() => _pendingScan = true);
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(const SnackBar(content: Text('PICK A TYPE ABOVE · THE SCANNER OPENS NEXT')));
+            }, accent: true),
+            const SizedBox(height: 8),
+            _extraRow(Icons.collections_rounded, 'Add several at once.', 'Pick barcode screenshots and name them.', () async {
+              final nav = Navigator.of(context);
+              nav.pop();
+              await openBulkAdd(nav.context, store);
+            }),
+            const SizedBox(height: 8),
+            _quickAdd(),
+          ],
+        ],
+      );
+    });
   }
 
   // ---------- step 1: code ----------
@@ -2059,6 +2062,18 @@ class _AddCardPageState extends State<AddCardPage> {
           child: Text('Tilt the preview above to see it. Matte barely shines, mirror a lot.',
               style: ui(13, color: Pal.muted)),
         ),
+        _choice('LIGHT', cardLights, _light, (v) => setState(() => _light = v)),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+              const {
+                'studio': 'Follows the material: soft on matte, sharp on mirror, streaked on brushed metal.',
+                'classic': 'The original: one soft white glow, the same on every finish.',
+                'window': 'Daylight through a window: two tall panes slide across as you tilt.',
+                'neon': 'A coloured light from the side, in the card\'s second colour.',
+              }[_light]!,
+              style: ui(13, color: Pal.muted)),
+        ),
         _swatches('TEXTURE', cardTextures, _texture, (v) => setState(() => _texture = v),
             (c, v) => c.data['texture'] = v,
             labels: textureLabel),
@@ -2775,12 +2790,12 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
                           style: ui(15, weight: FontWeight.w700, color: Colors.white)),
                       TextSpan(text: t.blurb, style: ui(15, color: Pal.muted)),
                     ]),
-                    maxLines: 3,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   Text('e.g. ${t.examples}',
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: mono(15, color: widget.accent)),
                 ],
