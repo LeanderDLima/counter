@@ -397,10 +397,10 @@ class _Drift extends CustomPainter {
     // blur, drifting slowly
     final img = pic;
     if (img != null) {
-      final grow = 1.25 + 0.08 * math.sin(p);
+      final grow = 1.35 + 0.12 * math.sin(p);
       final dw = w * grow, dh = dw * img.height / img.width;
       final dst = Rect.fromCenter(
-        center: Offset(w / 2 + w * 0.05 * math.cos(p), h / 2 + h * 0.04 * math.sin(p * 2)),
+        center: Offset(w / 2 + w * 0.12 * math.cos(p), h / 2 + h * 0.1 * math.sin(p * 2)),
         width: math.max(dw, h * grow * img.width / img.height),
         height: math.max(dh, h * grow),
       );
@@ -414,13 +414,17 @@ class _Drift extends CustomPainter {
       );
     }
     // big soft blobs, each on its own slow loop
+    // spread over the whole screen, top to bottom, each wandering far enough
+    // to be seen moving; light and dark shades so the motion reads
+    Color lift(Color c, double l) => Color.lerp(c, l > 0 ? Colors.white : Colors.black, l.abs())!;
     final blobs = <(Offset, double, Color, double)>[
-      (Offset(w * (0.25 + 0.3 * math.sin(p)), h * (0.22 + 0.16 * math.cos(p * 2))), 0.62, pal[0], 0.75),
-      (Offset(w * (0.8 + 0.22 * math.cos(p + 1)), h * (0.42 + 0.22 * math.sin(p + 2))), 0.58, pal[1], 0.65),
-      (Offset(w * (0.45 + 0.35 * math.sin(p * 2 + 3)), h * (0.78 + 0.12 * math.cos(p + 4))), 0.7, pal[3], 0.7),
-      (Offset(w * (0.15 + 0.25 * math.cos(p * 3 + 5)), h * (0.6 + 0.18 * math.sin(p * 2 + 1))), 0.5, pal[2], 0.6),
-      (Offset(w * (0.7 + 0.25 * math.sin(p * 2 + 2)), h * (0.12 + 0.1 * math.cos(p * 3))), 0.45, pal[4], 0.45),
-      (Offset(w * (0.5 + 0.3 * math.cos(p + 2.5)), h * (0.5 + 0.25 * math.sin(p * 2 + 4))), 0.55, pal[5], 0.4),
+      (Offset(w * (0.25 + 0.35 * math.sin(p)), h * (0.15 + 0.12 * math.cos(p * 2))), 0.55, pal[0], 0.75),
+      (Offset(w * (0.8 + 0.3 * math.cos(p + 1)), h * (0.38 + 0.18 * math.sin(p + 2))), 0.5, lift(pal[1], 0.18), 0.6),
+      (Offset(w * (0.3 + 0.4 * math.sin(p * 2 + 3)), h * (0.62 + 0.14 * math.cos(p + 4))), 0.55, pal[2], 0.6),
+      (Offset(w * (0.75 + 0.35 * math.cos(p * 2 + 5)), h * (0.82 + 0.12 * math.sin(p * 2 + 1))), 0.5, lift(pal[3], -0.3), 0.75),
+      (Offset(w * (0.2 + 0.35 * math.sin(p + 2)), h * (0.95 + 0.08 * math.cos(p * 3))), 0.48, lift(pal[4], 0.12), 0.55),
+      (Offset(w * (0.55 + 0.4 * math.cos(p + 2.5)), h * (0.5 + 0.35 * math.sin(p * 2 + 4))), 0.45, pal[5], 0.45),
+      (Offset(w * (0.5 + 0.45 * math.sin(p * 3 + 1)), h * (0.72 + 0.22 * math.cos(p * 2 + 2))), 0.4, lift(pal[0], -0.4), 0.55),
     ];
     var k = 0;
     for (final (c, rad, col, op) in blobs) {
