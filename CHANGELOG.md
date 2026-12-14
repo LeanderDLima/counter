@@ -17,6 +17,16 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## 2.1.0 — 14 Dec 2026
+
+- A big wallet flicks like a deck: as you scroll, each card lifts, tips back and tucks under at the top, and the scroll settles on a card with a tick. A wallet that fits on screen stays still.
+- The card page sits closer to the top, with less empty space above the card.
+- A soft swell of the card's colour behind the panels when you add a stamp, redeem or tap the code (not on top of them).
+- The full-screen code has a living background, like lyrics in a music app: the card's colour and its neighbouring shades drift across the whole screen, and swells as it opens. When a card has its own picture, the background is that picture, blown up into a soft blur, with colours taken from it. Fine film grain, a pixel dither and a soft band of light that passes now and then. It rests after 10 seconds without a touch and in battery saver.
+- Stamp card options are a proper button now, with a third switch: Show the stamp book (off keeps just the count and +1).
+- The maker card in Settings is frosted glass, back to its simpler look, with the Credits button. Credits name the testers.
+- Tidied away some code nothing used any more.
+
 ## 2.0.0 — 14 Dec 2026
 
 - Cards are made of a material now. Nine finishes, each catching light its own way: Gradient, Matte, Glass, Frosted, Brushed, Mirror, Holo, Pearl and Carbon (Noir cards become Carbon). Under More looks: a Shine slider for how much light a card throws back, and six textures (Grain, Linen, Halftone, Leather, Guilloche, Sandblast) that the light catches as you tilt. Textures join the dice roll once More looks is open.
