@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- New card: the six types are tidier panels, each with its icon, name and a few words that never get cut off. They rise in one after another, and the icons breathe gently, each slightly out of step. The one you pick lights up in your colour.
+- The full-screen code background moves over the whole screen, top to bottom, and keeps moving for 20 seconds after your last touch.
 - The full-screen code background is darker, without the grain, and its colours breathe gently as they drift.
 - The wallet's lift-and-tuck and snap now start as soon as the page scrolls, and scrolling a big wallet is smooth: only each card's position changes, the cards themselves aren't redrawn.
 
