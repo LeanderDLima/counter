@@ -19,6 +19,9 @@ building anything big.
 
 ## Next release
 
+- The full-screen code background is darker, without the grain, and its colours breathe gently as they drift.
+- The wallet's lift-and-tuck and snap now start as soon as the page scrolls, and scrolling a big wallet is smooth: only each card's position changes, the cards themselves aren't redrawn.
+
 ## 2.1.0 — 14 Dec 2026
 
 - A big wallet flicks like a deck: as you scroll, each card lifts, tips back and tucks under at the top, and the scroll settles on a card with a tick. A wallet that fits on screen stays still.

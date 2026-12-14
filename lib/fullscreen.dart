@@ -15,7 +15,6 @@ import 'types.dart';
 import 'widgets.dart';
 import 'platform.dart';
 import 'perf.dart';
-import 'material.dart' show TextureLayer;
 
 /// Full screen: just the code, huge, on paper, with what the person at the
 /// counter needs to see. Tap anywhere to close.
@@ -183,11 +182,6 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                 ),
               ),
             ),
-          ),
-          // film grain and a fine pixel dither on top: print, not a flat screen
-          const Positioned.fill(child: IgnorePointer(child: Opacity(opacity: 0.7, child: TextureLayer('grain')))),
-          const Positioned.fill(
-            child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _Dither()))),
           ),
           SafeArea(
             child: Padding(
@@ -374,9 +368,9 @@ class _Drift extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.lerp(pal[0], Colors.black, 0.45)!,
-            Color.lerp(pal[3], Colors.black, 0.55)!,
-            Color.lerp(pal[1], Colors.black, 0.75)!,
+            Color.lerp(pal[0], Colors.black, 0.62)!,
+            Color.lerp(pal[3], Colors.black, 0.7)!,
+            Color.lerp(pal[1], Colors.black, 0.85)!,
           ],
         ).createShader(Offset.zero & size),
     );
@@ -397,7 +391,7 @@ class _Drift extends CustomPainter {
         dst,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..color = const Color(0x99FFFFFF),
+          ..color = const Color(0x6EFFFFFF),
       );
     }
     // big soft blobs, each on its own slow loop
@@ -409,13 +403,17 @@ class _Drift extends CustomPainter {
       (Offset(w * (0.7 + 0.25 * math.sin(p * 2 + 2)), h * (0.12 + 0.1 * math.cos(p * 3))), 0.45, pal[4], 0.45),
       (Offset(w * (0.5 + 0.3 * math.cos(p + 2.5)), h * (0.5 + 0.25 * math.sin(p * 2 + 4))), 0.55, pal[5], 0.4),
     ];
+    var k = 0;
     for (final (c, rad, col, op) in blobs) {
-      final radius = r * rad;
+      // each blob also breathes a little, on its own beat
+      final radius = r * rad * (1 + 0.07 * math.sin(p * (2 + k) + k));
+      final o = op * 0.78 * (0.85 + 0.15 * math.sin(p * 3 + k * 1.7));
+      k++;
       canvas.drawCircle(
         c,
         radius,
         Paint()
-          ..shader = RadialGradient(colors: [col.withValues(alpha: op), col.withValues(alpha: 0)])
+          ..shader = RadialGradient(colors: [col.withValues(alpha: o), col.withValues(alpha: 0)])
               .createShader(Rect.fromCircle(center: c, radius: radius)),
       );
     }
@@ -452,38 +450,4 @@ class _Drift extends CustomPainter {
   @override
   bool shouldRepaint(covariant _Drift old) =>
       old.t != t || old.swell != swell || old.a != a || old.b != b || old.pic != pic || old.palette != palette;
-}
-
-
-/// A fine ordered pixel dither, like an old screen: barely there at arm's
-/// length, tiny dots up close. Drawn once per size.
-class _Dither extends CustomPainter {
-  const _Dither();
-  static dui.Picture? _pic;
-  static Size? _size;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (_pic == null || _size != size) {
-      final rec = dui.PictureRecorder();
-      final c = Canvas(rec);
-      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-      final dark = <Offset>[], light = <Offset>[];
-      for (var y = 0; y < size.height; y += 3) {
-        for (var x = 0; x < size.width; x += 3) {
-          final v = bayer[(y ~/ 3 % 4) * 4 + (x ~/ 3 % 4)];
-          if (v < 3) dark.add(Offset(x.toDouble(), y.toDouble()));
-          if (v > 12) light.add(Offset(x.toDouble(), y.toDouble()));
-        }
-      }
-      c.drawPoints(dui.PointMode.points, dark, Paint()..color = const Color(0x22000000)..strokeWidth = 1.2);
-      c.drawPoints(dui.PointMode.points, light, Paint()..color = const Color(0x14FFFFFF)..strokeWidth = 1.2);
-      _pic = rec.endRecording();
-      _size = size;
-    }
-    canvas.drawPicture(_pic!);
-  }
-
-  @override
-  bool shouldRepaint(covariant _Dither old) => false;
 }

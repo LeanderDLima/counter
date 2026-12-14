@@ -1580,11 +1580,13 @@ class _WalletStackState extends State<_WalletStack> {
     return me.localToGlobal(Offset.zero, ancestor: vp).dy;
   }
 
+  // on whenever the page scrolls far enough for cards to reach the top
   bool get _overflows {
     final p = _pos;
-    final me = context.findRenderObject() as RenderBox?;
-    return p != null && me != null && me.hasSize && me.size.height > p.viewportDimension;
+    return p != null && p.hasContentDimensions && p.maxScrollExtent > _peek;
   }
+
+  static final _still = ValueNotifier<int>(0);
 
   void _onScroll() {
     if (!mounted || !_overflows) return;
@@ -1595,7 +1597,6 @@ class _WalletStackState extends State<_WalletStack> {
       if (_lastIdx != -1) buzz('tick');
       _lastIdx = idx;
     }
-    setState(() {});
   }
 
   // when the finger lets go and the scroll comes to rest, settle on a card
@@ -1620,7 +1621,7 @@ class _WalletStackState extends State<_WalletStack> {
     final cards = widget.cards;
     final store = widget.store;
     final motion = store.flag('motion');
-    final top = motion && _overflows ? _top() : null;
+    final Listenable scroll = motion ? (_pos ?? _still) : _still;
     // the same face as the card page, minus the logo (that's for when you open it)
     return LayoutBuilder(builder: (context, box) {
       final h = box.maxWidth / 1.586, peek = _peek;
@@ -1634,7 +1635,13 @@ class _WalletStackState extends State<_WalletStack> {
               right: 0,
               top: peek * i,
               height: h,
-              child: _tuck(i, top, peek, h, last, Pressable(
+              // only the card's position changes while scrolling: the face is
+              // drawn once and reused, so a big wallet scrolls smoothly
+              child: AnimatedBuilder(
+                animation: scroll,
+                builder: (context, face) =>
+                    _tuck(i, motion && _overflows ? _top() : null, peek, h, last, face!),
+                child: RepaintBoundary(child: Pressable(
                 onTap: () => widget.onOpen(cards[i]),
                 onLongPress: () => widget.onLongPress(cards[i]),
                 child: Container(
@@ -1655,6 +1662,7 @@ class _WalletStackState extends State<_WalletStack> {
                   ),
                 ),
               )),
+              ),
             ),
         ])),
       );
@@ -1665,15 +1673,19 @@ class _WalletStackState extends State<_WalletStack> {
   /// tips back from its top edge, shrinks a touch and fades as the next one
   /// slides over it.
   Widget _tuck(int i, double? stackTop, double peek, double h, int last, Widget child) {
-    if (stackTop == null || i == last) return child;
-    final cardTop = stackTop + peek * i;
-    if (cardTop >= 0) return child;
-    final t = (-cardTop / (peek * 1.6)).clamp(0.0, 1.0);
-    if (t >= 1) return const SizedBox.shrink();
+    // always the same shape of tree, so the card is never rebuilt from scratch
+    var t = 0.0, lift = 0.0;
+    if (stackTop != null && i != last) {
+      final cardTop = stackTop + peek * i;
+      if (cardTop < 0) {
+        t = (-cardTop / (peek * 1.6)).clamp(0.0, 1.0);
+        lift = -cardTop * 0.9;
+      }
+    }
     return Transform(
       alignment: Alignment.topCenter,
       transform: Matrix4.identity()
-        ..translate(0.0, -cardTop * 0.9)
+        ..translate(0.0, lift)
         ..setEntry(3, 2, 0.0015)
         ..rotateX(-0.6 * t)
         ..multiply(Matrix4.diagonal3Values(1 - 0.08 * t, 1 - 0.08 * t, 1)),
