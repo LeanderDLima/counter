@@ -172,6 +172,8 @@ class SettingsPage extends StatelessWidget {
                     'Suggests the card you usually need around now, at the top'),
                 _toggle('tabBlur', Icons.blur_linear_rounded, Pal.ink, 'Blur when switching tabs',
                     'A split-second soft focus as each tab opens'),
+                _toggle('glassBlur', Icons.blur_on_rounded, Pal.ink, 'Real glass',
+                    'Glass cards in the wallet blur the card behind them. Off in battery saver'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
                     'A fresh launch opens straight into search, keyboard up. Switching apps never does'),
               ]),
@@ -393,7 +395,9 @@ class SettingsPage extends StatelessWidget {
                 radius: 21,
                 edge: store.tint,
                 depth: 8,
+                drag: true,
                 child: MemberCard(
+                held: store.flag('tilt') && store.flag('motion'),
                 p: MemberProfile(
                   color: store.tint,
                   name: store.memberName,

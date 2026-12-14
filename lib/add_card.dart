@@ -13,6 +13,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 
 import 'decor.dart';
 import 'editions.dart';
+import 'material.dart';
 import 'faces.dart';
 import 'fields.dart';
 import 'files.dart';
@@ -109,6 +110,10 @@ class _AddCardPageState extends State<AddCardPage> {
   String _font = 'modern';
   String _corners = 'round';
   int? _nameColor;
+  int? _subColor; // the other writing on the card
+  bool _subWheel = false;
+  String _texture = 'none';
+  double _shine = 1.0;
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
@@ -133,7 +138,8 @@ class _AddCardPageState extends State<AddCardPage> {
   /// One line saying what's set behind MORE LOOKS, so nothing feels hidden.
   String get _lookSummary {
     final bits = <String>[
-      if (_finish != 'gradient') _finish,
+      if (_finish != 'gradient') (finishLabel[_finish] ?? _finish).toLowerCase(),
+      if (_texture != 'none') (textureLabel[_texture] ?? _texture).toLowerCase(),
       if (_edition != 'base') _edition,
       if (_seal != 'none') '$_seal seal',
       if (_stickers.length + _mine.length > 0) '${_stickers.length + _mine.length} sticker${_stickers.length + _mine.length == 1 ? '' : 's'}',
@@ -175,7 +181,11 @@ class _AddCardPageState extends State<AddCardPage> {
       _main = e.main;
       _second = e.color2 != null ? Color(e.color2!) : null;
       _pattern = e.s('pattern', 'dots');
-      _finish = e.s('finish', 'gradient');
+      _finish = finishOf(e);
+      _texture = textureOf(e);
+      _shine = shineOf(e);
+      final sc = e.data['subColor'];
+      if (sc is int) _subColor = sc;
       _font = e.s('font', 'modern');
       _corners = e.s('corners', 'round');
       _custom = fieldsOf(e);
@@ -568,6 +578,21 @@ class _AddCardPageState extends State<AddCardPage> {
     } else {
       data['nameColor'] = _nameColor;
     }
+    if (_subColor == null) {
+      data.remove('subColor');
+    } else {
+      data['subColor'] = _subColor;
+    }
+    if (_texture == 'none') {
+      data.remove('texture');
+    } else {
+      data['texture'] = _texture;
+    }
+    if (_shine == 1.0) {
+      data.remove('shine');
+    } else {
+      data['shine'] = _shine;
+    }
     data.remove('icon');
     data.remove('pix');
     data..remove('chip')..remove('chipSrc')..remove('chipPx');
@@ -646,6 +671,21 @@ class _AddCardPageState extends State<AddCardPage> {
       data.remove('nameColor');
     } else {
       data['nameColor'] = _nameColor;
+    }
+    if (_subColor == null) {
+      data.remove('subColor');
+    } else {
+      data['subColor'] = _subColor;
+    }
+    if (_texture == 'none') {
+      data.remove('texture');
+    } else {
+      data['texture'] = _texture;
+    }
+    if (_shine == 1.0) {
+      data.remove('shine');
+    } else {
+      data['shine'] = _shine;
     }
     _dates.forEach((k, v) {
       if (v != null) data[k] = v.millisecondsSinceEpoch;
@@ -838,7 +878,7 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _boardFace(CardItem c, {bool decor = false}) {
     // laid out exactly like the card page (and a ticket's top), at the same
     // size, so where you drop a sticker is where it stays
-    final fg = faceInk(c);
+    final fg = subInk(c);
     final t = typeOf(c.type);
     if (c.type == 'ticket') {
       return CardSurface(
@@ -918,12 +958,18 @@ class _AddCardPageState extends State<AddCardPage> {
         height: c.type == 'ticket' ? 112 : 140,
         child: AspectRatio(
           aspectRatio: _aspectOf(c),
-          child: FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox(
-              width: w,
-              height: w / _aspectOf(c),
-              child: _boardFace(c, decor: true),
+          // on the LOOK step it tilts, so you can see the finish, texture and shine
+          child: TiltCard(
+            enabled: _step == 3 && store.flag('tilt') && store.flag('motion'),
+            card: c,
+            radius: 12,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: SizedBox(
+                width: w,
+                height: w / _aspectOf(c),
+                child: _boardFace(c, decor: true),
+              ),
             ),
           ),
         ),
@@ -932,7 +978,7 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   Widget _miniFace(CardItem c, {bool fill = false}) {
-    final fg = faceInk(c);
+    final fg = subInk(c);
     final t = typeOf(c.type);
     return SizedBox(
       height: fill ? null : 104,
@@ -1618,6 +1664,9 @@ class _AddCardPageState extends State<AddCardPage> {
   // ---------- randomize ----------
   static const _rollParts = ['COLOUR', 'PATTERN', 'FINISH', 'FONT', 'SHINE', 'SEAL', 'STICKERS'];
 
+  /// Textures join the roll once MORE LOOKS is open.
+  List<String> get _rollable => _simpleLook ? _rollParts : [..._rollParts, 'TEXTURE'];
+
   void _roll() {
     final r = math.Random();
     T pick<T>(List<T> l) => l[r.nextInt(l.length)];
@@ -1632,6 +1681,9 @@ class _AddCardPageState extends State<AddCardPage> {
       if (!_keep.contains('PATTERN')) _pattern = pick(cardPatterns);
       if (!_keep.contains('FINISH')) _finish = pick(cardFinishes);
       if (!_keep.contains('FONT')) _font = pick(cardFonts);
+      if (!_simpleLook && !_keep.contains('TEXTURE')) {
+        _texture = r.nextDouble() < 0.4 ? 'none' : pick(cardTextures);
+      }
       if (!_keep.contains('SHINE')) {
         final open = cardEditions.where((e) => showsToUnlock(store, e) == 0 || e == _edition).toList();
         _edition = r.nextDouble() < 0.35 ? 'base' : pick(open);
@@ -1683,7 +1735,7 @@ class _AddCardPageState extends State<AddCardPage> {
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final p in _rollParts)
+          for (final p in _rollable)
             GestureDetector(
               onTap: () => setState(() => _keep.contains(p) ? _keep.remove(p) : _keep.add(p)),
               child: Container(
@@ -1704,6 +1756,95 @@ class _AddCardPageState extends State<AddCardPage> {
         ]),
       ]),
     );
+  }
+
+  /// A colour for writing on the card: auto, a few quick picks, or any colour.
+  List<Widget> _inkPicker(String title, int? value, void Function(int?) set, bool wheel,
+      void Function(bool) setWheel, String key, Color second) {
+    return [
+      Text(title, style: pixel(11, color: Pal.muted)),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final o in <List<Object?>>[
+          ['AUTO', null],
+          ['WHITE', 0xFFFFFFFF],
+          ['BLACK', 0xFF000000],
+          ['CARD', _main.toARGB32()],
+          ['CARD 2', second.toARGB32()],
+        ])
+          GestureDetector(
+            onTap: () => setState(() {
+              set(o[1] as int?);
+              setWheel(false);
+            }),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+              decoration: BoxDecoration(
+                color: Pal.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: value == o[1] && !wheel ? Pal.ink : Pal.line,
+                    width: value == o[1] && !wheel ? 2 : 1),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: o[1] == null ? Pal.surface2 : Color(o[1] as int),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Pal.line),
+                  ),
+                  child: o[1] == null ? Text('A', style: pixel(8, color: Pal.ink)) : null,
+                ),
+                const SizedBox(width: 8),
+                Text(o[0] as String, style: pixel(9)),
+              ]),
+            ),
+          ),
+        GestureDetector(
+          onTap: () => setState(() {
+            if (value == null) set(0xFFFFFFFF);
+            setWheel(!wheel);
+          }),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: Pal.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: wheel ? Pal.ink : Pal.line, width: wheel ? 2 : 1),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 22,
+                height: 22,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: SweepGradient(colors: [
+                    Colors.red, Colors.yellow, Colors.green, Colors.cyan,
+                    Colors.blue, Colors.purple, Colors.red,
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text('CUSTOM', style: pixel(9)),
+            ]),
+          ),
+        ),
+      ]),
+      if (wheel) ...[
+        const SizedBox(height: 12),
+        ColorWheel(
+          key: ValueKey(key),
+          value: Color(value ?? 0xFFFFFFFF),
+          size: 150,
+          compact: true,
+          onChanged: (c) => setState(() => set(c.toARGB32())),
+        ),
+      ],
+    ];
   }
 
   Widget _lookStep() {
@@ -1817,7 +1958,29 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           )
         else ...[
-        _swatches('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v), (c, v) => c.data['finish'] = v),
+        _swatches('FINISH', cardFinishes, _finish, (v) => setState(() => _finish = v), (c, v) => c.data['finish'] = v,
+            labels: finishLabel),
+        // how much light the surface throws back when you tilt it
+        Row(children: [
+          Text('SHINE', style: pixel(11, color: Pal.muted)),
+          const Spacer(),
+          Text(_shine == 0 ? 'OFF' : '${(_shine * 100).round()}%', style: pixel(9, color: Pal.ink)),
+        ]),
+        Slider(
+          value: _shine,
+          min: 0,
+          max: 2,
+          divisions: 20,
+          onChanged: (v) => setState(() => _shine = v),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text('Tilt the preview above to see it. Matte barely shines, mirror a lot.',
+              style: ui(13, color: Pal.muted)),
+        ),
+        _swatches('TEXTURE', cardTextures, _texture, (v) => setState(() => _texture = v),
+            (c, v) => c.data['texture'] = v,
+            labels: textureLabel),
         _choice('NAME FONT', cardFonts, _font, (v) => setState(() => _font = v)),
         _choice('CORNERS', cardCorners, _corners, (v) => setState(() => _corners = v)),
         _editionPicker(),
@@ -1939,88 +2102,11 @@ class _AddCardPageState extends State<AddCardPage> {
         ],
         const SizedBox(height: 16),
         _multi('backText', 'BACK OF THE CARD', 'Anything: a note, a member number, a joke'),
-        Text('NAME COLOUR', style: pixel(11, color: Pal.muted)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final o in <List<Object?>>[
-            ['AUTO', null],
-            ['WHITE', 0xFFFFFFFF],
-            ['BLACK', 0xFF000000],
-            ['CARD', _main.toARGB32()],
-            ['CARD 2', (_second ?? partnerOf(_main)).toARGB32()],
-          ])
-            GestureDetector(
-              onTap: () => setState(() {
-                _nameColor = o[1] as int?;
-                _nameWheel = false;
-              }),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-                decoration: BoxDecoration(
-                  color: Pal.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                      color: _nameColor == o[1] && !_nameWheel ? Pal.ink : Pal.line,
-                      width: _nameColor == o[1] && !_nameWheel ? 2 : 1),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: o[1] == null ? Pal.surface2 : Color(o[1] as int),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Pal.line),
-                    ),
-                    child: o[1] == null ? Text('A', style: pixel(8, color: Pal.ink)) : null,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(o[0] as String, style: pixel(9)),
-                ]),
-              ),
-            ),
-          GestureDetector(
-            onTap: () => setState(() {
-              _nameColor ??= 0xFFFFFFFF;
-              _nameWheel = !_nameWheel;
-            }),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-              decoration: BoxDecoration(
-                color: Pal.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _nameWheel ? Pal.ink : Pal.line, width: _nameWheel ? 2 : 1),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 22,
-                  height: 22,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: SweepGradient(colors: [
-                      Colors.red, Colors.yellow, Colors.green, Colors.cyan,
-                      Colors.blue, Colors.purple, Colors.red,
-                    ]),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text('CUSTOM', style: pixel(9)),
-              ]),
-            ),
-          ),
-        ]),
-        if (_nameWheel) ...[
-          const SizedBox(height: 12),
-          ColorWheel(
-            key: const ValueKey('name-wheel'),
-            value: Color(_nameColor ?? 0xFFFFFFFF),
-            size: 150,
-            compact: true,
-            onChanged: (c) => setState(() => _nameColor = c.toARGB32()),
-          ),
-        ],
+        ..._inkPicker('NAME COLOUR', _nameColor, (v) => _nameColor = v, _nameWheel,
+            (v) => _nameWheel = v, 'name-wheel', second),
+        const SizedBox(height: 16),
+        ..._inkPicker('OTHER WRITING', _subColor, (v) => _subColor = v, _subWheel,
+            (v) => _subWheel = v, 'sub-wheel', second),
         const SizedBox(height: 18),
         const SizedBox(height: 8),
         _codeStyle(_main, second),
@@ -2267,7 +2353,7 @@ class _AddCardPageState extends State<AddCardPage> {
   /// metal, the glass or the holo before you pick it.
   Widget _swatches(String title, List<String> values, String current, ValueChanged<String> set,
       void Function(CardItem c, String v) apply,
-      {Map<String, int> locked = const {}}) {
+      {Map<String, int> locked = const {}, Map<String, String> labels = const {}}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2324,7 +2410,7 @@ class _AddCardPageState extends State<AddCardPage> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(v.toUpperCase(), style: pixel(8, color: on ? Colors.white : Pal.muted)),
+                  Text(labels[v] ?? v.toUpperCase(), style: pixel(8, color: on ? Colors.white : Pal.muted)),
                 ]),
               );
             }),

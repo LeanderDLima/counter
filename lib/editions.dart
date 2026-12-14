@@ -42,7 +42,7 @@ String? editionEarned(int before, int after) {
 
 const editionBlurb = <String, String>{
   'base': 'No shine',
-  'foil': 'Cold blue sheen that slides as you tilt',
+  'foil': 'Steel blue, pressed with fine rings that swing round as you tilt',
   'holo': 'A holographic film, pink to cyan as you tilt',
   'poly': 'Every colour at once, rolling through the rainbow as you tilt',
   'negative': 'Everything inverted',
@@ -281,25 +281,37 @@ class _FoilRings extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
-    // the blue metal
-    canvas.drawRect(
-      r,
-      Paint()
-        ..blendMode = BlendMode.screen
-        ..shader = ui.Gradient.linear(Offset.zero, Offset(size.width, size.height),
-            const [Color(0x403D7BFF), Color(0x1A9CC4FF), Color(0x383D7BFF)]),
-    );
-    // the shine: a wide soft band and a thin bright one inside it
-    final x = size.width * (0.5 - tilt.dx * 0.9 - tilt.dy * 0.3);
-    final w = size.width * 0.45;
+    final w = size.width, h = size.height;
+    // Balatro-style foil: the card's colours go steel blue...
+    canvas.drawRect(r, Paint()
+      ..blendMode = BlendMode.color
+      ..color = const Color(0x9A5B8CFF));
+    canvas.drawRect(r, Paint()
+      ..blendMode = BlendMode.screen
+      ..shader = ui.Gradient.linear(Offset.zero, Offset(w, h),
+          const [Color(0x332D5BFF), Color(0x1A9CC4FF), Color(0x302D5BFF)]));
+    // ...pressed with fine rings, like a record, that swing round as you tilt
+    final ring = Offset(w * (0.15 - tilt.dx * 0.9), h * (1.15 - tilt.dy * 0.7));
+    canvas.drawRect(r, Paint()
+      ..blendMode = BlendMode.screen
+      ..shader = ui.Gradient.radial(
+        ring,
+        11,
+        const [Color(0x00BFDCFF), Color(0x38D6E8FF), Color(0x00BFDCFF)],
+        const [0, 0.5, 1],
+        TileMode.repeated,
+      ));
+    // fade the rings out away from where the light is
+    final x = w * (0.5 - tilt.dx * 0.9 - tilt.dy * 0.3);
+    final bw = w * 0.45;
     canvas.drawRect(
       r,
       Paint()
         ..blendMode = BlendMode.screen
         ..shader = ui.Gradient.linear(
-          Offset(x - w, 0),
-          Offset(x + w, size.height * 0.35),
-          const [Color(0x00CFE3FF), Color(0x55CFE3FF), Color(0xAAF2F8FF), Color(0x55CFE3FF), Color(0x00CFE3FF)],
+          Offset(x - bw, 0),
+          Offset(x + bw, h * 0.35),
+          const [Color(0x00CFE3FF), Color(0x44CFE3FF), Color(0x99F2F8FF), Color(0x44CFE3FF), Color(0x00CFE3FF)],
           const [0, 0.38, 0.5, 0.62, 1],
         ),
     );

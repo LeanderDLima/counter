@@ -56,7 +56,7 @@ class CardFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = card;
     final t = typeOf(c.type);
-    final fg = faceInk(c);
+    final fg = subInk(c);
     final made = DateTime.fromMillisecondsSinceEpoch(c.created);
     final hide = store.flag('hideNumbers');
     final emb = embossedOf(c);

@@ -246,6 +246,7 @@ class _CardViewState extends State<CardView> {
                   if (c.type == 'ticket')
                     TiltCard(
                         enabled: store.flag('tilt') && store.flag('motion'),
+                        card: c,
                         radius: cornerOf(c, 26),
                         edge: c.main,
                         depth: 6,
@@ -259,6 +260,7 @@ class _CardViewState extends State<CardView> {
                       },
                       child: TiltCard(
                           enabled: store.flag('tilt') && store.flag('motion'),
+                          card: c,
                           radius: cornerOf(c, 16),
                           edge: c.main,
                           child: TweenAnimationBuilder<double>(
@@ -949,7 +951,7 @@ class _CardViewState extends State<CardView> {
       );
 
   Widget _stub(CardItem c) {
-    final fg = faceInk(c);
+    final fg = subInk(c);
     final w = c.date('when');
     final admit = c.n('admit').toInt();
     final ink = codeInkOf(c), paper = codePaperOf(c);

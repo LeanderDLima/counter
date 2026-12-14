@@ -14,6 +14,8 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'editions.dart';
+import 'faces.dart' show finishOf, textureOf, shineOf;
+import 'material.dart';
 import 'perf.dart';
 import 'theme.dart';
 import 'types.dart';
@@ -1223,10 +1225,14 @@ class MemberProfile {
 
 class MemberCard extends StatefulWidget {
   const MemberCard(
-      {super.key, required this.p, this.retro = false, this.animate = true});
+      {super.key, required this.p, this.retro = false, this.animate = true, this.held = false});
   final MemberProfile p;
   final bool retro;
   final bool animate;
+
+  /// Inside a TiltCard, which does the turning, the light and the shadow, so
+  /// the card doesn't carry a second highlight or lag behind it.
+  final bool held;
 
   @override
   State<MemberCard> createState() => _MemberCardState();
@@ -1251,6 +1257,9 @@ class _MemberCardState extends State<MemberCard> {
             _tilt = Offset.zero;
             _shine = const Offset(0.3, 0.2);
           });
+      if (widget.held) {
+        return SizedBox(width: w, height: h, child: widget.retro ? _retro(p, w, h) : _modern(p, w, h));
+      }
       return GestureDetector(
         onPanUpdate: (d) => move(d.localPosition),
         onPanEnd: (_) => reset(),
@@ -1356,12 +1365,14 @@ class _MemberCardState extends State<MemberCard> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: alpha(Colors.white, 0.35)),
-        boxShadow: [
-          BoxShadow(
-              color: alpha(p.color, 0.35),
-              blurRadius: 50,
-              offset: const Offset(0, 24))
-        ],
+        boxShadow: widget.held
+            ? null
+            : [
+                BoxShadow(
+                    color: alpha(p.color, 0.35),
+                    blurRadius: 50,
+                    offset: const Offset(0, 24))
+              ],
       ),
       child: EditionLayer(
         radius: 21,
@@ -1383,7 +1394,7 @@ class _MemberCardState extends State<MemberCard> {
         animate: widget.animate,
         borderRadius: 21,
         child: Stack(children: [
-          Positioned.fill(
+          if (!widget.held) Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
@@ -1603,7 +1614,28 @@ Color codePaperOf(CardItem c) {
 
 class TiltCard extends StatefulWidget {
   const TiltCard(
-      {super.key, required this.child, this.enabled = true, this.radius = 24, this.edge, this.depth = 8, this.clipper});
+      {super.key,
+      required this.child,
+      this.enabled = true,
+      this.radius = 24,
+      this.edge,
+      this.depth = 8,
+      this.clipper,
+      this.card,
+      this.finish,
+      this.texture,
+      this.shine,
+      this.drag = false});
+
+  /// The card being held: its finish, texture and shine decide how light
+  /// moves over it. Or give them directly.
+  final CardItem? card;
+  final String? finish;
+  final String? texture;
+  final double? shine;
+
+  /// Also follow your finger (the member card in Settings).
+  final bool drag;
 
   /// The card's real outline when it isn't a plain rounded rectangle (a
   /// ticket with punched holes), so the thick edge and shine follow it.
@@ -1646,7 +1678,26 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
   }
 
   StreamSubscription<AccelerometerEvent>? _sub;
+  bool _dragging = false;
   double _x = 0, _y = 0; // smoothed
+
+  // your finger turns it through the same glide as the sensor, so it's one motion
+  void _dragTo(Offset local) {
+    final size = context.size;
+    if (size == null || size.isEmpty) return;
+    _dragging = true;
+    _tx = ((local.dx / size.width - 0.5) * 1.5).clamp(-1.0, 1.0);
+    _ty = ((0.5 - local.dy / size.height) * 1.5).clamp(-1.0, 1.0);
+    Perf.touch();
+    if (!_glide.isActive) _glide.start();
+  }
+
+  void _dragEnd() {
+    _dragging = false;
+    _tx = _ty = 0;
+    _bx = _by = null; // the sensor picks up from however you hold it now
+    if (!_glide.isActive) _glide.start();
+  }
   double? _bx, _by; // baseline, how you were holding it when it opened
 
   bool _onTop = true; // this card's screen is the one you're looking at
@@ -1711,7 +1762,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
         final tx = ((e.x - _bx!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         final ty = ((e.y - _by!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
-        if (Perf.saver.value) return;
+        if (Perf.saver.value || _dragging) return;
         // ignore sensor noise; a real move starts the glide
         final dead = Perf.idle.value ? 0.02 : 0.006;
         if ((tx - _tx).abs() > dead || (ty - _ty).abs() > dead) {
@@ -1741,51 +1792,59 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
   Widget build(BuildContext context) {
     final edge = widget.edge;
     final d = widget.depth;
-    Widget slab(int i) => Positioned.fill(
-          child: Transform.translate(
-            offset: Offset(-_x * d * i / 3, d * i / 3 * (1 - _y * 0.6)),
-            child: _shape(DecoratedBox(
-              decoration: BoxDecoration(
-                color: Color.lerp(edge, Colors.black, 0.25 + i * 0.12),
-                borderRadius: BorderRadius.circular(widget.radius),
-              ),
-            )),
+    final c = widget.card;
+    final finish = widget.finish ?? (c == null ? 'gradient' : finishOf(c));
+    final texture = widget.texture ?? (c == null ? 'none' : textureOf(c));
+    final shine = widget.shine ?? (c == null ? 1.0 : shineOf(c));
+    // the side of the card: one smooth solid edge, drawn in one go
+    Widget side() => Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: EdgePainter(
+                  x: widget.enabled ? _x : 0,
+                  y: widget.enabled ? _y : 0,
+                  depth: d,
+                  color: edge!,
+                  radius: widget.radius,
+                  clipper: widget.clipper),
+            ),
           ),
         );
     if (!widget.enabled) {
       if (edge == null) return widget.child;
-      return Stack(clipBehavior: Clip.none, children: [
-        for (var i = 3; i >= 1; i--) slab(i),
-        widget.child,
-      ]);
+      return Stack(clipBehavior: Clip.none, children: [side(), widget.child]);
     }
-    return Transform(
+    Widget card = Transform(
       alignment: Alignment.center,
       transform: Matrix4.identity()
         ..setEntry(3, 2, 0.0012)
         ..rotateX(_y * 0.35)
         ..rotateY(_x * 0.45),
       child: Stack(clipBehavior: Clip.none, children: [
-        if (edge != null)
-          for (var i = 3; i >= 1; i--) slab(i),
-        // the card itself is drawn once and reused while it tilts; only
-        // effects that follow the tilt (foil, holo) redraw
+        if (edge != null) side(),
+        // the card itself is drawn once and reused while it tilts; only the
+        // light and effects that follow the tilt (foil, holo) redraw, in the
+        // same frame, so it moves as one object
         TiltScope(x: _x, y: _y, child: RepaintBoundary(child: widget.child)),
         Positioned.fill(
           child: IgnorePointer(
-            child: _shape(DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment((-_x * 2).clamp(-1.2, 1.2), (_y * 2 - 0.4).clamp(-1.2, 1.2)),
-                  radius: 0.9,
-                  colors: [alpha(Colors.white, 0.28), alpha(Colors.white, 0)],
-                ),
-              ),
+            child: _shape(CustomPaint(
+              painter: SpecPainter(x: _x, y: _y, finish: finish, shine: shine, texture: texture),
             )),
           ),
         ),
       ]),
     );
+    if (widget.drag) {
+      card = GestureDetector(
+        onPanStart: (e) => _dragTo(e.localPosition),
+        onPanUpdate: (e) => _dragTo(e.localPosition),
+        onPanEnd: (_) => _dragEnd(),
+        onPanCancel: _dragEnd,
+        child: card,
+      );
+    }
+    return card;
   }
 }
 

@@ -185,6 +185,7 @@ const defaultSettings = <String, Object>{
   'motion': true,
   'blur': true,
   'tabBlur': true,
+  'glassBlur': true, // glass cards in the wallet stack blur the card behind them
   'cardOrder': 'auto', // auto: pinned, most used, newest | manual: your own order
   'myOrder': <String>[], // card ids in the order you arranged them // a quick soft focus as a tab opens
   'sounds': false, // quiet unless you turn it on

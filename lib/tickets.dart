@@ -176,7 +176,7 @@ class _Stub extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = c.date('when');
     final d = w?.difference(DateTime.now());
-    final fg = onColor(c.main);
+    final fg = subInk(c);
     final big = d == null
         ? '--:--:--'
         : d.isNegative
@@ -285,7 +285,7 @@ class _MiniStub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = c.date('when');
-    final fg = onColor(c.main);
+    final fg = subInk(c);
     return Transform.rotate(
       angle: tilt,
       child: Pressable(

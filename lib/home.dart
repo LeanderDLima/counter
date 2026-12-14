@@ -9,6 +9,7 @@ import 'autobackup.dart';
 import 'bulk.dart';
 import 'editions.dart';
 import 'konami.dart';
+import 'material.dart';
 import 'statement.dart';
 import 'backup.dart';
 import 'card_menu.dart';
@@ -1546,7 +1547,7 @@ class _WalletStack extends StatelessWidget {
       final last = cards.length - 1;
       return SizedBox(
         height: cards.isEmpty ? 0 : peek * last + h,
-        child: Stack(children: [
+        child: GlassBackdrop(on: true, child: Stack(children: [
           for (var i = 0; i < cards.length; i++)
             Positioned(
               left: 0,
@@ -1575,7 +1576,7 @@ class _WalletStack extends StatelessWidget {
                 ),
               ),
             ),
-        ]),
+        ])),
       );
     });
   }
