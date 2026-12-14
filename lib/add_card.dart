@@ -14,6 +14,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'decor.dart';
 import 'editions.dart';
 import 'material.dart';
+import 'extras.dart' show usualKinds;
 import 'faces.dart';
 import 'fields.dart';
 import 'files.dart';
@@ -95,7 +96,7 @@ class _AddCardPageState extends State<AddCardPage> {
       'plan', 'balance', 'pin', 'dueLabel', 'earn', 'tier', 'fee', 'guests',
       'hours', 'where', 'issuer', 'memberPlan',
       'valPts', 'valAed', 'earnSpent', 'earnPts', 'rewards', 'usual', 'weekGoal',
-      'locker', 'classes', 'backText',
+      'locker', 'classes', 'backText', 'usualTitle', 'stampTerms',
       ...ticketFieldKeys,
     })
       k: TextEditingController()
@@ -110,6 +111,11 @@ class _AddCardPageState extends State<AddCardPage> {
   String _font = 'modern';
   String _corners = 'round';
   int? _nameColor;
+  // stamp cards: the reward can be off, and the favourite isn't always coffee
+  bool _rewardOn = true;
+  String _usualKind = 'drink';
+  bool _usualHide = false;
+  bool _stampMore = false;
   int? _subColor; // the other writing on the card
   bool _subWheel = false;
   String _texture = 'none';
@@ -231,7 +237,10 @@ class _AddCardPageState extends State<AddCardPage> {
         final v = e.data[k];
         if (v != null) c.text = v is double && v == v.roundToDouble() ? v.toInt().toString() : v.toString();
       });
-      for (final k in ['expiry', 'renews', 'due', 'when', 'idExpiry']) {
+      _rewardOn = e.data['rewardOn'] != false;
+      _usualKind = e.s('usualKind', 'drink');
+      _usualHide = e.data['usualHide'] == true;
+      for (final k in ['expiry', 'renews', 'due', 'when', 'idExpiry', 'stampsExpire']) {
         _dates[k] = e.date(k);
       }
       if (e.type == 'ticket') {
@@ -483,6 +492,20 @@ class _AddCardPageState extends State<AddCardPage> {
         putNum('total');
         putStr('reward');
         putStr('usual');
+        putStr('usualTitle');
+        putStr('stampTerms');
+        putDate('stampsExpire');
+        if (_rewardOn) {
+          data.remove('rewardOn');
+        } else {
+          data['rewardOn'] = false;
+        }
+        data['usualKind'] = _usualKind;
+        if (_usualHide) {
+          data['usualHide'] = true;
+        } else {
+          data.remove('usualHide');
+        }
         data['stampDesign'] = _stampDesign;
         break;
       case 'member':
@@ -1398,8 +1421,66 @@ class _AddCardPageState extends State<AddCardPage> {
         fields.addAll([
           _field('stamps', 'STAMPS SO FAR', hint: '0', number: true),
           _field('total', 'STAMPS FOR A REWARD', hint: '10', number: true),
-          _field('reward', 'THE REWARD', hint: 'Free coffee'),
-          _field('usual', 'YOUR USUAL ORDER', hint: 'e.g. Iced Spanish latte, oat, no sugar'),
+          if (_rewardOn) _field('reward', 'THE REWARD', hint: 'Free coffee'),
+          if (!_usualHide)
+            _field('usual', _usualKind == 'drink' ? 'YOUR USUAL ORDER' : (usualKinds[_usualKind] ?? 'FAVOURITE'),
+                hint: _usualKind == 'drink' ? 'e.g. Iced Spanish latte, oat, no sugar' : 'Optional'),
+          // the rest only if you want it
+          Pressable(
+            onTap: () => setState(() => _stampMore = !_stampMore),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(children: [
+                Text('ADVANCED', style: pixel(11, color: Colors.white)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                      [
+                        _rewardOn ? 'reward on' : 'no reward',
+                        _usualHide ? 'favourite hidden' : (usualKinds[_usualKind] ?? '').toLowerCase(),
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ui(13, color: Pal.muted)),
+                ),
+                Icon(_stampMore ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Pal.muted),
+              ]),
+            ),
+          ),
+          if (_stampMore) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _rewardOn,
+              onChanged: (v) => setState(() => _rewardOn = v),
+              title: Text('Free reward', style: ui(15, weight: FontWeight.w700)),
+              subtitle: Text('Off for a card that just counts stamps. No chest, no countdown',
+                  style: ui(13, color: Pal.muted)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: !_usualHide,
+              onChanged: (v) => setState(() => _usualHide = !v),
+              title: Text('Show a favourite', style: ui(15, weight: FontWeight.w700)),
+              subtitle: Text('A note on the card page to show at the till', style: ui(13, color: Pal.muted)),
+            ),
+            if (!_usualHide) ...[
+              const SizedBox(height: 4),
+              Text('THE FAVOURITE IS', style: pixel(11, color: Pal.muted)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final k in usualKinds.keys)
+                  ChoiceChip(
+                    label: Text(const {'drink': 'A drink', 'item': 'An item', 'meal': 'A meal', 'note': 'A note'}[k]!),
+                    selected: _usualKind == k,
+                    onSelected: (_) => setState(() => _usualKind = k),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              _field('usualTitle', 'OWN HEADING (OPTIONAL)', hint: 'e.g. MY SUB ORDER'),
+            ],
+            _dateField('stampsExpire', 'STAMPS EXPIRE (OPTIONAL)'),
+            _field('stampTerms', 'SMALL PRINT (OPTIONAL)', hint: 'e.g. Any size · one stamp per visit'),
+          ],
           Text('YOUR STAMP', style: pixel(11, color: Pal.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 10, children: [
