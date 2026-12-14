@@ -387,22 +387,6 @@ class CardSurface extends StatelessWidget {
             if (child != null) child,
           ]),
         );
-      case 'noir':
-        return ClipRRect(
-          borderRadius: br,
-          child: Stack(fit: StackFit.passthrough, children: [
-            const Positioned.fill(child: ColoredBox(color: Color(0xFF0C0B0F))),
-            Positioned.fill(child: PatternLayer(pattern, opacity: 0.16)),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 4,
-              child: ColoredBox(color: c.main),
-            ),
-            if (child != null) child,
-          ]),
-        );
       default:
         return LiveGradient(
           a: c.main,

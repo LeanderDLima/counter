@@ -121,7 +121,15 @@ class CardView extends StatefulWidget {
   State<CardView> createState() => _CardViewState();
 }
 
-class _CardViewState extends State<CardView> {
+class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin {
+  // a soft swell of the card's colour in the background, behind everything,
+  // for a new stamp, a redeem or tapping the code
+  late final AnimationController _glow =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  void _swell() {
+    if (store.flag('motion')) _glow.forward(from: 0);
+  }
+
   bool _big = false;
   bool _flipped = false;
   bool _dimmed = false;
@@ -153,6 +161,7 @@ class _CardViewState extends State<CardView> {
 
   @override
   void dispose() {
+    _glow.dispose();
     _tick?.cancel();
     setCounterScreen(bright: false, awake: false);
     super.dispose();
@@ -249,9 +258,34 @@ class _CardViewState extends State<CardView> {
                 ),
               ),
             ),
+            // the background swell: behind the card and every panel
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _glow,
+                  builder: (context, _) {
+                    final v = math.sin(_glow.value * math.pi);
+                    if (v <= 0.001) return const SizedBox.shrink();
+                    return Opacity(
+                      opacity: v * 0.6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(0, -0.2),
+                            radius: 0.5 + 0.9 * _glow.value,
+                            colors: [a, alpha(b, 0.5), Colors.transparent],
+                            stops: const [0, 0.45, 1],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
             SafeArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 60, 16, 40),
+                padding: const EdgeInsets.fromLTRB(16, 40, 16, 40),
                 children: [
                   if (c.type == 'ticket')
                     TiltCard(
@@ -667,7 +701,8 @@ class _CardViewState extends State<CardView> {
       tag: 'S-01',
       title: rewardOn ? 'STAMP CARD · ${reward.toUpperCase()}' : 'STAMP CARD',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        StampBookFrame(
+        // the framed stamps and the chest can be switched off for a plain counter
+        if (c.data['bookHide'] != true) StampBookFrame(
           child: StampPass(
             stamps: s,
             total: total,
@@ -709,6 +744,7 @@ class _CardViewState extends State<CardView> {
             onPressed: () {
               buzz('heavy');
               if (rewardOn) sfx('chest');
+              _swell();
               store.update(c, (x) {
                 x.data['stamps'] = 0;
                 x.data['redeemed'] = x.n('redeemed').toInt() + 1;
@@ -726,6 +762,7 @@ class _CardViewState extends State<CardView> {
                 onPressed: () {
                   buzz('click');
                   sfx('stamp');
+                  _swell();
                   store.update(c, (x) {
                     x.data['stamps'] = x.n('stamps').toInt() + 1;
                     logStamp(x);
@@ -996,6 +1033,7 @@ class _CardViewState extends State<CardView> {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           buzz('tick');
+          _swell();
           openFullCode(context, store, c);
         },
         child: code,

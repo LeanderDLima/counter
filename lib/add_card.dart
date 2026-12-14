@@ -115,6 +115,7 @@ class _AddCardPageState extends State<AddCardPage> {
   bool _rewardOn = true;
   String _usualKind = 'drink';
   bool _usualHide = false;
+  bool _bookHide = false;
   bool _stampMore = false;
   int? _subColor; // the other writing on the card
   bool _subWheel = false;
@@ -244,6 +245,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _rewardOn = e.data['rewardOn'] != false;
       _usualKind = e.s('usualKind', 'drink');
       _usualHide = e.data['usualHide'] == true;
+      _bookHide = e.data['bookHide'] == true;
       for (final k in ['expiry', 'renews', 'due', 'when', 'idExpiry', 'stampsExpire']) {
         _dates[k] = e.date(k);
       }
@@ -509,6 +511,11 @@ class _AddCardPageState extends State<AddCardPage> {
           data['usualHide'] = true;
         } else {
           data.remove('usualHide');
+        }
+        if (_bookHide) {
+          data['bookHide'] = true;
+        } else {
+          data.remove('bookHide');
         }
         data['stampDesign'] = _stampDesign;
         break;
@@ -998,48 +1005,6 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
-  Widget _miniFace(CardItem c, {bool fill = false}) {
-    final fg = subInk(c);
-    final t = typeOf(c.type);
-    return SizedBox(
-      height: fill ? null : 104,
-      child: CardSurface(
-        card: c,
-        store: store,
-        radius: cornerOf(c, 22),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          // icon top right and name bottom left, like the real card
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Tag('PREVIEW · ${t.label}',
-                      color: alpha(Colors.black, 0.35), fg: Colors.white),
-                  const Spacer(),
-                  Text(c.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: nameStyle(c, fill ? 22 : 28, nameInk(c))),
-                  Text(summaryOf(c),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: pixel(8, color: fg)),
-                ],
-              ),
-            ),
-            if (showsLogo(c))
-            hasOwnIcon(c)
-                ? CardChip.of(c, size: fill ? 44 : 56)
-                : PixelArt(c.type == 'ticket' ? ticketArt(c) : t.art,
-                    size: fill ? 44 : 56, ink: fg, accent: fg),
-          ]),
-        ),
-      ),
-    );
-  }
-
   Widget _body() {
     switch (_step) {
       case 0:
@@ -1441,22 +1406,32 @@ class _AddCardPageState extends State<AddCardPage> {
             _field('usual', _usualKind == 'drink' ? 'YOUR USUAL ORDER' : (usualKinds[_usualKind] ?? 'FAVOURITE'),
                 hint: _usualKind == 'drink' ? 'e.g. Iced Spanish latte, oat, no sugar' : 'Optional'),
           // the rest only if you want it
+          // a proper button, so it's clear there's more in here
           Pressable(
             onTap: () => setState(() => _stampMore = !_stampMore),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Pal.panel,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _stampMore ? alpha(store.tint, 0.6) : Pal.surface2),
+              ),
               child: Row(children: [
-                Text('ADVANCED', style: pixel(11, color: Colors.white)),
-                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                      [
-                        _rewardOn ? 'reward on' : 'no reward',
-                        _usualHide ? 'favourite hidden' : (usualKinds[_usualKind] ?? '').toLowerCase(),
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ui(13, color: Pal.muted)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('STAMP CARD OPTIONS', style: pixel(11, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text(
+                        _stampMore
+                            ? 'Tap to close'
+                            : 'Free reward, the stamp book, the favourite, expiry, small print. Now: ${[
+                                _rewardOn ? 'reward on' : 'no reward',
+                                _usualHide ? 'favourite hidden' : 'favourite shown',
+                                if (_bookHide) 'book hidden',
+                              ].join(' · ')}',
+                        style: ui(13, color: Pal.muted, height: 1.3)),
+                  ]),
                 ),
                 Icon(_stampMore ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Pal.muted),
               ]),
@@ -1469,6 +1444,14 @@ class _AddCardPageState extends State<AddCardPage> {
               onChanged: (v) => setState(() => _rewardOn = v),
               title: Text('Free reward', style: ui(15, weight: FontWeight.w700)),
               subtitle: Text('Off for a card that just counts stamps. No chest, no countdown',
+                  style: ui(13, color: Pal.muted)),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: !_bookHide,
+              onChanged: (v) => setState(() => _bookHide = !v),
+              title: Text('Show the stamp book', style: ui(15, weight: FontWeight.w700)),
+              subtitle: Text('The framed row of stamps and the chest. Off keeps just the count and the +1 button',
                   style: ui(13, color: Pal.muted)),
             ),
             SwitchListTile(

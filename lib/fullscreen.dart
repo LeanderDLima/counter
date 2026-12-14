@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,6 +12,7 @@ import 'theme.dart';
 import 'types.dart';
 import 'widgets.dart';
 import 'platform.dart';
+import 'perf.dart';
 
 /// Full screen: just the code, huge, on paper, with what the person at the
 /// counter needs to see. Tap anywhere to close.
@@ -39,16 +42,39 @@ class _FullCode extends StatefulWidget {
   State<_FullCode> createState() => _FullCodeState();
 }
 
-class _FullCodeState extends State<_FullCode> {
+class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
+  // the background drifts slowly, like lyrics in a music app; it rests in
+  // battery saver and when Animations are off
+  late final AnimationController _drift =
+      AnimationController(vsync: this, duration: const Duration(seconds: 24));
+  // and swells once, behind the code, as it opens
+  late final AnimationController _swell =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
   @override
   void initState() {
     super.initState();
+    if (widget.store.flag('motion') && !Perf.saver.value) _swell.forward();
+    Perf.calmChanges.addListener(_sync);
+    _sync();
     setCounterScreen(bright: true, awake: true);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
+  // drift only while someone's looking: it rests after 10 s without a touch,
+  // in battery saver, and with Animations off
+  void _sync() {
+    if (!mounted) return;
+    final run = widget.store.flag('motion') && !Perf.calm;
+    if (run && !_drift.isAnimating) _drift.repeat();
+    if (!run && _drift.isAnimating) _drift.stop();
+  }
+
   @override
   void dispose() {
+    Perf.calmChanges.removeListener(_sync);
+    _drift.dispose();
+    _swell.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     setCounterScreen(bright: widget.store.flag('brightness'), awake: widget.store.flag('awake'));
     super.dispose();
@@ -76,6 +102,24 @@ class _FullCodeState extends State<_FullCode> {
                   center: const Alignment(0, -0.2),
                   radius: 1.1,
                   colors: [alpha(c.main, 0.55), alpha(c.second, 0.15), Colors.black],
+                ),
+              ),
+            ),
+          ),
+          // soft blobs of the card's colours drifting behind everything
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_drift, _swell]),
+                  builder: (context, _) => CustomPaint(
+                    painter: _Drift(
+                      t: _drift.value,
+                      swell: math.sin(_swell.value * math.pi),
+                      a: c.main,
+                      b: c.second,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -217,4 +261,53 @@ void showCashierNumber(BuildContext context, String code, Color ink, Color paper
       ),
     ),
   );
+}
+
+
+/// Big soft blobs in the card's colours, each on its own slow loop, so the
+/// background moves like a lava lamp behind the code. Radial gradients are
+/// already blurry, so there's no real blur to pay for.
+class _Drift extends CustomPainter {
+  _Drift({required this.t, required this.swell, required this.a, required this.b});
+  final double t, swell;
+  final Color a, b;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final r = math.max(w, h);
+    final p = t * 2 * math.pi;
+    final dark = Color.lerp(a, Colors.black, 0.5)!;
+    final light = Color.lerp(a, Colors.white, 0.25)!;
+    final blobs = <(Offset, double, Color, double)>[
+      (Offset(w * (0.3 + 0.25 * math.sin(p)), h * (0.3 + 0.15 * math.cos(p * 2))), 0.55, a, 0.38),
+      (Offset(w * (0.75 + 0.2 * math.cos(p + 1)), h * (0.55 + 0.2 * math.sin(p + 2))), 0.5, b, 0.3),
+      (Offset(w * (0.5 + 0.3 * math.sin(p * 2 + 3)), h * (0.8 + 0.1 * math.cos(p + 4))), 0.6, dark, 0.35),
+      (Offset(w * (0.2 + 0.2 * math.cos(p * 3 + 5)), h * (0.65 + 0.15 * math.sin(p * 2 + 1))), 0.4, light, 0.22),
+    ];
+    for (final (c, rad, col, op) in blobs) {
+      final radius = r * rad;
+      canvas.drawCircle(
+        c,
+        radius,
+        Paint()
+          ..shader = RadialGradient(colors: [col.withValues(alpha: op), col.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: c, radius: radius)),
+      );
+    }
+    // the swell as the code opens, centred behind it
+    if (swell > 0.001) {
+      final c = Offset(w / 2, h * 0.45);
+      canvas.drawCircle(
+        c,
+        r * 0.7,
+        Paint()
+          ..shader = RadialGradient(colors: [a.withValues(alpha: 0.5 * swell), a.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: c, radius: r * 0.7)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Drift old) => old.t != t || old.swell != swell || old.a != a || old.b != b;
 }

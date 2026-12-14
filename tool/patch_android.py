@@ -655,29 +655,6 @@ class CounterLive : BroadcastReceiver() {
             PendingIntent.getBroadcast(ctx, NID, Intent(ctx, CounterLive::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-        // the COUNTER C on a rounded square in the ticket's colour
-        private fun badge(ctx: Context, color: Int): Icon {
-            val n = 96
-            val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
-            val cv = android.graphics.Canvas(bmp)
-            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            p.color = color
-            cv.drawRoundRect(android.graphics.RectF(0f, 0f, n.toFloat(), n.toFloat()), 22f, 22f, p)
-            val rows = listOf("..######..", ".########.", "###....###", "##........", "##........",
-                "##........", "##........", "###....###", ".########.", "..######..")
-            val px = 6f
-            val off = (n - 10 * px) / 2f
-            val lum = (0.299 * ((color shr 16) and 0xFF) + 0.587 * ((color shr 8) and 0xFF) + 0.114 * (color and 0xFF))
-            p.isAntiAlias = false
-            p.color = if (lum > 170) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
-            for ((y, row) in rows.withIndex()) {
-                for ((x, ch) in row.withIndex()) {
-                    if (ch == '#') cv.drawRect(off + x * px, off + y * px, off + (x + 1) * px, off + (y + 1) * px, p)
-                }
-            }
-            return Icon.createWithBitmap(bmp)
-        }
-
         private fun blend(a: Int, b: Int, t: Float): Int {
             fun ch(x: Int, sh: Int) = (x shr sh) and 0xFF
             fun mix(sh: Int) = (ch(a, sh) + (ch(b, sh) - ch(a, sh)) * t).toInt()

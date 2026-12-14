@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'perf.dart';
 import 'package:flutter/scheduler.dart';
 import 'dart:math' as math;
@@ -1294,121 +1295,80 @@ class MakerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Pal.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: alpha(tint, 0.35)),
-        gradient: RadialGradient(
-          center: const Alignment(0.9, -0.9),
-          radius: 1.3,
-          colors: [alpha(tint, 0.18), Pal.surface],
-        ),
-      ),
-      child: Stack(children: [
-        // a faint pixel grid, like the website
-        Positioned.fill(child: CustomPaint(painter: _GridPainter(alpha(tint, 0.06)))),
-        // the C, big and faint, tucked in the corner
-        Positioned(
-          right: -26,
-          bottom: -30,
-          child: Opacity(
-            opacity: 0.07,
-            child: const SizedBox(width: 170, height: 170, child: CustomPaint(painter: LogoPainter(1))),
+    // frosted glass: a pale, grainy pane with a lit top edge
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: alpha(Colors.white, 0.14)),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [alpha(Colors.white, 0.10), alpha(Colors.white, 0.04)],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const SizedBox(width: 22, height: 22, child: CustomPaint(painter: LogoPainter(1))),
-              const SizedBox(width: 10),
-              Text('COUNTER', style: pixel(10, color: Colors.white)),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: alpha(tint, 0.15), borderRadius: BorderRadius.circular(6)),
-                child: Text(appVersion(), style: pixel(8, color: tint)),
-              ),
-            ]),
-            const SizedBox(height: 22),
-            Text('MADE BY', style: pixel(8, color: Pal.muted)),
-            const SizedBox(height: 4),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('Leander', style: mono(48, color: Colors.white, height: 0.9)),
-              const SizedBox(width: 6),
-              Padding(padding: const EdgeInsets.only(bottom: 6), child: _Blinker(color: tint)),
-            ]),
-            const SizedBox(height: 6),
-            Text('@LeanderDLima · built by one person, in the open', style: ui(13, color: Pal.muted)),
-            const SizedBox(height: 4),
-            Text('MADE IN DUBAI · 0 BYTES UPLOADED', style: pixel(7, color: alpha(tint, 0.8))),
-            const SizedBox(height: 18),
-            Row(children: [
-              _link(context, 'SOURCE', _repo),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Pressable(
-                  onTap: () {
-                    buzz('tick');
-                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CreditsPage(tint: tint)));
-                  },
-                  child: Container(
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: alpha(tint, 0.18),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: alpha(tint, 0.6)),
-                    ),
-                    child: Text('CREDITS', style: pixel(8, color: Colors.white)),
+          child: Stack(children: [
+            const Positioned.fill(child: TextureLayer('sand')),
+            // a faint pixel grid, like the website
+            Positioned.fill(child: CustomPaint(painter: _GridPainter(alpha(tint, 0.06)))),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  const SizedBox(width: 22, height: 22, child: CustomPaint(painter: LogoPainter(1))),
+                  const SizedBox(width: 10),
+                  Text('COUNTER', style: pixel(10, color: Colors.white)),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: alpha(tint, 0.15), borderRadius: BorderRadius.circular(6)),
+                    child: Text(appVersion(), style: pixel(8, color: tint)),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              _link(context, 'REPORT BUG', '$_repo/issues/new'),
-            ]),
-            const SizedBox(height: 10),
-            Text('LINKS OPEN IN YOUR BROWSER. COUNTER ITSELF NEVER GOES ONLINE.',
-                textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+                ]),
+                const SizedBox(height: 22),
+                Text('MADE BY', style: pixel(8, color: Pal.muted)),
+                const SizedBox(height: 4),
+                Text('Leander', style: mono(44, color: Colors.white)),
+                const SizedBox(height: 2),
+                Text('@LeanderDLima · built by one person, in the open', style: ui(13, color: Pal.muted)),
+                const SizedBox(height: 18),
+                Row(children: [
+                  _link(context, 'SOURCE', _repo),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Pressable(
+                      onTap: () {
+                        buzz('tick');
+                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CreditsPage(tint: tint)));
+                      },
+                      child: Container(
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Pal.surface2,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Pal.line),
+                        ),
+                        child: Text('CREDITS', style: pixel(8, color: Colors.white)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _link(context, 'REPORT BUG', '$_repo/issues/new'),
+                ]),
+                const SizedBox(height: 10),
+                Text('LINKS OPEN IN YOUR BROWSER. COUNTER ITSELF NEVER GOES ONLINE.',
+                    textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+              ]),
+            ),
           ]),
         ),
-      ]),
+      ),
     );
   }
-}
-
-/// A terminal cursor after the name.
-class _Blinker extends StatefulWidget {
-  const _Blinker({required this.color});
-  final Color color;
-
-  @override
-  State<_Blinker> createState() => _BlinkerState();
-}
-
-class _BlinkerState extends State<_Blinker> {
-  Timer? _t;
-  bool _on = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 600), (_) {
-      if (mounted && Perf.visible(context) && !Perf.calm) setState(() => _on = !_on);
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      Opacity(opacity: _on ? 1 : 0, child: Container(width: 14, height: 30, color: widget.color));
 }
 
 /// End credits, rolling up the screen like the end of a film. Drag to scroll
@@ -1429,7 +1389,7 @@ class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStat
 
   static const _sections = <(String, List<String>)>[
     ('MADE BY', ['Leander D\'Lima']),
-    ('TESTED BY', ['The first ten friends who', 'put up with every test build']),
+    ('TESTED BY', ['Aiden', 'Allen', 'Arhaan', 'Bala', 'Dhrupath', 'Milan']),
     ('BUILT WITH', ['Flutter and Dart']),
     ('BARCODES', ['ZXing, via flutter_zxing', 'barcode_widget']),
     ('TYPE', ['Inter Tight', 'Silkscreen', 'VT323', 'The dirham sign, drawn for COUNTER']),
