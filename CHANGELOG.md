@@ -34,7 +34,6 @@ building anything big.
 - Light sources under Shine: Studio (follows the material), Classic (the old soft glow), Window (daylight panes) and Neon (a coloured light from the side). And a Thickness: thin, standard or thick.
 - Tilting follows real physics: tip one side away and you see the edge on the side that comes towards you, plus a little of the bottom. More up and down tilt.
 - Glass is tinted now, so a glass card looks the same in the wallet as on its own page.
-- A soft pulse of the card's colour when you add a stamp, redeem, or tap the code.
 - The back of your member card: mini golf with walls, a flag and a ball that drops in; a five-page scratchpad you flip over the top; a smoother flip.
 - New card: the six types fit on the screen; Scan a code, Add several at once and Quick add sit just below.
 - Onboarding: name, then your colour, then your signature (one box, the same shape as on the card), then your card.

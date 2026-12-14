@@ -112,42 +112,6 @@ Future<void> openCard(BuildContext context, Store store, CardItem c) {
   ));
 }
 
-/// The same soft bloom as opening a card, as a one-off: the whole screen
-/// washes with the card's colour and fades. For a new stamp, a redeem, or
-/// tapping the code.
-void pulseScreen(BuildContext context, Store store, CardItem c) {
-  if (!store.flag('motion')) return;
-  final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null) return;
-  late final OverlayEntry entry;
-  entry = OverlayEntry(
-    builder: (_) => IgnorePointer(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 560),
-        onEnd: () => entry.remove(),
-        builder: (context, t, _) {
-          final pulse = math.sin(t * math.pi);
-          return Opacity(
-            // a touch softer than opening the card
-            opacity: (pulse * 0.55).clamp(0.0, 1.0),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  radius: 0.35 + 1.3 * t,
-                  colors: [c.main, alpha(c.second, 0.6), Colors.transparent],
-                  stops: const [0, 0.5, 1],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    ),
-  );
-  overlay.insert(entry);
-}
-
 class CardView extends StatefulWidget {
   const CardView({super.key, required this.store, required this.cardId});
   final Store store;
@@ -745,7 +709,6 @@ class _CardViewState extends State<CardView> {
             onPressed: () {
               buzz('heavy');
               if (rewardOn) sfx('chest');
-              pulseScreen(context, store, c);
               store.update(c, (x) {
                 x.data['stamps'] = 0;
                 x.data['redeemed'] = x.n('redeemed').toInt() + 1;
@@ -763,7 +726,6 @@ class _CardViewState extends State<CardView> {
                 onPressed: () {
                   buzz('click');
                   sfx('stamp');
-                  pulseScreen(context, store, c);
                   store.update(c, (x) {
                     x.data['stamps'] = x.n('stamps').toInt() + 1;
                     logStamp(x);
@@ -1034,11 +996,7 @@ class _CardViewState extends State<CardView> {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           buzz('tick');
-          pulseScreen(context, store, c);
-          // let the bloom show for a moment before the code fills the screen
-          Future<void>.delayed(Duration(milliseconds: store.flag('motion') ? 160 : 0), () {
-            if (mounted) openFullCode(context, store, c);
-          });
+          openFullCode(context, store, c);
         },
         child: code,
       );
