@@ -624,23 +624,40 @@ class _ProfilePageState extends State<ProfilePage> {
           TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: s.tint))),
         ],
       ),
-      body: ListView(
+      // the card stays pinned at the top while the options scroll underneath,
+      // so every change shows straight away
+      body: Column(children: [
+        Container(
+          color: Colors.black,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Column(children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.24),
+                child: AspectRatio(
+                  aspectRatio: 1.586,
+                  child: MemberCardHolder(
+                    store: s,
+                    look: {..._look, 'tag': _tag.text, 'engrave': _engrave.text},
+                    onLook: (l) => setState(() => _look = {...l}),
+                    front: MemberCard(
+                      held: s.flag('tilt') && s.flag('motion'),
+                      p: _profile(s),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('DOUBLE-TAP THE CARD TO SEE ITS BACK', textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          MemberCardHolder(
-            store: s,
-            look: {..._look, 'tag': _tag.text, 'engrave': _engrave.text},
-            onLook: (l) => setState(() => _look = {...l}),
-            front: MemberCard(
-              held: s.flag('tilt') && s.flag('motion'),
-              p: _profile(s),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text('DOUBLE-TAP THE CARD TO SEE ITS BACK', textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
-          ),
-          const SizedBox(height: 20),
           TextField(
             controller: _name,
             onChanged: (_) => setState(() {}),
@@ -769,7 +786,9 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 24),
           BigButton(label: 'Save', color: s.tint, onPressed: _save),
         ],
-      ),
+          ),
+        ),
+      ]),
     );
   }
 

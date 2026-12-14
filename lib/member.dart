@@ -342,7 +342,7 @@ class _TiltGameState extends State<_TiltGame> with SingleTickerProviderStateMixi
     final dt = _last == Duration.zero ? 0.016 : ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = now;
     if (!mounted || !Perf.visible(context)) return;
-    var v = (_v + Offset(-_tilt.dx, -_tilt.dy) * 2.4 * dt) * 0.985;
+    var v = (_v + Offset(_tilt.dx, _tilt.dy) * 2.4 * dt) * 0.985;
     var b = _ball + v * dt * 3;
     if (b.dx < 0.04 || b.dx > 0.96) v = Offset(-v.dx * 0.6, v.dy);
     if (b.dy < 0.08 || b.dy > 0.92) v = Offset(v.dx, -v.dy * 0.6);
