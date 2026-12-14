@@ -17,8 +17,11 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
-## Next release
+## 2.3.0
 
+- Cooler phone: holo cards redraw their colour shift 30 times a second instead of up to 120 (looks the same), the card tilt reads the motion sensor less often and ignores hand shake, and Real glass blur now starts off (turn it on in Settings if you want it).
+- The full-screen code background has no sweeping shine any more, and more contrast: a darker base with richer colour and deeper shadows.
+- Credits: Alwin joins the testers.
 - New card: the six types are tidier panels, each with its icon, name and a few words that never get cut off. They rise in one after another, and the icons breathe gently, each slightly out of step. The one you pick lights up in your colour.
 - The full-screen code background moves over the whole screen, top to bottom, and keeps moving for 20 seconds after your last touch.
 - The full-screen code background is darker, without the grain, and its colours breathe gently as they drift.

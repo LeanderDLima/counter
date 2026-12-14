@@ -368,9 +368,16 @@ class _Drift extends CustomPainter {
       shift(-28, 0.95, h.lightness * 0.9),
       shift(32, 0.9, h.lightness * 1.05),
       shift(-55, 0.8, 0.22),
-      shift(18, 0.6, 0.62),
+      shift(18, 1.0, 0.42),
       Color.lerp(b, a, 0.4)!,
     ];
+  }
+
+  /// Richer colour, never washed towards white or grey. A grey card stays grey.
+  static Color _vivid(Color c) {
+    final h = HSLColor.fromColor(c);
+    if (h.saturation < 0.12) return c;
+    return h.withSaturation(math.max(h.saturation, 0.8)).withLightness(h.lightness.clamp(0.18, 0.5)).toColor();
   }
 
   @override
@@ -378,7 +385,7 @@ class _Drift extends CustomPainter {
     final w = size.width, h = size.height;
     final r = math.max(w, h);
     final p = t * 2 * math.pi;
-    final pal = palette ?? _palette();
+    final pal = (palette ?? _palette()).map(_vivid).toList();
     // the whole screen takes the card's colour, deep at the bottom
     canvas.drawRect(
       Offset.zero & size,
@@ -387,9 +394,9 @@ class _Drift extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.lerp(pal[0], Colors.black, 0.62)!,
-            Color.lerp(pal[3], Colors.black, 0.7)!,
-            Color.lerp(pal[1], Colors.black, 0.85)!,
+            Color.lerp(pal[0], Colors.black, 0.78)!,
+            Color.lerp(pal[3], Colors.black, 0.86)!,
+            Color.lerp(pal[1], Colors.black, 0.93)!,
           ],
         ).createShader(Offset.zero & size),
     );
@@ -410,7 +417,7 @@ class _Drift extends CustomPainter {
         dst,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..color = const Color(0x6EFFFFFF),
+          ..color = const Color(0x4AFFFFFF),
       );
     }
     // big soft blobs, each on its own slow loop
@@ -418,19 +425,19 @@ class _Drift extends CustomPainter {
     // to be seen moving; light and dark shades so the motion reads
     Color lift(Color c, double l) => Color.lerp(c, l > 0 ? Colors.white : Colors.black, l.abs())!;
     final blobs = <(Offset, double, Color, double)>[
-      (Offset(w * (0.25 + 0.35 * math.sin(p)), h * (0.15 + 0.12 * math.cos(p * 2))), 0.55, pal[0], 0.75),
-      (Offset(w * (0.8 + 0.3 * math.cos(p + 1)), h * (0.38 + 0.18 * math.sin(p + 2))), 0.5, lift(pal[1], 0.18), 0.6),
-      (Offset(w * (0.3 + 0.4 * math.sin(p * 2 + 3)), h * (0.62 + 0.14 * math.cos(p + 4))), 0.55, pal[2], 0.6),
-      (Offset(w * (0.75 + 0.35 * math.cos(p * 2 + 5)), h * (0.82 + 0.12 * math.sin(p * 2 + 1))), 0.5, lift(pal[3], -0.3), 0.75),
-      (Offset(w * (0.2 + 0.35 * math.sin(p + 2)), h * (0.95 + 0.08 * math.cos(p * 3))), 0.48, lift(pal[4], 0.12), 0.55),
+      (Offset(w * (0.25 + 0.35 * math.sin(p)), h * (0.15 + 0.12 * math.cos(p * 2))), 0.5, pal[0], 0.85),
+      (Offset(w * (0.8 + 0.3 * math.cos(p + 1)), h * (0.38 + 0.18 * math.sin(p + 2))), 0.42, lift(pal[3], -0.55), 0.85),
+      (Offset(w * (0.3 + 0.4 * math.sin(p * 2 + 3)), h * (0.62 + 0.14 * math.cos(p + 4))), 0.5, pal[2], 0.75),
+      (Offset(w * (0.75 + 0.35 * math.cos(p * 2 + 5)), h * (0.82 + 0.12 * math.sin(p * 2 + 1))), 0.5, lift(pal[3], -0.6), 0.85),
+      (Offset(w * (0.2 + 0.35 * math.sin(p + 2)), h * (0.95 + 0.08 * math.cos(p * 3))), 0.45, pal[4], 0.7),
       (Offset(w * (0.55 + 0.4 * math.cos(p + 2.5)), h * (0.5 + 0.35 * math.sin(p * 2 + 4))), 0.45, pal[5], 0.45),
-      (Offset(w * (0.5 + 0.45 * math.sin(p * 3 + 1)), h * (0.72 + 0.22 * math.cos(p * 2 + 2))), 0.4, lift(pal[0], -0.4), 0.55),
+      (Offset(w * (0.5 + 0.45 * math.sin(p * 3 + 1)), h * (0.72 + 0.22 * math.cos(p * 2 + 2))), 0.4, lift(pal[0], -0.65), 0.75),
     ];
     var k = 0;
     for (final (c, rad, col, op) in blobs) {
       // each blob also breathes a little, on its own beat
       final radius = r * rad * (1 + 0.07 * math.sin(p * (2 + k) + k));
-      final o = op * 0.78 * (0.85 + 0.15 * math.sin(p * 3 + k * 1.7));
+      final o = op * 0.9 * (0.85 + 0.15 * math.sin(p * 3 + k * 1.7));
       k++;
       canvas.drawCircle(
         c,
@@ -438,23 +445,6 @@ class _Drift extends CustomPainter {
         Paint()
           ..shader = RadialGradient(colors: [col.withValues(alpha: o), col.withValues(alpha: 0)])
               .createShader(Rect.fromCircle(center: c, radius: radius)),
-      );
-    }
-    // now and then a soft band of light passes across, as if the phone
-    // caught a lamp
-    final sweep = (t * 3) % 1.0;
-    if (sweep < 0.35) {
-      final x = -w * 0.6 + (w * 2.2) * (sweep / 0.35);
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()
-          ..blendMode = BlendMode.screen
-          ..shader = dui.Gradient.linear(
-            Offset(x - w * 0.35, 0),
-            Offset(x + w * 0.35, h * 0.4),
-            const [Color(0x00FFFFFF), Color(0x1FFFFFFF), Color(0x00FFFFFF)],
-            const [0, 0.5, 1],
-          ),
       );
     }
     // the swell as the code opens, centred behind it
