@@ -193,12 +193,59 @@ Future<String?> _exportPassword(BuildContext context) async {
   return _password(context, confirm: true);
 }
 
+/// What goes into an export. Everything starts switched on.
+Future<Set<String>?> _exportWhat(BuildContext context, Store store) {
+  final pick = {'cards', 'tickets', 'settings'};
+  final nCards = store.all.where((c) => c.type != 'ticket').length;
+  final nTickets = store.all.where((c) => c.type == 'ticket').length;
+  return showDialog<Set<String>>(
+    context: context,
+    builder: (d) => StatefulBuilder(
+      builder: (d, set) {
+        Widget row(String key, String title, String sub) => SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: pick.contains(key),
+              onChanged: (v) => set(() => v ? pick.add(key) : pick.remove(key)),
+              title: Text(title, style: ui(15, weight: FontWeight.w700)),
+              subtitle: Text(sub, style: pixel(8, color: Pal.muted)),
+            );
+        return AlertDialog(
+          title: Text('WHAT TO EXPORT', style: pixel(13)),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            row('cards', 'Cards', '$nCards CARDS, WITH THEIR FILES'),
+            row('tickets', 'Tickets', '$nTickets TICKETS, KEPT ONES INCLUDED'),
+            row('settings', 'Settings', 'YOUR SETTINGS AND MEMBER CARD'),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: pick.isEmpty ? null : () => Navigator.pop(d, {...pick}),
+              child: const Text('Next'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
 Future<void> runBackup(BuildContext context, Store store) async {
+  final what = await _exportWhat(context, store);
+  if (what == null || !context.mounted) return;
   final pw = await _exportPassword(context);
   if (pw == null || !context.mounted) return;
   try {
     final bytes = await _busy(context, pw.isEmpty ? 'PACKING…' : 'ENCRYPTING ON YOUR PHONE…', () async {
-      final json = jsonEncode(await _pack(store, store.all));
+      final chosen = store.all
+          .where((c) => c.type == 'ticket' ? what.contains('tickets') : what.contains('cards'))
+          .toList();
+      final packed = await _pack(store, chosen);
+      packed['cards'] = chosen.map((c) => c.toJson()).toList();
+      if (!what.contains('settings')) {
+        packed.remove('settings');
+        packed.remove('profile');
+      }
+      final json = jsonEncode(packed);
       return pw.isEmpty ? plainCounter(json) : await encryptBackup(json, pw);
     });
     final now = DateTime.now();

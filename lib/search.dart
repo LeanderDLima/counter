@@ -1,6 +1,7 @@
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
+import 'perf.dart';
 import 'package:flutter/services.dart';
 
 import 'konami.dart';
@@ -67,13 +68,13 @@ class _SearchPageState extends State<SearchPage>
   final _focus = FocusNode();
   String? _type;
   late final AnimationController _drift = AnimationController(
-      vsync: this, duration: const Duration(seconds: 8))
-    ..repeat(reverse: true);
+      vsync: this, duration: const Duration(seconds: 8));
 
   @override
   void initState() {
     super.initState();
     _type = widget.initialType;
+    if (!Perf.saver.value) _drift.repeat(reverse: true);
     showing = true;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -178,7 +179,9 @@ class _SearchPageState extends State<SearchPage>
         : store.sortedByUse(pool.where((c) => _match(c, q))).toList();
     final cmds = store.flag('commands') ? _commands(q) : const <_Cmd>[];
     final types = cardTypes.where((t) => store.cards.any((c) => c.type == t.id));
-    final blur = store.flag('blur');
+    // battery saver: a plain black backdrop, no blur and no moving glow
+    final plain = Perf.saver.value;
+    final blur = store.flag('blur') && !plain;
 
     return AnimatedBuilder(
       animation: widget.route,
@@ -191,11 +194,11 @@ class _SearchPageState extends State<SearchPage>
               child: BackdropFilter(
                 filter: dui.ImageFilter.blur(
                     sigmaX: blur ? 34 * v : 0, sigmaY: blur ? 34 * v : 0),
-                child: ColoredBox(color: alpha(Colors.black, 0.55 * v)),
+                child: ColoredBox(color: alpha(Colors.black, (plain ? 0.96 : 0.55) * v)),
               ),
             ),
           ),
-          Positioned.fill(
+          if (!plain) Positioned.fill(
             child: IgnorePointer(
               child: Opacity(
                 opacity: v,

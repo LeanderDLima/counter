@@ -191,13 +191,12 @@ class _Stub extends StatelessWidget {
       child: Column(children: [
         SizedBox(
           height: 150,
-          child: LiveGradient(
-            a: c.main,
-            b: c.second,
-            pattern: c.s('pattern', 'dots'),
-            dither: store.flag('dither'),
-            animate: store.flag('motion'),
-            borderRadius: 0,
+          // the card's own face: picture, finish, edition and stickers, same as everywhere else
+          child: CardSurface(
+            card: c,
+            store: store,
+            radius: 0,
+            corners: BorderRadius.zero,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(children: [
@@ -299,12 +298,13 @@ class _MiniStub extends StatelessWidget {
             child: Column(children: [
               SizedBox(
                 height: 104,
-                child: LiveGradient(
-                  a: c.main,
-                  b: c.second,
-                  pattern: c.s('pattern', 'dots'),
+                child: CardSurface(
+                  card: c,
+                  store: store,
+                  radius: 0,
+                  corners: BorderRadius.zero,
                   animate: false,
-                  borderRadius: 0,
+                  decor: false,
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

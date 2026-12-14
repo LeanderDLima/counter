@@ -466,7 +466,7 @@ class SettingsPage extends StatelessWidget {
               _section('BACKUP'),
               _group([
                 _row(Icons.save_alt_rounded, green, 'Export .counter file',
-                    'Everything, with an optional password. Move phones, keep a copy',
+                    'Cards, tickets, settings: you pick. Optional password',
                     onTap: () => runBackup(context, store)),
                 _row(
                     Icons.event_repeat_rounded,

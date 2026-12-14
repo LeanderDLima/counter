@@ -280,7 +280,7 @@ class _CardViewState extends State<CardView> {
                           )),
                     ),
                     const SizedBox(height: 12),
-                    BarcodeView(
+                    _tapFull(c, BarcodeView(
                       code: c.code,
                       format: c.format,
                       height: _big ? 140 : 96,
@@ -291,7 +291,7 @@ class _CardViewState extends State<CardView> {
                       ink: codeInkOf(c),
                       paper: codePaperOf(c),
                       onNumberTap: () => showCashierNumber(context, c.code, codeInkOf(c), codePaperOf(c)),
-                    ),
+                    )),
                     FieldsPanel(store: store, card: c, onlyBig: true),
                   ],
                   if (alert != null) ...[
@@ -309,12 +309,7 @@ class _CardViewState extends State<CardView> {
                   ],
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(
-                        child: SoftButton(
-                            label: 'Full',
-                            onPressed: () => openFullCode(context, store, c))),
                     if (c.type != 'ticket') ...[
-                      const SizedBox(width: 8),
                       Expanded(
                           child: SoftButton(
                               label: 'Flip',
@@ -322,8 +317,8 @@ class _CardViewState extends State<CardView> {
                                 buzz('click');
                                 setState(() => _flipped = !_flipped);
                               })),
+                      const SizedBox(width: 8),
                     ],
-                    const SizedBox(width: 8),
                     Expanded(
                         child: SoftButton(
                             label: 'Copy',
@@ -943,6 +938,16 @@ class _CardViewState extends State<CardView> {
   }
 
   // ---------- ticket stub (like the design) ----------
+  /// Tap the code itself to show it full screen (there's no Full button any more).
+  Widget _tapFull(CardItem c, Widget code) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          buzz('tick');
+          openFullCode(context, store, c);
+        },
+        child: code,
+      );
+
   Widget _stub(CardItem c) {
     final fg = faceInk(c);
     final w = c.date('when');
@@ -1041,7 +1046,7 @@ class _CardViewState extends State<CardView> {
                   ? Row(children: [
                       SizedBox(
                         width: 132,
-                        child: BarcodeView(
+                        child: _tapFull(c, BarcodeView(
                           code: c.code,
                           format: c.format,
                           height: 60,
@@ -1050,7 +1055,7 @@ class _CardViewState extends State<CardView> {
                           ink: ink,
                           paper: paper,
                           hideNumber: true,
-                        ),
+                        )),
                       ),
                       const SizedBox(width: 10),
                       Expanded(child: info),
@@ -1058,7 +1063,7 @@ class _CardViewState extends State<CardView> {
                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       info,
                       const SizedBox(height: 10),
-                      BarcodeView(
+                      _tapFull(c, BarcodeView(
                         code: c.code,
                         format: c.format,
                         height: _big ? 120 : 80,
@@ -1066,7 +1071,7 @@ class _CardViewState extends State<CardView> {
                         ink: ink,
                         paper: paper,
                         hideNumber: store.flag('hideNumbers'),
-                      ),
+                      )),
                     ]),
         ),
       ]),

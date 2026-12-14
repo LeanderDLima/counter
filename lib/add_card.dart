@@ -835,7 +835,7 @@ class _AddCardPageState extends State<AddCardPage> {
 
   /// The real card layout (tag, icon, name) without the stickers, so you place
   /// them around what's actually there.
-  Widget _boardFace(CardItem c) {
+  Widget _boardFace(CardItem c, {bool decor = false}) {
     // laid out exactly like the card page (and a ticket's top), at the same
     // size, so where you drop a sticker is where it stays
     final fg = faceInk(c);
@@ -845,7 +845,7 @@ class _AddCardPageState extends State<AddCardPage> {
         card: c,
         store: store,
         radius: 18,
-        decor: false,
+        decor: decor,
         animate: false,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -872,7 +872,7 @@ class _AddCardPageState extends State<AddCardPage> {
       card: c,
       store: store,
       radius: 18,
-      decor: false,
+      decor: decor,
       animate: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
@@ -909,23 +909,27 @@ class _AddCardPageState extends State<AddCardPage> {
 
   /// The preview in the same shape as the real card, so stickers land where
   /// they will on the card page.
-  Widget _shapedPreview(CardItem c) => Center(
-        child: SizedBox(
-          height: c.type == 'ticket' ? 112 : 140,
-          child: AspectRatio(
-            aspectRatio: _aspectOf(c),
-            // the real card face, so what you make here is what the card shows
-            child: c.type == 'ticket'
-                ? _miniFace(c, fill: true)
-                : CardFace(
-                    card: c,
-                    store: store,
-                    shadow: false,
-                    label: 'PREVIEW · ${typeOf(c.type).label}',
-                  ),
+  /// It's the drag board's face, built at the board's full size and shrunk, so
+  /// the name, logo and stickers keep the same proportions in both places.
+  Widget _shapedPreview(CardItem c) {
+    final w = MediaQuery.of(context).size.width - 32;
+    return Center(
+      child: SizedBox(
+        height: c.type == 'ticket' ? 112 : 140,
+        child: AspectRatio(
+          aspectRatio: _aspectOf(c),
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: w,
+              height: w / _aspectOf(c),
+              child: _boardFace(c, decor: true),
+            ),
           ),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _miniFace(CardItem c, {bool fill = false}) {
     final fg = faceInk(c);
@@ -1047,10 +1051,10 @@ class _AddCardPageState extends State<AddCardPage> {
                 ? 'Pick a type, then the scanner opens.'
                 : 'Each type gets its own screen and its own fields.',
             style: ui(15, color: Pal.muted)),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         if (!_editing) _quickAdd(),
         if (!_editing) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Pressable(
             onTap: () async {
               final nav = Navigator.of(context);
@@ -1058,7 +1062,7 @@ class _AddCardPageState extends State<AddCardPage> {
               await openBulkAdd(nav.context, store);
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: Pal.panel,
                 borderRadius: BorderRadius.circular(18),
@@ -1078,26 +1082,36 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           ),
         ],
-        const SizedBox(height: 18),
-        GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          mainAxisSpacing: 14,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.62,
-          children: [
-            for (var i = 0; i < cardTypes.length; i++)
-              _TypeTile(
-                t: cardTypes[i],
-                selected: _type == cardTypes[i].id,
-                accent: store.tint,
-                index: i,
-                motion: store.flag('motion'),
-                onTap: () => _pickType(cardTypes[i].id),
-              ),
-          ],
-        ),
+        const SizedBox(height: 14),
+        // tiles sized to their content, not a fixed tall ratio, so more of the six fit on screen
+        LayoutBuilder(builder: (context, box) {
+          final w = (box.maxWidth - 12) / 2;
+          final art = (w * 0.68).clamp(104.0, 132.0);
+          final ts = MediaQuery.textScalerOf(context).scale(1);
+          final extent = art + 10 + ts * (3 * 19 + 4 + 2 * 19) + 6;
+          return GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 16,
+              crossAxisSpacing: 12,
+              mainAxisExtent: extent,
+            ),
+            children: [
+              for (var i = 0; i < cardTypes.length; i++)
+                _TypeTile(
+                  t: cardTypes[i],
+                  selected: _type == cardTypes[i].id,
+                  accent: store.tint,
+                  index: i,
+                  motion: store.flag('motion'),
+                  artHeight: art,
+                  onTap: () => _pickType(cardTypes[i].id),
+                ),
+            ],
+          );
+        }),
       ],
     );
   }
@@ -2321,10 +2335,9 @@ class _AddCardPageState extends State<AddCardPage> {
 
   /// Editions you've earned, and the rest with how many shows they need.
   Widget _editionPicker() {
-    final total = totalShows(store);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _swatches(
-        store.flag('unlockEditions') ? 'EDITION · THE SHINE · $total SHOWN' : 'EDITION · THE SHINE',
+        'EDITION · THE SHINE',
         cardEditions,
         _edition,
         (v) => setState(() => _edition = v),
@@ -2514,7 +2527,9 @@ class _TypeTile extends StatefulWidget {
     required this.index,
     required this.motion,
     required this.onTap,
+    this.artHeight = 120,
   });
+  final double artHeight;
   final CardType t;
   final bool selected;
   final Color accent;
@@ -2564,7 +2579,8 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  SizedBox(
+                    height: widget.artHeight,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 220),
                       width: double.infinity,
@@ -2577,7 +2593,7 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
                       ),
                       child: Center(
                         child: PixelArt(t.art,
-                            size: 96,
+                            size: math.min(96.0, widget.artHeight - 10),
                             ink: Pal.ink,
                             accent: widget.accent,
                             reveal: v),

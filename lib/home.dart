@@ -533,8 +533,15 @@ class _StatusStripState extends State<StatusStrip> {
     return Row(children: [
       Tag(kDev ? 'COUNTER DEV' : 'COUNTER', color: s.tint),
       const SizedBox(width: 8),
-      Text('${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}',
+      Text(
+          clock24
+              ? '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}'
+              : '${_now.hour % 12 == 0 ? 12 : _now.hour % 12}:${two(_now.minute)}:${two(_now.second)}',
           style: mono(20, color: Pal.ink)),
+      if (!clock24) ...[
+        const SizedBox(width: 4),
+        Text(_now.hour < 12 ? 'AM' : 'PM', style: pixel(9, color: Pal.muted)),
+      ],
       const SizedBox(width: 10),
       AnimatedOpacity(
         opacity: _blink ? 1 : 0.2,
