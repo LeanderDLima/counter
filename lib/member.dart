@@ -639,6 +639,37 @@ class MemberCardHolder extends StatefulWidget {
 class _MemberCardHolderState extends State<MemberCardHolder> {
   bool _back = false;
 
+  // scrolled out of sight: no tilt sensor, no animations
+  bool _seen = true;
+  ScrollPosition? _pos;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final p = Scrollable.maybeOf(context)?.position;
+    if (!identical(p, _pos)) {
+      _pos?.removeListener(_check);
+      _pos = p?..addListener(_check);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  void _check() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    final view = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (box is! RenderBox || view is! RenderBox || !box.attached || !view.attached || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero, ancestor: view).dy;
+    final seen = top + box.size.height > 0 && top < view.size.height;
+    if (seen != _seen) setState(() => _seen = seen);
+  }
+
+  @override
+  void dispose() {
+    _pos?.removeListener(_check);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.store;
@@ -646,7 +677,7 @@ class _MemberCardHolderState extends State<MemberCardHolder> {
     final item = memberItem(s, look);
     final tilt = s.flag('tilt') && s.flag('motion');
     final scratching = _back && (look['back'] ?? 'engrave') == 'scratch';
-    return GestureDetector(
+    return TickerMode(enabled: _seen, child: GestureDetector(
       onDoubleTap: () {
         buzz('click');
         setState(() => _back = !_back);
@@ -690,7 +721,7 @@ class _MemberCardHolderState extends State<MemberCardHolder> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

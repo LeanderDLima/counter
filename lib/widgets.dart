@@ -1813,7 +1813,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
     if (!widget.enabled || !_onTop || _life != AppLifecycleState.resumed || _sub != null) return;
     if (!(_tabOn?.value ?? true)) return;
     try {
-      _sub = accelerometerEventStream(samplingPeriod: const Duration(milliseconds: 66))
+      _sub = accelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
           .listen((e) {
         _bx ??= e.x;
         _by ??= e.y;
@@ -1823,7 +1823,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
         if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
         if (Perf.saver.value || _dragging) return;
         // ignore sensor noise; a real move starts the glide
-        final dead = Perf.idle.value ? 0.03 : 0.015; // hand shake doesn't count
+        final dead = Perf.idle.value ? 0.02 : 0.006;
         if ((tx - _tx).abs() > dead || (ty - _ty).abs() > dead) {
           _tx = tx;
           _ty = ty;

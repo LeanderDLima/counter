@@ -19,7 +19,7 @@ building anything big.
 
 ## 2.3.0
 
-- Cooler phone: holo cards redraw their colour shift 30 times a second instead of up to 120 (looks the same), the card tilt reads the motion sensor less often and ignores hand shake, and Real glass blur now starts off (turn it on in Settings if you want it).
+- Cooler phone: holo cards redraw their colour shift 30 times a second instead of up to 120 (looks the same), the member card in Settings stops tilting and animating when it's scrolled out of sight, and Real glass blur now starts off (turn it on in Settings if you want it).
 - The full-screen code background has no sweeping shine any more, and more contrast: a darker base with richer colour and deeper shadows.
 - Credits: Alwin joins the testers.
 - New card: the six types are tidier panels, each with its icon, name and a few words that never get cut off. They rise in one after another, and the icons breathe gently, each slightly out of step. The one you pick lights up in your colour.
