@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as dui;
@@ -58,7 +59,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
     super.initState();
     if (widget.store.flag('motion') && !Perf.saver.value) _swell.forward();
     Perf.calmChanges.addListener(_sync);
-    _sync();
+    _poke();
     _loadPicture();
     setCounterScreen(bright: true, awake: true);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -120,15 +121,30 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
 
   // drift only while someone's looking: it rests after 10 s without a touch,
   // in battery saver, and with Animations off
+  // the background keeps moving for 20 s after the last touch here (the rest
+  // of the app rests after 10), then holds still until you touch again
+  Timer? _idle;
+  bool _resting = false;
+  void _poke() {
+    _resting = false;
+    _idle?.cancel();
+    _idle = Timer(const Duration(seconds: 20), () {
+      _resting = true;
+      _sync();
+    });
+    _sync();
+  }
+
   void _sync() {
     if (!mounted) return;
-    final run = widget.store.flag('motion') && !Perf.calm;
+    final run = widget.store.flag('motion') && !Perf.saver.value && !_resting;
     if (run && !_drift.isAnimating) _drift.repeat();
     if (!run && _drift.isAnimating) _drift.stop();
   }
 
   @override
   void dispose() {
+    _idle?.cancel();
     Perf.calmChanges.removeListener(_sync);
     _drift.dispose();
     _swell.dispose();
@@ -147,7 +163,9 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
     final paper = codePaperOf(c);
     final ink = codeInkOf(c);
     final size = MediaQuery.of(context).size;
-    return GestureDetector(
+    return Listener(
+      onPointerDown: (_) => _poke(),
+      child: GestureDetector(
       onTap: () => Navigator.of(context).pop(),
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -274,6 +292,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
             ),
           ),
         ]),
+      ),
       ),
     );
   }
