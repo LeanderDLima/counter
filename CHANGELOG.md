@@ -19,6 +19,7 @@ building anything big.
 
 ## 2.3.0
 
+- Smooth wallet scrolling: each card in the stack is drawn once as a picture and then just moved, so detailed cards (carbon, dots, grids, stickers) no longer slow it down. A new picture is taken whenever a card changes; opening a card shows the live one.
 - Cooler phone: holo cards redraw their colour shift 30 times a second instead of up to 120 (looks the same), the member card in Settings stops tilting and animating when it's scrolled out of sight, and Real glass blur now starts off (turn it on in Settings if you want it).
 - The full-screen code background has no sweeping shine any more, and more contrast: a darker base with richer colour and deeper shadows.
 - Credits: Alwin joins the testers.

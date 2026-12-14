@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1651,14 +1652,19 @@ class _WalletStackState extends State<_WalletStack> {
                       BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, -6)),
                     ],
                   ),
-                  child: CardFace(
-                    card: cards[i],
-                    store: store,
-                    showIcon: false,
-                    animate: false,
-                    shadow: false,
-                    // a tucked-in card only shows its top edge, so name it there
-                    label: i < last ? cards[i].name.toUpperCase() : null,
+                  // the shadow stays live outside; the face itself is the picture
+                  child: _StillCard(
+                    // a new picture whenever anything about the card changes
+                    key: ValueKey('${cards[i].id}|${i < last}|${jsonEncode(cards[i].toJson()).hashCode}'),
+                    child: CardFace(
+                      card: cards[i],
+                      store: store,
+                      showIcon: false,
+                      animate: false,
+                      shadow: false,
+                      // a tucked-in card only shows its top edge, so name it there
+                      label: i < last ? cards[i].name.toUpperCase() : null,
+                    ),
                   ),
                 ),
               )),
@@ -1692,4 +1698,50 @@ class _WalletStackState extends State<_WalletStack> {
       child: Opacity(opacity: (1 - t).clamp(0.0, 1.0), child: child),
     );
   }
+}
+
+
+/// A wallet card drawn once into a picture and then just moved around, so
+/// scrolling costs almost nothing however detailed the cards are. Opening a
+/// card shows the live one. The picture is taken again shortly after it
+/// appears (so pictures and logos that load a moment later are in it) and
+/// whenever the card changes (its key changes).
+class _StillCard extends StatefulWidget {
+  const _StillCard({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_StillCard> createState() => _StillCardState();
+}
+
+class _StillCardState extends State<_StillCard> {
+  final _snap = SnapshotController(allowSnapshotting: true);
+  final _timers = <Timer>[];
+
+  @override
+  void initState() {
+    super.initState();
+    for (final ms in const [400, 1500]) {
+      _timers.add(Timer(Duration(milliseconds: ms), () {
+        if (mounted) _snap.clear();
+      }));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _snap.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SnapshotWidget(
+        controller: _snap,
+        mode: SnapshotMode.permissive,
+        autoresize: true,
+        child: widget.child,
+      );
 }
