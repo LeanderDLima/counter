@@ -1531,7 +1531,7 @@ class _GridTile extends StatelessWidget {
 }
 
 /// STACK mode: your cards stacked like a wallet. Tap one to pull it out.
-class _WalletStack extends StatelessWidget {
+class _WalletStack extends StatefulWidget {
   const _WalletStack(
       {required this.store, required this.cards, required this.onOpen, required this.onLongPress});
   final Store store;
@@ -1540,10 +1540,90 @@ class _WalletStack extends StatelessWidget {
   final ValueChanged<CardItem> onLongPress;
 
   @override
+  State<_WalletStack> createState() => _WalletStackState();
+}
+
+/// The wallet. When it's taller than the screen, scrolling flicks through it
+/// like a deck: a card reaching the top lifts, tips back and tucks under, and
+/// the scroll settles on a card with a tick. A wallet that fits stays still.
+class _WalletStackState extends State<_WalletStack> {
+  static const _peek = 62.0;
+  ScrollPosition? _pos;
+  int _lastIdx = -1;
+  bool _snapping = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final p = Scrollable.maybeOf(context)?.position;
+    if (p != _pos) {
+      _pos?.removeListener(_onScroll);
+      _pos?.isScrollingNotifier.removeListener(_onSettle);
+      _pos = p;
+      _pos?.addListener(_onScroll);
+      _pos?.isScrollingNotifier.addListener(_onSettle);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pos?.removeListener(_onScroll);
+    _pos?.isScrollingNotifier.removeListener(_onSettle);
+    super.dispose();
+  }
+
+  /// Where the stack's top sits in the viewport (negative once scrolled past).
+  double? _top() {
+    final me = context.findRenderObject() as RenderBox?;
+    final vp = _pos?.context.notificationContext?.findRenderObject() as RenderBox?;
+    if (me == null || vp == null || !me.attached || !vp.attached) return null;
+    return me.localToGlobal(Offset.zero, ancestor: vp).dy;
+  }
+
+  bool get _overflows {
+    final p = _pos;
+    final me = context.findRenderObject() as RenderBox?;
+    return p != null && me != null && me.hasSize && me.size.height > p.viewportDimension;
+  }
+
+  void _onScroll() {
+    if (!mounted || !_overflows) return;
+    final top = _top();
+    if (top == null) return;
+    final idx = (-top / _peek).floor();
+    if (idx != _lastIdx && idx >= 0 && idx < widget.cards.length) {
+      if (_lastIdx != -1) buzz('tick');
+      _lastIdx = idx;
+    }
+    setState(() {});
+  }
+
+  // when the finger lets go and the scroll comes to rest, settle on a card
+  void _onSettle() {
+    final p = _pos;
+    if (p == null || p.isScrollingNotifier.value || _snapping || !_overflows) return;
+    final top = _top();
+    if (top == null || top >= 0) return;
+    final passed = -top / _peek;
+    final into = passed - passed.floorToDouble();
+    if (into < 0.02 || into > 0.98) return;
+    final delta = (into < 0.5 ? -into : 1 - into) * _peek;
+    final target = (p.pixels + delta).clamp(p.minScrollExtent, p.maxScrollExtent);
+    _snapping = true;
+    p.animateTo(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic).whenComplete(() {
+      _snapping = false;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final cards = widget.cards;
+    final store = widget.store;
+    final motion = store.flag('motion');
+    final top = motion && _overflows ? _top() : null;
     // the same face as the card page, minus the logo (that's for when you open it)
     return LayoutBuilder(builder: (context, box) {
-      final h = box.maxWidth / 1.586, peek = 62.0;
+      final h = box.maxWidth / 1.586, peek = _peek;
       final last = cards.length - 1;
       return SizedBox(
         height: cards.isEmpty ? 0 : peek * last + h,
@@ -1554,9 +1634,9 @@ class _WalletStack extends StatelessWidget {
               right: 0,
               top: peek * i,
               height: h,
-              child: Pressable(
-                onTap: () => onOpen(cards[i]),
-                onLongPress: () => onLongPress(cards[i]),
+              child: _tuck(i, top, peek, h, last, Pressable(
+                onTap: () => widget.onOpen(cards[i]),
+                onLongPress: () => widget.onLongPress(cards[i]),
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(cornerOf(cards[i], 16)),
@@ -1574,10 +1654,30 @@ class _WalletStack extends StatelessWidget {
                     label: i < last ? cards[i].name.toUpperCase() : null,
                   ),
                 ),
-              ),
+              )),
             ),
         ])),
       );
     });
+  }
+
+  /// A card that has reached the top of the screen stays nearly in place,
+  /// tips back from its top edge, shrinks a touch and fades as the next one
+  /// slides over it.
+  Widget _tuck(int i, double? stackTop, double peek, double h, int last, Widget child) {
+    if (stackTop == null || i == last) return child;
+    final cardTop = stackTop + peek * i;
+    if (cardTop >= 0) return child;
+    final t = (-cardTop / (peek * 1.6)).clamp(0.0, 1.0);
+    if (t >= 1) return const SizedBox.shrink();
+    return Transform(
+      alignment: Alignment.topCenter,
+      transform: Matrix4.identity()
+        ..translate(0.0, -cardTop * 0.9)
+        ..setEntry(3, 2, 0.0015)
+        ..rotateX(-0.6 * t)
+        ..multiply(Matrix4.diagonal3Values(1 - 0.08 * t, 1 - 0.08 * t, 1)),
+      child: Opacity(opacity: (1 - t).clamp(0.0, 1.0), child: child),
+    );
   }
 }
