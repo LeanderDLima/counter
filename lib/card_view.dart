@@ -158,6 +158,16 @@ class _CardViewState extends State<CardView> {
     super.dispose();
   }
 
+  /// Everything that decides how the card looks. When an edit changes it, the
+  /// card on this page is built from scratch, so nothing old lingers until
+  /// the app restarts.
+  /// Counters (stamps, points, balance…) are left out, so a +1 doesn't reset the tilt.
+  String _lookSig(CardItem c) {
+    const counters = {'stamps', 'redeemed', 'points', 'balance', 'spends', 'history', 'dimAsked', 'stampLog'};
+    final look = {for (final e in c.data.entries) if (!counters.contains(e.key)) e.key: e.value};
+    return '${c.name}|${c.code}|${c.format}|${c.color}|${c.color2}|${look.toString().hashCode}';
+  }
+
   void _tapFeedback() {
     haptic(store.flag('haptics'));
     sfx('tap');
@@ -245,7 +255,10 @@ class _CardViewState extends State<CardView> {
                 children: [
                   if (c.type == 'ticket')
                     TiltCard(
+                        // a fresh card after an edit, not the old one's cached layers
+                        key: ValueKey('look-${_lookSig(c)}'),
                         enabled: store.flag('tilt') && store.flag('motion'),
+                        card: c,
                         radius: cornerOf(c, 26),
                         edge: c.main,
                         depth: 6,
@@ -258,7 +271,10 @@ class _CardViewState extends State<CardView> {
                         setState(() => _flipped = !_flipped);
                       },
                       child: TiltCard(
+                          // a fresh card after an edit, not the old one's cached layers
+                          key: ValueKey('look-${_lookSig(c)}'),
                           enabled: store.flag('tilt') && store.flag('motion'),
+                          card: c,
                           radius: cornerOf(c, 16),
                           edge: c.main,
                           child: TweenAnimationBuilder<double>(
@@ -280,7 +296,7 @@ class _CardViewState extends State<CardView> {
                           )),
                     ),
                     const SizedBox(height: 12),
-                    BarcodeView(
+                    _tapFull(c, BarcodeView(
                       code: c.code,
                       format: c.format,
                       height: _big ? 140 : 96,
@@ -291,7 +307,7 @@ class _CardViewState extends State<CardView> {
                       ink: codeInkOf(c),
                       paper: codePaperOf(c),
                       onNumberTap: () => showCashierNumber(context, c.code, codeInkOf(c), codePaperOf(c)),
-                    ),
+                    )),
                     FieldsPanel(store: store, card: c, onlyBig: true),
                   ],
                   if (alert != null) ...[
@@ -309,12 +325,7 @@ class _CardViewState extends State<CardView> {
                   ],
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(
-                        child: SoftButton(
-                            label: 'Full',
-                            onPressed: () => openFullCode(context, store, c))),
                     if (c.type != 'ticket') ...[
-                      const SizedBox(width: 8),
                       Expanded(
                           child: SoftButton(
                               label: 'Flip',
@@ -322,8 +333,8 @@ class _CardViewState extends State<CardView> {
                                 buzz('click');
                                 setState(() => _flipped = !_flipped);
                               })),
+                      const SizedBox(width: 8),
                     ],
-                    const SizedBox(width: 8),
                     Expanded(
                         child: SoftButton(
                             label: 'Copy',
@@ -332,13 +343,30 @@ class _CardViewState extends State<CardView> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text('NUMBER COPIED')));
                             })),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: SoftButton(
-                            label: 'Edit',
-                            onPressed: () =>
-                                openAddCard(context, store, editing: c))),
+                    // a ticket in the scrapbook is kept as it was, for good
+                    if (!c.isPast) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: SoftButton(
+                              label: 'Edit',
+                              onPressed: () =>
+                                  openAddCard(context, store, editing: c))),
+                    ],
                   ]),
+                  if (c.type == 'ticket') ...[
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      Icon(c.isPast ? Icons.lock_rounded : Icons.lock_clock_outlined, size: 14, color: Pal.muted),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                            c.isPast
+                                ? 'IN YOUR SCRAPBOOK · KEPT AS IT WAS, CAN\'T BE EDITED'
+                                : 'GOES INTO YOUR SCRAPBOOK ${CardItem.archiveHours}H AFTER IT STARTS. AFTER THAT IT CAN\'T BE EDITED, SO ADD WHAT YOU WANT TO REMEMBER NOW',
+                            style: pixel(8, color: Pal.muted)),
+                      ),
+                    ]),
+                  ],
                   const SizedBox(height: 14),
                   ..._typePanels(c),
                   FieldsPanel(store: store, card: c),
@@ -630,11 +658,14 @@ class _CardViewState extends State<CardView> {
   Widget _stamps(CardItem c) {
     final s = c.n('stamps').toInt();
     final total = c.n('total', 10).toInt().clamp(1, 30);
+    final rewardOn = c.data['rewardOn'] != false;
     final ready = s >= total;
     final reward = c.s('reward', 'Free reward');
+    final ends = c.date('stampsExpire');
+    final terms = c.s('stampTerms').trim();
     return Panel(
       tag: 'S-01',
-      title: 'STAMP CARD · ${reward.toUpperCase()}',
+      title: rewardOn ? 'STAMP CARD · ${reward.toUpperCase()}' : 'STAMP CARD',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         StampBookFrame(
           child: StampPass(
@@ -644,23 +675,40 @@ class _CardViewState extends State<CardView> {
             color: c.main,
             design: stampOf(c.n('stampDesign').toInt()),
             motion: store.flag('motion'),
+            chest: rewardOn,
           ),
         ),
         const SizedBox(height: 16),
-        Text(ready ? 'REWARD READY' : 'FREE IN ${total - s}',
+        Text(
+            !rewardOn
+                ? (ready ? 'CARD FULL' : '$s OF $total')
+                : ready
+                    ? 'REWARD READY'
+                    : 'FREE IN ${total - s}',
             style: mono(44, color: ready ? c.main : Colors.white)),
         Text(
-            '$s OF $total STAMPS · REDEEMED ${c.n('redeemed').toInt()} TIME${c.n('redeemed').toInt() == 1 ? '' : 'S'}',
+            rewardOn
+                ? '$s OF $total STAMPS · REDEEMED ${c.n('redeemed').toInt()} TIME${c.n('redeemed').toInt() == 1 ? '' : 'S'}'
+                : 'STAMPS · NO REWARD ON THIS CARD',
             style: pixel(9, color: Pal.muted)),
+        if (ends != null || terms.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+              [
+                if (ends != null) 'STAMPS EXPIRE ${dateLabel(ends).toUpperCase()}',
+                if (terms.isNotEmpty) terms.toUpperCase(),
+              ].join(' · '),
+              style: pixel(8, color: ends != null && ends.isBefore(DateTime.now()) ? Pal.warn : Pal.faint)),
+        ],
         const SizedBox(height: 16),
         if (ready)
           BigButton(
-            label: 'Redeem: $reward',
+            label: rewardOn ? 'Redeem: $reward' : 'Start a new card',
             color: c.main,
             height: 56,
             onPressed: () {
               buzz('heavy');
-              sfx('chest');
+              if (rewardOn) sfx('chest');
               store.update(c, (x) {
                 x.data['stamps'] = 0;
                 x.data['redeemed'] = x.n('redeemed').toInt() + 1;
@@ -943,8 +991,18 @@ class _CardViewState extends State<CardView> {
   }
 
   // ---------- ticket stub (like the design) ----------
+  /// Tap the code itself to show it full screen (there's no Full button any more).
+  Widget _tapFull(CardItem c, Widget code) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          buzz('tick');
+          openFullCode(context, store, c);
+        },
+        child: code,
+      );
+
   Widget _stub(CardItem c) {
-    final fg = faceInk(c);
+    final fg = subInk(c);
     final w = c.date('when');
     final admit = c.n('admit').toInt();
     final ink = codeInkOf(c), paper = codePaperOf(c);
@@ -1002,7 +1060,7 @@ class _CardViewState extends State<CardView> {
                   const SizedBox(width: 12),
                   Align(
                     alignment: Alignment.topRight,
-                    child: ticketIcon(c, 72, fg),
+                    child: showsLogo(c) ? ticketIcon(c, 72, fg) : const SizedBox.shrink(),
                   ),
                 ]),
               ),
@@ -1041,7 +1099,7 @@ class _CardViewState extends State<CardView> {
                   ? Row(children: [
                       SizedBox(
                         width: 132,
-                        child: BarcodeView(
+                        child: _tapFull(c, BarcodeView(
                           code: c.code,
                           format: c.format,
                           height: 60,
@@ -1050,7 +1108,7 @@ class _CardViewState extends State<CardView> {
                           ink: ink,
                           paper: paper,
                           hideNumber: true,
-                        ),
+                        )),
                       ),
                       const SizedBox(width: 10),
                       Expanded(child: info),
@@ -1058,7 +1116,7 @@ class _CardViewState extends State<CardView> {
                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       info,
                       const SizedBox(height: 10),
-                      BarcodeView(
+                      _tapFull(c, BarcodeView(
                         code: c.code,
                         format: c.format,
                         height: _big ? 120 : 80,
@@ -1066,7 +1124,7 @@ class _CardViewState extends State<CardView> {
                         ink: ink,
                         paper: paper,
                         hideNumber: store.flag('hideNumbers'),
-                      ),
+                      )),
                     ]),
         ),
       ]),
@@ -1188,10 +1246,12 @@ class _CardViewState extends State<CardView> {
     return Panel(
       tag: 'D-01',
       title: 'DETAILS',
-      trailing: GestureDetector(
-        onTap: () => openAddCard(context, store, editing: c),
-        child: Text('TAP TO EDIT', style: pixel(9, color: c.main)),
-      ),
+      trailing: c.isPast
+          ? Text('KEPT', style: pixel(9, color: Pal.muted))
+          : GestureDetector(
+              onTap: () => openAddCard(context, store, editing: c),
+              child: Text('TAP TO EDIT', style: pixel(9, color: c.main)),
+            ),
       child: Column(children: [
         for (final r in rows)
           Container(
@@ -1589,6 +1649,7 @@ class StampPass extends StatelessWidget {
     required this.color,
     required this.design,
     this.motion = true,
+    this.chest = true,
   });
   final int stamps;
   final int total;
@@ -1596,6 +1657,9 @@ class StampPass extends StatelessWidget {
   final Color color;
   final StampDesign design;
   final bool motion;
+
+  /// The reward chest at the end; off when the card has no reward.
+  final bool chest;
 
   @override
   Widget build(BuildContext context) {
@@ -1642,13 +1706,15 @@ class StampPass extends StatelessWidget {
             ),
           ),
       ],
-      const SizedBox(height: 14),
-      _Chest(
-        ready: stamps >= total,
-        redeemed: redeemed,
-        color: color,
-        motion: motion,
-      ),
+      if (chest) ...[
+        const SizedBox(height: 14),
+        _Chest(
+          ready: stamps >= total,
+          redeemed: redeemed,
+          color: color,
+          motion: motion,
+        ),
+      ],
     ]);
   }
 }
@@ -1798,11 +1864,12 @@ class _ChestState extends State<_Chest> with TickerProviderStateMixin {
               ),
             Transform.rotate(
               angle: wiggle,
-              child: PixelArt(
-                bursting ? chestOpen : chestClosed,
-                size: 96,
-                ink: widget.ready || bursting ? Pal.ink : Pal.faint,
-                accent: widget.ready || bursting ? c : Pal.line,
+              child: SizedBox(
+                width: 110,
+                height: 99,
+                child: CustomPaint(
+                  painter: _ChestArt(open: bursting, lit: widget.ready || bursting, color: c),
+                ),
               ),
             ),
           ]),
@@ -1810,6 +1877,90 @@ class _ChestState extends State<_Chest> with TickerProviderStateMixin {
       },
     );
   }
+}
+
+const _chestShut = [
+  '....................',
+  '....oooooooooooo....',
+  '...oWWWWWWWWWWWWo...',
+  '..oWwwwwwwwwwwwwwo..',
+  '.oWwwwwwwwwwwwwwwwo.',
+  '.obbbbbbbbbbbbbbbbo.',
+  '.oBBBBBBBggBBBBBBBo.',
+  '.ooooooooGGoooooooo.',
+  '.oWbWWWWgkkgWWWWbWo.',
+  '.owbwwwwgkkgwwwwbwo.',
+  '.owbwwwwwggwwwwwbwo.',
+  '.owbwwwwwwwwwwwwbwo.',
+  '.obbbbbbbbbbbbbbbbo.',
+  '.oBBBBBBBBBBBBBBBBo.',
+  '.owbwwwwwwwwwwwwbwo.',
+  '.oooooooooooooooooo.',
+  '..ssssssssssssssss..',
+  '....................',
+];
+const _chestOpen = [
+  '..oooooooooooooooo..',
+  '.oWWWWWWWWWWWWWWWWo.',
+  '.owbwwwwwwwwwwwwbwo.',
+  '.obbbbbbbbbbbbbbbbo.',
+  '.oooooooooooooooooo.',
+  '...G....Y.....G.....',
+  '.....Y.....G....Y...',
+  '.oGGgGGGgGGGGgGGGGo.',
+  '.oWbgGgggGGgggGgbWo.',
+  '.owbwwwwgkkgwwwwbwo.',
+  '.owbwwwwwggwwwwwbwo.',
+  '.owbwwwwwwwwwwwwbwo.',
+  '.obbbbbbbbbbbbbbbbo.',
+  '.oBBBBBBBBBBBBBBBBo.',
+  '.owbwwwwwwwwwwwwbwo.',
+  '.oooooooooooooooooo.',
+  '..ssssssssssssssss..',
+  '....................',
+];
+
+/// A proper pixel treasure chest: wood in the card's colour, iron bands, a
+/// gold lock, a shadow underneath; coins and sparkles when it opens. Faded
+/// until the reward is ready.
+class _ChestArt extends CustomPainter {
+  _ChestArt({required this.open, required this.lit, required this.color});
+  final bool open;
+  final bool lit;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = open ? _chestOpen : _chestShut;
+    final px = math.min(size.width / 20, size.height / 18);
+    final ox = (size.width - px * 20) / 2, oy = (size.height - px * 18) / 2;
+    final wood = Color.lerp(const Color(0xFF8A5A34), color, 0.35)!;
+    Color tone(Color c) => lit ? c : Color.lerp(c, const Color(0xFF2A2830), 0.62)!;
+    final pal = <String, Color>{
+      'o': const Color(0xFF17120E),
+      'w': tone(wood),
+      'W': tone(Color.lerp(wood, Colors.white, 0.28)!),
+      'b': tone(const Color(0xFF4A4752)),
+      'B': tone(const Color(0xFF9A96A0)),
+      'g': tone(const Color(0xFFE8B03C)),
+      'G': tone(const Color(0xFFFFE08A)),
+      'Y': tone(const Color(0xFFFFF6C8)),
+      'k': const Color(0xFF17120E),
+      's': const Color(0x55000000),
+    };
+    final p = Paint()..isAntiAlias = false;
+    for (var y = 0; y < g.length; y++) {
+      for (var x = 0; x < 20; x++) {
+        final c = pal[g[y][x]];
+        if (c == null) continue;
+        p.color = c;
+        canvas.drawRect(Rect.fromLTWH(ox + x * px, oy + y * px, px + 0.5, px + 0.5), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChestArt old) => old.open != open || old.lit != lit || old.color != color;
 }
 
 class _BurstPainter extends CustomPainter {

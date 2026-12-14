@@ -655,6 +655,29 @@ class CounterLive : BroadcastReceiver() {
             PendingIntent.getBroadcast(ctx, NID, Intent(ctx, CounterLive::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+        // the COUNTER C on a rounded square in the ticket's colour
+        private fun badge(ctx: Context, color: Int): Icon {
+            val n = 96
+            val bmp = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+            val cv = android.graphics.Canvas(bmp)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = color
+            cv.drawRoundRect(android.graphics.RectF(0f, 0f, n.toFloat(), n.toFloat()), 22f, 22f, p)
+            val rows = listOf("..######..", ".########.", "###....###", "##........", "##........",
+                "##........", "##........", "###....###", ".########.", "..######..")
+            val px = 6f
+            val off = (n - 10 * px) / 2f
+            val lum = (0.299 * ((color shr 16) and 0xFF) + 0.587 * ((color shr 8) and 0xFF) + 0.114 * (color and 0xFF))
+            p.isAntiAlias = false
+            p.color = if (lum > 170) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
+            for ((y, row) in rows.withIndex()) {
+                for ((x, ch) in row.withIndex()) {
+                    if (ch == '#') cv.drawRect(off + x * px, off + y * px, off + (x + 1) * px, off + (y + 1) * px, p)
+                }
+            }
+            return Icon.createWithBitmap(bmp)
+        }
+
         private fun blend(a: Int, b: Int, t: Float): Int {
             fun ch(x: Int, sh: Int) = (x shr sh) and 0xFF
             fun mix(sh: Int) = (ch(a, sh) + (ch(b, sh) - ch(a, sh)) * t).toInt()
@@ -708,12 +731,12 @@ class CounterLive : BroadcastReceiver() {
             // short line: what's next and when. The rest goes in tidy lines when you expand it
             val head = label + " · " + hm(times[next])
             val detail = buildList {
-                if (after.isNotBlank()) add("Then   " + after)
-                if ("venue" in show && where.isNotEmpty()) add("Where  " + where)
-                if ("seats" in show && seats.isNotEmpty()) add("Seats  " + seats)
+                if (after.isNotBlank()) add("Then: " + after)
+                if ("seats" in show && seats.isNotEmpty()) add("Seats: " + seats)
             }
             b.setSmallIcon(R.drawable.ic_counter_live)
-                .setContentTitle(name)
+                // a little space so the countdown doesn't sit right against the name
+                .setContentTitle(name + "\u2003")
                 .setContentText(head)
                 .setSubText(if ("venue" in show && where.isNotEmpty()) where.substringBefore(" · ") else null)
                 // plain dark card like a normal Samsung banner: dark grey, white C in a dark circle
@@ -981,6 +1004,42 @@ def patch_icon():
         folder = os.path.join(res, "mipmap-" + d)
         os.makedirs(folder, exist_ok=True)
         open(os.path.join(folder, "ic_launcher.png"), "wb").write(png(px))
+    # Adaptive icon (Android 8+): red background + the pixel C as a vector. The
+    # phone then shapes it the same everywhere, so the lock screen shows the
+    # rounded icon too instead of a sharp square.
+    cell = 4.0
+    off = (108 - 12 * cell) / 2
+    path = ""
+    for y, row in enumerate(ICON):
+        for x, ch in enumerate(row):
+            if ch == "#":
+                path += "M%g,%gh%gv%gh-%gz" % (off + x * cell, off + y * cell, cell, cell, cell)
+    vec = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android" '
+        'android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'
+        '    <path android:fillColor="#FFFFFFFF" android:pathData="' + path + '" />\n'
+        "</vector>\n"
+    )
+    drawable = os.path.join(res, "drawable")
+    os.makedirs(drawable, exist_ok=True)
+    open(os.path.join(drawable, "ic_launcher_fg.xml"), "w").write(vec)
+    values = os.path.join(res, "values")
+    os.makedirs(values, exist_ok=True)
+    open(os.path.join(values, "ic_launcher_bg.xml"), "w").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+        '    <color name="ic_launcher_bg">#FFE5484D</color>\n</resources>\n'
+    )
+    anydpi = os.path.join(res, "mipmap-anydpi-v26")
+    os.makedirs(anydpi, exist_ok=True)
+    open(os.path.join(anydpi, "ic_launcher.xml"), "w").write(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@color/ic_launcher_bg" />\n'
+        '    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
+        '    <monochrome android:drawable="@drawable/ic_launcher_fg" />\n'
+        "</adaptive-icon>\n"
+    )
     print("icons written")
 
 

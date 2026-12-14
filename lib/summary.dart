@@ -12,6 +12,7 @@ String summaryOf(CardItem c) {
     case 'stamps':
       final s = c.n('stamps').toInt();
       final t = c.n('total', 10).toInt();
+      if (c.data['rewardOn'] == false) return s >= t ? '$s/$t · CARD FULL' : '$s/$t STAMPS';
       if (s >= t) return 'REWARD READY';
       return '$s/$t · FREE IN ${t - s}';
     case 'member':

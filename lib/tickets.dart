@@ -7,6 +7,7 @@ import 'card_view.dart';
 import 'pixel.dart';
 import 'calendar.dart';
 import 'faces.dart';
+import 'material.dart';
 import 'perf.dart';
 import 'seats.dart';
 import 'store.dart';
@@ -88,7 +89,7 @@ class _TicketsPageState extends State<TicketsPage> {
                 if (past.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(children: [
-                    Expanded(child: Text('FILED AWAY · ${past.length}', style: pixel(10, color: Pal.muted))),
+                    Expanded(child: Text('KEPT FOR GOOD · ${past.length}', style: pixel(10, color: Pal.muted))),
                     GestureDetector(
                       onTap: () => store.put('scrapbook', !store.flag('scrapbook')),
                       child: Text(store.flag('scrapbook') ? 'LIST' : 'SCRAPBOOK',
@@ -97,10 +98,26 @@ class _TicketsPageState extends State<TicketsPage> {
                   ]),
                   const SizedBox(height: 10),
                   if (store.flag('scrapbook'))
-                    Wrap(spacing: 10, runSpacing: 14, children: [
-                      for (var i = 0; i < past.length; i++)
-                        _MiniStub(store: store, c: past[i], tilt: (i % 3 - 1) * 0.04),
-                    ]),
+                    // a page of kraft paper with the stubs taped in
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Stack(children: [
+                        const Positioned.fill(child: ColoredBox(color: Color(0xFF2A2520))),
+                        const Positioned.fill(child: TextureLayer('grain')),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('NOTHING HERE CAN BE CHANGED · EACH ONE IS KEPT AS IT WAS',
+                                style: pixel(7, color: const Color(0xFFB9AE9C))),
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 14, runSpacing: 18, children: [
+                              for (var i = 0; i < past.length; i++)
+                                _MiniStub(store: store, c: past[i], tilt: (i % 3 - 1) * 0.04),
+                            ]),
+                          ]),
+                        ),
+                      ]),
+                    ),
                   if (!store.flag('scrapbook'))
                   for (final c in past)
                     Padding(
@@ -176,7 +193,7 @@ class _Stub extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = c.date('when');
     final d = w?.difference(DateTime.now());
-    final fg = onColor(c.main);
+    final fg = subInk(c);
     final big = d == null
         ? '--:--:--'
         : d.isNegative
@@ -191,13 +208,13 @@ class _Stub extends StatelessWidget {
       child: Column(children: [
         SizedBox(
           height: 150,
-          child: LiveGradient(
-            a: c.main,
-            b: c.second,
-            pattern: c.s('pattern', 'dots'),
-            dither: store.flag('dither'),
-            animate: store.flag('motion'),
-            borderRadius: 0,
+          // the card's own face: picture, finish, edition and stickers, same as everywhere else
+          child: CardSurface(
+            card: c,
+            store: store,
+            radius: 0,
+            // rounded on top like the stub, so a glass rim follows the corner
+            corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 24))),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(children: [
@@ -224,7 +241,7 @@ class _Stub extends StatelessWidget {
                     ],
                   ),
                 ),
-                ticketIcon(c, 64, fg),
+                if (showsLogo(c)) ticketIcon(c, 64, fg),
               ]),
             ),
           ),
@@ -276,7 +293,9 @@ class _Stub extends StatelessWidget {
 }
 
 
-/// A small kept stub for the scrapbook, slightly askew like it was taped in.
+/// A small kept stub for the scrapbook, slightly askew like it was taped in:
+/// halftone print on top, a perforated tear, grainy paper, a punched hole,
+/// a USED stamp and your note in pen.
 class _MiniStub extends StatelessWidget {
   const _MiniStub({required this.store, required this.c, required this.tilt});
   final Store store;
@@ -286,52 +305,115 @@ class _MiniStub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = c.date('when');
-    final fg = onColor(c.main);
+    final fg = subInk(c);
+    const paper = Color(0xFFFBF3E4);
+    const ink = Color(0xFF2B4C9B); // biro blue
+    const red = Color(0xFFC8423A);
+    final note = c.note.trim().split('\n').first;
+    final seats = seatListOf(c).isEmpty ? c.s('venue') : seatListOf(c).join(' ');
     return Transform.rotate(
       angle: tilt,
       child: Pressable(
         onTap: () => openCard(context, store, c),
         child: SizedBox(
-          width: (MediaQuery.of(context).size.width - 42) / 2,
-          height: 150,
+          width: (MediaQuery.of(context).size.width - 78) / 2,
+          height: 168,
           child: ClipPath(
             clipper: TicketClipper(notchY: 104, radius: cornerOf(c, 16), notch: 7),
             child: Column(children: [
               SizedBox(
                 height: 104,
-                child: LiveGradient(
-                  a: c.main,
-                  b: c.second,
-                  pattern: c.s('pattern', 'dots'),
-                  animate: false,
-                  borderRadius: 0,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      ticketIcon(c, 26, fg),
-                      const Spacer(),
-                      Text(c.name.toUpperCase(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: mono(22, color: fg, height: 0.95)),
-                    ]),
+                child: Stack(fit: StackFit.expand, children: [
+                  CardSurface(
+                    card: c,
+                    store: store,
+                    radius: 0,
+                    corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 16))),
+                    animate: false,
+                    decor: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          ticketIcon(c, 22, fg),
+                          const Spacer(),
+                          // printed label
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            color: alpha(Colors.black, 0.35),
+                            child: Text(ticketKindOf(c).label.toUpperCase(), style: pixel(6, color: Colors.white)),
+                          ),
+                        ]),
+                        const Spacer(),
+                        Text(c.name.toUpperCase(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: mono(21, color: fg, height: 0.95)),
+                      ]),
+                    ),
                   ),
-                ),
+                  // printed in halftone, like a real ticket
+                  const TextureLayer('halftone'),
+                ]),
               ),
               Expanded(
-                child: Container(
-                  width: double.infinity,
-                  color: const Color(0xFFFBF3E4),
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(w == null ? '' : dateLabel(w).toUpperCase(),
-                        style: pixel(7, color: Colors.black)),
-                    Text(seatListOf(c).isEmpty ? (c.s('venue')) : seatListOf(c).join(' '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: pixel(7, color: const Color(0xFF6F6B66))),
-                  ]),
-                ),
+                child: Stack(fit: StackFit.expand, children: [
+                  const ColoredBox(color: paper),
+                  const TextureLayer('grain'),
+                  // the tear: a dotted perforation along the top
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    top: 0,
+                    child: LayoutBuilder(
+                      builder: (context, box) => Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(
+                            (box.maxWidth / 7).floor(), (_) => Container(width: 3, height: 2, color: const Color(0xFFD9CDB8))),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(w == null ? '' : dateLabel(w).toUpperCase(), style: pixel(7, color: Colors.black)),
+                      const SizedBox(height: 2),
+                      Text(seats,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: pixel(7, color: const Color(0xFF6F6B66))),
+                      const Spacer(),
+                      if (note.isNotEmpty)
+                        Text(note,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: mono(15, color: ink, height: 1)),
+                    ]),
+                  ),
+                  // punched by the usher
+                  const Positioned(
+                    right: 10,
+                    top: 10,
+                    child: SizedBox(
+                      width: 11,
+                      height: 11,
+                      child: DecoratedBox(decoration: BoxDecoration(color: Colors.black, shape: BoxShape.circle)),
+                    ),
+                  ),
+                  // the USED stamp, a little crooked
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: Transform.rotate(
+                      angle: -0.22,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(border: Border.all(color: alpha(red, 0.75), width: 1.2)),
+                        child: Text('USED', style: pixel(7, color: alpha(red, 0.8))),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
             ]),
           ),

@@ -1,3 +1,7 @@
+import 'perf.dart';
+import 'package:flutter/scheduler.dart';
+import 'dart:math' as math;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +11,12 @@ import 'konami.dart';
 import 'demo.dart' show kDev;
 import 'onboarding.dart' show LogoPainter;
 import 'layouts.dart';
+import 'member.dart';
+import 'stamps.dart' show stampDesigns;
+import 'decor.dart' show builtInSticker;
+import 'cardbg.dart';
+import 'material.dart';
+import 'faces.dart';
 import 'lock.dart';
 import 'platform.dart';
 import 'printout.dart';
@@ -172,6 +182,8 @@ class SettingsPage extends StatelessWidget {
                     'Suggests the card you usually need around now, at the top'),
                 _toggle('tabBlur', Icons.blur_linear_rounded, Pal.ink, 'Blur when switching tabs',
                     'A split-second soft focus as each tab opens'),
+                _toggle('glassBlur', Icons.blur_on_rounded, Pal.ink, 'Real glass',
+                    'Glass cards in the wallet blur the card behind them. Off in battery saver'),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
                     'A fresh launch opens straight into search, keyboard up. Switching apps never does'),
               ]),
@@ -207,6 +219,13 @@ class SettingsPage extends StatelessWidget {
                     (v) => '${v}H'),
                 _toggle('scrapbook', Icons.photo_album_outlined, Pal.ink, 'Scrapbook',
                     'Past tickets as a grid of stubs'),
+                _cycle('cardOrder', Icons.swap_vert_rounded, Pal.ink, 'Card order',
+                    'Automatic: pinned, then most used. Yours: the order you arrange', const ['auto', 'manual'],
+                    (v) => v == 'manual' ? 'YOURS' : 'AUTO'),
+                _row(Icons.drag_indicator_rounded, Pal.ink, 'Arrange cards', 'Drag your cards into any order',
+                    trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => ArrangeCardsPage(store: store)))),
               ]),
               _section('AT THE COUNTER'),
               _group([
@@ -380,32 +399,18 @@ class SettingsPage extends StatelessWidget {
                   style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
               const SizedBox(height: 14),
               _section('YOUR MEMBER CARD'),
-              // tilts with the phone like every other card
-              TiltCard(
-                enabled: store.flag('tilt') && store.flag('motion'),
-                radius: 21,
-                edge: store.tint,
-                depth: 8,
-                child: MemberCard(
-                p: MemberProfile(
-                  color: store.tint,
-                  name: store.memberName,
-                  signature: store.signature,
-                  since: store.memberSince == 0
-                      ? DateTime.now()
-                      : DateTime.fromMillisecondsSinceEpoch(store.memberSince),
-                  dob: store.dob == 0 ? null : DateTime.fromMillisecondsSinceEpoch(store.dob),
-                  city: store.city,
-                  avatar: store.avatar,
-                  pattern: store.pattern,
-                  sigColor: store.sigColor,
-                  sigStyle: store.sigStyle,
-                  edition: store.opt('memberEdition'),
-                  cards: store.all.length,
-                  shows: store.all.fold<int>(0, (a, c) => a + c.uses),
+              // tilts with the phone like every other card; double-tap to flip it
+              MemberCardHolder(
+                store: store,
+                front: MemberCard(
+                  p: memberProfileOf(store),
+                  held: store.flag('tilt') && store.flag('motion'),
+                  animate: store.flag('motion'),
                 ),
-                animate: store.flag('motion'),
               ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('DOUBLE-TAP TO FLIP IT', textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
               ),
               const SizedBox(height: 10),
               SoftButton(
@@ -459,7 +464,7 @@ class SettingsPage extends StatelessWidget {
               _section('BACKUP'),
               _group([
                 _row(Icons.save_alt_rounded, green, 'Export .counter file',
-                    'Everything, with an optional password. Move phones, keep a copy',
+                    'Cards, tickets, settings: you pick. Optional password',
                     onTap: () => runBackup(context, store)),
                 _row(
                     Icons.event_repeat_rounded,
@@ -570,16 +575,35 @@ class _ProfilePageState extends State<ProfilePage> {
   late int _sigColor = widget.store.sigColor;
   late String _sigStyle = widget.store.sigStyle;
   int _brush = 1;
+  // the card's own looks and member-only details; saved with SAVE
+  late Map<String, dynamic> _look = memberLookOf(widget.store);
+  late String _edition = widget.store.opt('memberEdition');
+  bool _more = false;
+  late final _tag = TextEditingController(text: (_look['tag'] ?? '').toString());
+  late final _engrave = TextEditingController(text: (_look['engrave'] ?? '').toString());
+
+  void _set(String k, Object? v) => setState(() {
+        _look = {..._look};
+        if (v == null) {
+          _look.remove(k);
+        } else {
+          _look[k] = v;
+        }
+      });
 
   @override
   void dispose() {
     _name.dispose();
     _city.dispose();
+    _tag.dispose();
+    _engrave.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final s = widget.store;
+    await s.put('memberLook', {..._look, 'tag': _tag.text.trim(), 'engrave': _engrave.text.trim()});
+    await s.put('memberEdition', _edition);
     await s.saveProfile(
       accent: s.tint,
       name: _name.text,
@@ -604,29 +628,40 @@ class _ProfilePageState extends State<ProfilePage> {
           TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: s.tint))),
         ],
       ),
-      body: ListView(
+      // the card stays pinned at the top while the options scroll underneath,
+      // so every change shows straight away
+      body: Column(children: [
+        Container(
+          color: Colors.black,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Column(children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.24),
+                child: AspectRatio(
+                  aspectRatio: 1.586,
+                  child: MemberCardHolder(
+                    store: s,
+                    look: {..._look, 'tag': _tag.text, 'engrave': _engrave.text},
+                    onLook: (l) => setState(() => _look = {...l}),
+                    front: MemberCard(
+                      held: s.flag('tilt') && s.flag('motion'),
+                      p: _profile(s),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('DOUBLE-TAP THE CARD TO SEE ITS BACK', textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          MemberCard(
-            p: MemberProfile(
-              color: s.tint,
-              name: _name.text,
-              signature: _sig,
-              since: s.memberSince == 0
-                  ? DateTime.now()
-                  : DateTime.fromMillisecondsSinceEpoch(s.memberSince),
-              dob: _dob == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_dob),
-              city: _city.text,
-              avatar: _avatar,
-              pattern: _pattern,
-              sigColor: _sigColor,
-              sigStyle: _sigStyle,
-              edition: s.opt('memberEdition'),
-              cards: s.all.length,
-              shows: s.all.fold<int>(0, (a, c) => a + c.uses),
-            ),
-          ),
-          const SizedBox(height: 20),
           TextField(
             controller: _name,
             onChanged: (_) => setState(() {}),
@@ -732,11 +767,251 @@ class _ProfilePageState extends State<ProfilePage> {
             onStyle: (v) => setState(() => _sigStyle = v),
             onColor: (c) => setState(() => _sigColor = c),
           ),
+          const SizedBox(height: 22),
+          Pressable(
+            onTap: () => setState(() => _more = !_more),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('MORE LOOKS', style: pixel(11, color: Colors.white)),
+                    const SizedBox(height: 4),
+                    Text('Colour, finish, texture, shine, edition, seal, stickers, picture, name style, number, stats, milestones and the back',
+                        style: ui(13, color: Pal.muted, height: 1.3)),
+                  ]),
+                ),
+                Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: Pal.muted),
+              ]),
+            ),
+          ),
+          if (_more) ..._moreLooks(s),
           const SizedBox(height: 24),
           BigButton(label: 'Save', color: s.tint, onPressed: _save),
         ],
-      ),
+          ),
+        ),
+      ]),
     );
+  }
+
+  MemberProfile _profile(Store s) => memberProfileOf(
+        s,
+        look: {..._look, 'tag': _tag.text},
+        name: _name.text,
+        signature: _sig,
+        dob: _dob,
+        city: _city.text,
+        avatar: _avatar,
+        pattern: _pattern,
+        sigColor: _sigColor,
+        sigStyle: _sigStyle,
+      );
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 10),
+        child: Text(t, style: pixel(10, color: Pal.muted)),
+      );
+
+  Widget _chips(List<String> values, String current, ValueChanged<String> pick, {Map<String, String> labels = const {}}) =>
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final v in values)
+          ChoiceChip(
+            label: Text(labels[v] ?? (v[0].toUpperCase() + v.substring(1))),
+            selected: current == v,
+            onSelected: (_) {
+              buzz('tick');
+              pick(v);
+            },
+          ),
+      ]);
+
+  /// Little card previews in each finish or texture.
+  Widget _swatches(Store s, List<String> values, String current, String key, Map<String, String> labels) =>
+      Wrap(spacing: 10, runSpacing: 12, children: [
+        for (final v in values)
+          GestureDetector(
+            onTap: () {
+              buzz('tick');
+              _set(key, v);
+            },
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: v == current ? Colors.white : Colors.transparent, width: 2),
+                ),
+                child: SizedBox(
+                  width: 86,
+                  height: 86 / 1.586,
+                  child: CardSurface(
+                    card: memberItem(s, {..._look, key: v}..remove('bg'), _pattern),
+                    store: s,
+                    radius: 9,
+                    decor: false,
+                    animate: false,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(labels[v] ?? v.toUpperCase(), style: pixel(8, color: v == current ? Colors.white : Pal.muted)),
+            ]),
+          ),
+      ]);
+
+  List<Widget> _moreLooks(Store s) {
+    final colour = _look['color'];
+    final stickers = (_look['stickers'] is List) ? (_look['stickers'] as List).whereType<int>().toList() : <int>[];
+    final stats = memberStatsOf(_look);
+    final bg = (_look['bg'] ?? '').toString();
+    final back = (_look['back'] ?? 'engrave').toString();
+    return [
+      // ---- the same as every card ----
+      _label('COLOUR'),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: colour is! int,
+        onChanged: (v) => _set('color', v ? null : s.tint.toARGB32()),
+        title: Text('Follow my accent colour', style: ui(15, weight: FontWeight.w700)),
+      ),
+      if (colour is int)
+        ColorWheel(
+          value: Color(colour),
+          size: 150,
+          compact: true,
+          onChanged: (c) => _set('color', c.toARGB32()),
+        ),
+      _label('FINISH'),
+      _swatches(s, cardFinishes, (_look['finish'] ?? 'gradient').toString(), 'finish', finishLabel),
+      _label('SHINE'),
+      Slider(
+        value: ((_look['shine'] as num?) ?? 1).toDouble().clamp(0.0, 2.0),
+        min: 0,
+        max: 2,
+        divisions: 20,
+        onChanged: (v) => _set('shine', v),
+      ),
+      _label('THICKNESS'),
+      _chips(cardThickness, (_look['thick'] ?? 'standard').toString(), (v) => _set('thick', v)),
+      _label('LIGHT'),
+      _chips(cardLights, (_look['light'] ?? 'studio').toString(), (v) => _set('light', v), labels: const {
+        'studio': 'Studio',
+        'classic': 'Classic',
+        'window': 'Window',
+        'neon': 'Neon',
+      }),
+      _label('TEXTURE'),
+      _swatches(s, cardTextures, (_look['texture'] ?? 'none').toString(), 'texture', textureLabel),
+      _label('EDITION'),
+      _chips(cardEditions, _edition, (v) => setState(() => _edition = v)),
+      _label('WAX SEAL'),
+      _chips(cardSeals, (_look['seal'] ?? 'none').toString(), (v) => _set('seal', v)),
+      _label('STICKERS · UP TO 3'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (var i = 0; i < stampDesigns.length; i++)
+          GestureDetector(
+            onTap: () {
+              buzz('tick');
+              final l = [...stickers];
+              if (l.contains(i)) {
+                l.remove(i);
+              } else if (l.length < 3) {
+                l.add(i);
+              }
+              _set('stickers', l);
+            },
+            child: Opacity(
+              opacity: stickers.contains(i) ? 1 : 0.4,
+              child: builtInSticker(i, size: 38),
+            ),
+          ),
+      ]),
+      _label('YOUR OWN PICTURE'),
+      Row(children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              final got = await pickCardBackground(context);
+              if (got != null) _set('bg', got);
+            },
+            icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+            label: Text(bg.isEmpty ? 'UPLOAD A PICTURE' : 'CHANGE PICTURE'),
+          ),
+        ),
+        if (bg.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          TextButton(onPressed: () => _set('bg', null), child: const Text('Remove')),
+        ],
+      ]),
+      // ---- only on your member card ----
+      _label('YOUR NAME ON THE CARD'),
+      _chips(const ['classic', 'emboss', 'signature'], (_look['holder'] ?? 'classic').toString(), (v) => _set('holder', v),
+          labels: const {'classic': 'Classic', 'emboss': 'Embossed caps', 'signature': 'Your signature'}),
+      _label('CARD NUMBER'),
+      _chips(const ['classic', 'tag'], (_look['number'] ?? 'classic').toString(), (v) => _set('number', v),
+          labels: const {'classic': 'No. 000 001', 'tag': 'My own tag'}),
+      if ((_look['number'] ?? 'classic') == 'tag') ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _tag,
+          maxLength: 14,
+          textCapitalization: TextCapitalization.characters,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'YOUR TAG', hintText: 'e.g. LEANDER-01'),
+        ),
+      ],
+      _label('STATS STRIP'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final e in memberStats.entries)
+          FilterChip(
+            label: Text(e.value),
+            selected: stats.contains(e.key),
+            onSelected: (on) {
+              buzz('tick');
+              final l = [...stats];
+              on ? l.add(e.key) : l.remove(e.key);
+              // keep them in a steady order
+              _set('stats', [for (final k in memberStats.keys) if (l.contains(k)) k]);
+            },
+          ),
+      ]),
+      _label('MILESTONES'),
+      Text("No tiers, no ranks. Your wallet is yours and offline, so these just mark your own firsts.",
+          style: ui(13, color: Pal.muted, height: 1.35)),
+      const SizedBox(height: 10),
+      for (final m in milestonesOf(s))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            MilestoneBadge(got: m.got, color: s.tint, size: 18),
+            const SizedBox(width: 10),
+            Expanded(child: Text(m.title, style: ui(15, weight: FontWeight.w700, color: m.got ? Colors.white : Pal.muted))),
+            Text(m.got ? 'DONE' : m.how.toUpperCase(), style: pixel(7, color: m.got ? s.tint : Pal.faint)),
+          ]),
+        ),
+      _label('THE BACK OF THE CARD'),
+      _chips(memberBacks.keys.toList(), back, (v) => _set('back', v), labels: memberBacks),
+      const SizedBox(height: 8),
+      Text(
+          const {
+            'plain': 'Just the stripe.',
+            'engrave': 'Words cut into the back, in the card\'s own colours.',
+            'scratch': 'Draw on the back with your finger. It keeps what you draw.',
+            'game': 'Tilt the phone to roll the ball into the hole.',
+          }[back]!,
+          style: ui(13, color: Pal.muted)),
+      if (back == 'engrave') ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _engrave,
+          maxLength: 40,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'ENGRAVING', hintText: 'Leave empty for the default'),
+        ),
+      ],
+    ];
   }
 }
 
@@ -1025,10 +1300,24 @@ class MakerCard extends StatelessWidget {
         color: Pal.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: alpha(tint, 0.35)),
+        gradient: RadialGradient(
+          center: const Alignment(0.9, -0.9),
+          radius: 1.3,
+          colors: [alpha(tint, 0.18), Pal.surface],
+        ),
       ),
       child: Stack(children: [
         // a faint pixel grid, like the website
         Positioned.fill(child: CustomPaint(painter: _GridPainter(alpha(tint, 0.06)))),
+        // the C, big and faint, tucked in the corner
+        Positioned(
+          right: -26,
+          bottom: -30,
+          child: Opacity(
+            opacity: 0.07,
+            child: const SizedBox(width: 170, height: 170, child: CustomPaint(painter: LogoPainter(1))),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1046,15 +1335,37 @@ class MakerCard extends StatelessWidget {
             const SizedBox(height: 22),
             Text('MADE BY', style: pixel(8, color: Pal.muted)),
             const SizedBox(height: 4),
-            Text('Leander', style: mono(44, color: Colors.white)),
-            const SizedBox(height: 2),
-            Text('@LeanderDLima · built by one person, in the open',
-                style: ui(13, color: Pal.muted)),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('Leander', style: mono(48, color: Colors.white, height: 0.9)),
+              const SizedBox(width: 6),
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: _Blinker(color: tint)),
+            ]),
+            const SizedBox(height: 6),
+            Text('@LeanderDLima · built by one person, in the open', style: ui(13, color: Pal.muted)),
+            const SizedBox(height: 4),
+            Text('MADE IN DUBAI · 0 BYTES UPLOADED', style: pixel(7, color: alpha(tint, 0.8))),
             const SizedBox(height: 18),
             Row(children: [
               _link(context, 'SOURCE', _repo),
               const SizedBox(width: 8),
-              _link(context, 'RELEASES', '$_repo/releases'),
+              Expanded(
+                child: Pressable(
+                  onTap: () {
+                    buzz('tick');
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CreditsPage(tint: tint)));
+                  },
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: alpha(tint, 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: alpha(tint, 0.6)),
+                    ),
+                    child: Text('CREDITS', style: pixel(8, color: Colors.white)),
+                  ),
+                ),
+              ),
               const SizedBox(width: 8),
               _link(context, 'REPORT BUG', '$_repo/issues/new'),
             ]),
@@ -1064,6 +1375,153 @@ class MakerCard extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// A terminal cursor after the name.
+class _Blinker extends StatefulWidget {
+  const _Blinker({required this.color});
+  final Color color;
+
+  @override
+  State<_Blinker> createState() => _BlinkerState();
+}
+
+class _BlinkerState extends State<_Blinker> {
+  Timer? _t;
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 600), (_) {
+      if (mounted && Perf.visible(context) && !Perf.calm) setState(() => _on = !_on);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Opacity(opacity: _on ? 1 : 0, child: Container(width: 14, height: 30, color: widget.color));
+}
+
+/// End credits, rolling up the screen like the end of a film. Drag to scroll
+/// yourself; it carries on rolling when you let go.
+class CreditsPage extends StatefulWidget {
+  const CreditsPage({super.key, required this.tint});
+  final Color tint;
+
+  @override
+  State<CreditsPage> createState() => _CreditsPageState();
+}
+
+class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStateMixin {
+  final _scroll = ScrollController();
+  late final Ticker _roll = createTicker(_tick);
+  bool _held = false;
+  Duration _last = Duration.zero;
+
+  static const _sections = <(String, List<String>)>[
+    ('MADE BY', ['Leander D\'Lima']),
+    ('TESTED BY', ['The first ten friends who', 'put up with every test build']),
+    ('BUILT WITH', ['Flutter and Dart']),
+    ('BARCODES', ['ZXing, via flutter_zxing', 'barcode_widget']),
+    ('TYPE', ['Inter Tight', 'Silkscreen', 'VT323', 'The dirham sign, drawn for COUNTER']),
+    ('ALSO INSIDE', [
+      'shared_preferences · image · image_picker',
+      'local_auth · file_picker · path_provider',
+      'share_plus · open_filex · android_intent_plus',
+      'sensors_plus · audioplayers · cryptography',
+      'archive · pdf · timezone',
+      'flutter_local_notifications',
+    ]),
+    ('INSPIRED BY', ['Balatro, for the editions', 'Cashew, for the gradients', 'Every receipt ever printed']),
+    ('NO SERVERS WERE USED', ['in the making of your wallet']),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Perf.calm) _roll.start();
+  }
+
+  void _tick(Duration now) {
+    final dt = _last == Duration.zero ? 0.016 : (now - _last).inMicroseconds / 1e6;
+    _last = now;
+    if (_held || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    if (p.pixels >= p.maxScrollExtent) return;
+    _scroll.jumpTo(math.min(p.maxScrollExtent, p.pixels + 38 * dt));
+  }
+
+  @override
+  void dispose() {
+    _roll.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = widget.tint;
+    final h = MediaQuery.of(context).size.height;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, title: Text('CREDITS', style: pixel(12))),
+      body: Listener(
+        onPointerDown: (_) => _held = true,
+        onPointerUp: (_) => _held = false,
+        onPointerCancel: (_) => _held = false,
+        child: ShaderMask(
+          // fade in at the bottom, out at the top, like a film
+          shaderCallback: (r) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+            stops: [0, 0.14, 0.86, 1],
+          ).createShader(r),
+          blendMode: BlendMode.dstIn,
+          child: ListView(
+            controller: _scroll,
+            padding: EdgeInsets.fromLTRB(24, h * 0.35, 24, h * 0.45),
+            children: [
+              const Center(child: SizedBox(width: 72, height: 72, child: CustomPaint(painter: LogoPainter(1)))),
+              const SizedBox(height: 16),
+              Center(child: Text('COUNTER', style: mono(44, color: Colors.white))),
+              Center(child: Text(appVersion(), style: pixel(9, color: tint))),
+              const SizedBox(height: 60),
+              for (final (title, names) in _sections) ...[
+                Center(child: Text(title, style: pixel(9, color: tint))),
+                const SizedBox(height: 10),
+                for (final n in names)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(n, textAlign: TextAlign.center, style: mono(26, color: Colors.white, height: 1.05)),
+                  ),
+                const SizedBox(height: 44),
+              ],
+              Center(
+                child: OutlinedButton(
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'COUNTER',
+                    applicationVersion: appVersion(),
+                  ),
+                  child: const Text('EVERY LICENCE, IN FULL'),
+                ),
+              ),
+              const SizedBox(height: 60),
+              Center(child: Text('NO SIGNAL NEEDED.', style: mono(30, color: alpha(Colors.white, 0.8)))),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1085,4 +1543,77 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPainter old) => old.color != color;
+}
+
+
+/// Drag cards into your own order. Saving switches Card order to "Yours".
+class ArrangeCardsPage extends StatefulWidget {
+  const ArrangeCardsPage({super.key, required this.store});
+  final Store store;
+
+  @override
+  State<ArrangeCardsPage> createState() => _ArrangeCardsPageState();
+}
+
+class _ArrangeCardsPageState extends State<ArrangeCardsPage> {
+  late final List<CardItem> _cards =
+      widget.store.sortedByUse(widget.store.cards.where((c) => c.type != 'ticket'));
+
+  Future<void> _save() async {
+    await widget.store.put('myOrder', _cards.map((c) => c.id).toList());
+    await widget.store.put('cardOrder', 'manual');
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Pal.bg,
+      appBar: AppBar(
+        title: Text('ARRANGE CARDS', style: pixel(12)),
+        actions: [
+          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(10, color: widget.store.tint))),
+        ],
+      ),
+      body: _cards.isEmpty
+          ? Center(child: Text('No cards yet.', style: ui(15, color: Pal.muted)))
+          : ReorderableListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+              itemCount: _cards.length,
+              onReorder: (from, to) => setState(() {
+                if (to > from) to -= 1;
+                _cards.insert(to, _cards.removeAt(from));
+                buzz('tick');
+              }),
+              itemBuilder: (_, i) {
+                final c = _cards[i];
+                return Container(
+                  key: ValueKey(c.id),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                  decoration: BoxDecoration(
+                    color: Pal.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Pal.line),
+                  ),
+                  child: Row(children: [
+                    CardChip.of(c, size: 34),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(c.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(15, weight: FontWeight.w600)),
+                    ),
+                    ReorderableDragStartListener(
+                      index: i,
+                      child: const Padding(
+                        padding: EdgeInsets.all(10),
+                        child: Icon(Icons.drag_indicator_rounded, color: Pal.faint),
+                      ),
+                    ),
+                  ]),
+                );
+              },
+            ),
+    );
+  }
 }

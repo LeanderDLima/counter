@@ -171,7 +171,8 @@ const defaultSettings = <String, Object>{
   'weekStart': 'mon', // mon | sun
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'searchOffOnce': false, // 1.0.1: search on launch becomes opt-in, turned off once for everyone
-  'brightness': true,
+  'walletOnce': false, // 2.0: everyone starts in the Wallet layout once; they can switch after
+  'brightness': false, // max brightness on a card page: opt-in
   'awake': true,
   'haptics': true,
   'rotate': 'off', // off | on
@@ -184,7 +185,12 @@ const defaultSettings = <String, Object>{
   'dither': true,
   'motion': true,
   'blur': true,
-  'tabBlur': true, // a quick soft focus as a tab opens
+  'tabBlur': true,
+  'glassBlur': true, // glass cards in the wallet stack blur the card behind them
+  'memberLook': <String, dynamic>{}, // your member card's own looks (see member.dart)
+  'memberGameBest': 0, // best score in the tilt game on the back of your member card
+  'cardOrder': 'auto', // auto: pinned, most used, newest | manual: your own order
+  'myOrder': <String>[], // card ids in the order you arranged them // a quick soft focus as a tab opens
   'sounds': false, // quiet unless you turn it on
   'tilt': true,
   'memberEdition': 'foil',
@@ -347,6 +353,11 @@ class Store extends ChangeNotifier {
           s.settings['openSearch'] = false;
           s.settings['searchOffOnce'] = true;
         }
+        // 2.0: Wallet is the layout for everyone, set once; other layouts stay a tap away
+        if (s.settings['walletOnce'] != true) {
+          s.settings['layout'] = 'stack';
+          s.settings['walletOnce'] = true;
+        }
         // every look is open from the start; earning editions is opt-in now
         if (s.settings['editionsOpenOnce'] != true) {
           s.settings['unlockEditions'] = false;
@@ -417,6 +428,7 @@ class Store extends ChangeNotifier {
     bigCodeNumber = opt('codeNumber') != 'small';
     showCodes = flag('showTags');
     hapticsOn = flag('haptics');
+    faceLogoOn = flag('faceLogo');
     Perf.user.value = flag('calm');
   }
 
@@ -440,9 +452,25 @@ class Store extends ChangeNotifier {
     return l;
   }
 
-  /// Pinned first, then most used, then newest.
+  /// Pinned first, then most used, then newest. Or, if you've chosen your own
+  /// order (Power user), exactly the order you dragged them into; new cards go last.
   List<CardItem> sortedByUse(Iterable<CardItem> src) {
     final l = List<CardItem>.of(src);
+    if (opt('cardOrder') == 'manual') {
+      final order = <String, int>{};
+      final saved = settings['myOrder'];
+      if (saved is List) {
+        for (var i = 0; i < saved.length; i++) {
+          order[saved[i].toString()] = i;
+        }
+      }
+      l.sort((a, b) {
+        final ia = order[a.id] ?? 1 << 30, ib = order[b.id] ?? 1 << 30;
+        if (ia != ib) return ia.compareTo(ib);
+        return a.created.compareTo(b.created);
+      });
+      return l;
+    }
     l.sort((a, b) {
       final pa = a.data['pinned'] == true ? 0 : 1;
       final pb = b.data['pinned'] == true ? 0 : 1;

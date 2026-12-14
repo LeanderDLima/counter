@@ -42,7 +42,8 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
               child: Text(c.name.toUpperCase(), style: pixel(12, color: c.main)),
             ),
             item(Icons.open_in_full_rounded, 'Open', () => go(() => openCard(context, store, c))),
-            item(Icons.edit_outlined, 'Edit', () => go(() => openAddCard(context, store, editing: c))),
+            if (!c.isPast)
+              item(Icons.edit_outlined, 'Edit', () => go(() => openAddCard(context, store, editing: c))),
             item(pinned ? Icons.push_pin : Icons.push_pin_outlined, pinned ? 'Unpin' : 'Pin to the top',
                 () => go(() => store.update(c, (x) => x.data['pinned'] = !pinned))),
             item(Icons.folder_outlined, c.s('folder').isEmpty ? 'Put in a folder' : 'Folder: ${c.s('folder')}',

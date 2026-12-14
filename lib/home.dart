@@ -9,6 +9,7 @@ import 'autobackup.dart';
 import 'bulk.dart';
 import 'editions.dart';
 import 'konami.dart';
+import 'material.dart';
 import 'statement.dart';
 import 'backup.dart';
 import 'card_menu.dart';
@@ -533,8 +534,15 @@ class _StatusStripState extends State<StatusStrip> {
     return Row(children: [
       Tag(kDev ? 'COUNTER DEV' : 'COUNTER', color: s.tint),
       const SizedBox(width: 8),
-      Text('${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}',
+      Text(
+          clock24
+              ? '${two(_now.hour)}:${two(_now.minute)}:${two(_now.second)}'
+              : '${_now.hour % 12 == 0 ? 12 : _now.hour % 12}:${two(_now.minute)}:${two(_now.second)}',
           style: mono(20, color: Pal.ink)),
+      if (!clock24) ...[
+        const SizedBox(width: 4),
+        Text(_now.hour < 12 ? 'AM' : 'PM', style: pixel(9, color: Pal.muted)),
+      ],
       const SizedBox(width: 10),
       AnimatedOpacity(
         opacity: _blink ? 1 : 0.2,
@@ -602,6 +610,8 @@ class _CardsPageState extends State<CardsPage> {
         .where((c) => _filter == null || c.type == _filter)
         .where((c) => _folder == null || c.s('folder') == _folder)
         .toList();
+    // your own arranged order wins when you've chosen it
+    if (store.opt('cardOrder') == 'manual') return store.sortedByUse(list);
     list.sort((a, b) {
       final pa = a.data['pinned'] == true ? 0 : 1;
       final pb = b.data['pinned'] == true ? 0 : 1;
@@ -663,9 +673,11 @@ class _CardsPageState extends State<CardsPage> {
         final layout = store.opt('layout');
         if (layout == 'minimal') {
           const order = ['points', 'stamps', 'member', 'gift', 'id', 'ticket'];
+          // grouped by type; inside a group, the order you already see (yours or automatic)
+          final pos = {for (var i = 0; i < cards.length; i++) cards[i].id: i};
           cards.sort((a, b) {
             final t = order.indexOf(a.type).compareTo(order.indexOf(b.type));
-            return t;
+            return t != 0 ? t : pos[a.id]!.compareTo(pos[b.id]!);
           });
         }
         final data = layout == 'data';
@@ -1535,7 +1547,7 @@ class _WalletStack extends StatelessWidget {
       final last = cards.length - 1;
       return SizedBox(
         height: cards.isEmpty ? 0 : peek * last + h,
-        child: Stack(children: [
+        child: GlassBackdrop(on: true, child: Stack(children: [
           for (var i = 0; i < cards.length; i++)
             Positioned(
               left: 0,
@@ -1564,7 +1576,7 @@ class _WalletStack extends StatelessWidget {
                 ),
               ),
             ),
-        ]),
+        ])),
       );
     });
   }

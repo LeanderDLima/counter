@@ -964,6 +964,20 @@ class RewardLadder extends StatelessWidget {
 // Coffee: your usual, and which days you go
 // ---------------------------------------------------------------------------
 
+/// What the favourite on a stamp card is: not every stamp card is coffee.
+const usualKinds = <String, String>{
+  'drink': 'YOUR USUAL · SHOW THE BARISTA',
+  'item': 'FAVOURITE ITEM',
+  'meal': 'YOUR USUAL MEAL',
+  'note': 'NOTE',
+};
+
+String usualLabel(CardItem c) {
+  final custom = c.s('usualTitle').trim();
+  if (custom.isNotEmpty) return custom.toUpperCase();
+  return usualKinds[c.s('usualKind', 'drink')] ?? usualKinds['drink']!;
+}
+
 class UsualOrder extends StatelessWidget {
   const UsualOrder({super.key, required this.card});
   final CardItem card;
@@ -971,7 +985,8 @@ class UsualOrder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = card;
-    if (c.s('usual').isEmpty) return const SizedBox.shrink();
+    if (c.s('usual').isEmpty || c.data['usualHide'] == true) return const SizedBox.shrink();
+    final label = usualLabel(c);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Container(
@@ -981,7 +996,7 @@ class UsualOrder extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('YOUR USUAL · SHOW THE BARISTA', style: pixel(8, color: const Color(0xFF6F6B66))),
+          Text(label, style: pixel(8, color: const Color(0xFF6F6B66))),
           const SizedBox(height: 6),
           Text(c.s('usual'),
               style: ui(26, weight: FontWeight.w800, color: Colors.black, height: 1.1, spacing: -0.6)),

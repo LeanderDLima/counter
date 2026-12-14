@@ -5,7 +5,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'dart:ui' as dui;
+
 import 'editions.dart';
+import 'material.dart';
 import 'perf.dart';
 import 'pixel.dart';
 import 'store.dart';
@@ -13,7 +16,40 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// Card finishes: how the face of a card is painted.
-const cardFinishes = <String>['gradient', 'solid', 'glass', 'holo', 'metal', 'noir'];
+/// Nine materials, each catching light its own way (see material.dart).
+const cardFinishes = <String>['gradient', 'solid', 'glass', 'frost', 'metal', 'chrome', 'holo', 'pearl', 'carbon'];
+
+const finishLabel = <String, String>{
+  'gradient': 'GRADIENT',
+  'solid': 'MATTE',
+  'glass': 'GLASS',
+  'frost': 'FROSTED',
+  'metal': 'BRUSHED',
+  'chrome': 'MIRROR',
+  'holo': 'HOLO',
+  'pearl': 'PEARL',
+  'carbon': 'CARBON',
+};
+
+/// A card's finish; the old Noir is now Carbon.
+String finishOf(CardItem c) {
+  final f = c.s('finish', 'gradient');
+  return f == 'noir' ? 'carbon' : f;
+}
+
+/// How thick the card is when it tilts: thin, standard or thick.
+const cardThickness = <String>['thin', 'standard', 'thick'];
+double thicknessOf(CardItem c) => const {'thin': 0.35, 'thick': 1.7}[c.s('thick', 'standard')] ?? 1.0;
+
+/// Where the light on it comes from (see cardLights).
+String lightOf(CardItem c) => c.s('light', 'studio');
+
+/// Its texture, and how much light it throws back (your shine slider).
+String textureOf(CardItem c) => c.s('texture', 'none');
+double shineOf(CardItem c) {
+  final v = c.data['shine'];
+  return v is num ? v.toDouble().clamp(0.0, 2.0) : 1.0;
+}
 
 /// How a card's name is set on its face.
 const cardFonts = <String>['modern', 'pixel', 'terminal'];
@@ -45,15 +81,26 @@ TextStyle nameStyle(CardItem c, double size, Color color) {
 
 /// Text colour that works on a card's finish.
 Color faceInk(CardItem c) {
-  switch (c.s('finish', 'gradient')) {
+  switch (finishOf(c)) {
     case 'glass':
-    case 'noir':
+    case 'carbon':
       return Colors.white;
     case 'metal':
+    case 'chrome':
+    case 'pearl':
       return const Color(0xFF15141A);
+    case 'frost':
+      return onColor(Color.lerp(c.main, Colors.white, 0.45)!);
     default:
       return onColor(c.main);
   }
+}
+
+/// The colour of everything else on the face (labels, numbers, the icon):
+/// your pick, or one that reads on the finish.
+Color subInk(CardItem c) {
+  final v = c.data['subColor'];
+  return v is int ? Color(v) : faceInk(c);
 }
 
 /// The colour of the card's name: your pick, or one that reads on the finish.
@@ -92,6 +139,16 @@ class CardSurface extends StatelessWidget {
   Widget _surface(BuildContext context) {
     final c = card;
     final r = radius;
+    // the shape: usually rounded all round, but a ticket's top is only rounded on top
+    final br = corners ?? BorderRadius.circular(r);
+    // the texture is pressed into the surface, under the writing
+    final tex = textureOf(c);
+    final child = tex == 'none'
+        ? this.child
+        : Stack(fit: StackFit.passthrough, children: [
+            Positioned.fill(child: TextureLayer(tex)),
+            if (this.child != null) this.child! else const SizedBox.expand(),
+          ]);
     final anim = animate ?? store.flag('motion');
     final pattern = c.s('pattern', 'dots');
     // your own picture on the front: cropped to the card, maybe pixelated
@@ -99,7 +156,7 @@ class CardSurface extends StatelessWidget {
     if (bg != null) {
       final px = c.n('bgPx').toInt() > 0;
       return ClipRRect(
-        borderRadius: corners ?? BorderRadius.circular(r),
+        borderRadius: br,
         child: Stack(fit: StackFit.passthrough, children: [
           Positioned.fill(
             child: Image.memory(bg,
@@ -120,34 +177,50 @@ class CardSurface extends StatelessWidget {
               ),
             ),
           ),
-          if (child != null) child!,
+          if (child != null) child,
         ]),
       );
     }
-    switch (c.s('finish', 'gradient')) {
+    switch (finishOf(c)) {
       case 'solid':
         return ClipRRect(
-          borderRadius: BorderRadius.circular(r),
+          borderRadius: br,
           child: Stack(fit: StackFit.passthrough, children: [
             Positioned.fill(child: ColoredBox(color: c.main)),
             Positioned.fill(child: PatternLayer(pattern, opacity: 0.16)),
-            if (child != null) child!,
+            if (child != null) child,
           ]),
         );
       case 'glass':
+        final frosted = GlassBackdrop.of(context) && store.flag('glassBlur') && !Perf.saver.value;
         return ClipRRect(
-          borderRadius: BorderRadius.circular(r),
+          borderRadius: br,
           child: Stack(fit: StackFit.passthrough, children: [
+            // real glass: the card behind shows through blurred, and a light
+            // shade keeps the writing readable on whatever is under it
+            if (frosted)
+              Positioned.fill(
+                child: BackdropFilter(
+                  filter: dui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                  child: const ColoredBox(color: Color(0x33000000)),
+                ),
+              ),
+            // tinted glass, not clear glass: it carries its own colour, so the card
+            // looks the same in the wallet (black behind it) and on its own page
+            // (a coloured glow behind it). Only a little of what's behind shows.
+            Positioned.fill(
+              child: ColoredBox(color: alpha(Color.lerp(c.main, Colors.black, 0.25)!, frosted ? 0.6 : 0.72)),
+            ),
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [alpha(c.main, 0.45), alpha(c.second, 0.12), alpha(Colors.white, 0.06)],
+                    colors: [alpha(Color.lerp(c.main, Colors.white, 0.25)!, 0.55), alpha(c.second, 0.18), alpha(Colors.white, 0.08)],
                   ),
                   border: Border.all(color: alpha(Colors.white, 0.28)),
-                  borderRadius: BorderRadius.circular(r),
+                  borderRadius: br,
                 ),
               ),
             ),
@@ -163,21 +236,21 @@ class CardSurface extends StatelessWidget {
                 ),
               ),
             ),
-            if (child != null) child!,
+            if (child != null) child,
           ]),
         );
       case 'holo':
         return ClipRRect(
-          borderRadius: BorderRadius.circular(r),
+          borderRadius: br,
           child: Stack(fit: StackFit.passthrough, children: [
             Positioned.fill(child: _Holo(a: c.main, b: c.second, animate: anim)),
             Positioned.fill(child: PatternLayer(pattern, opacity: 0.16)),
-            if (child != null) child!,
+            if (child != null) child,
           ]),
         );
       case 'metal':
         return ClipRRect(
-          borderRadius: BorderRadius.circular(r),
+          borderRadius: br,
           child: Stack(fit: StackFit.passthrough, children: [
             Positioned.fill(
               child: DecoratedBox(
@@ -198,12 +271,125 @@ class CardSurface extends StatelessWidget {
               ),
             ),
             Positioned.fill(child: CustomPaint(painter: _Brushed())),
-            if (child != null) child!,
+            if (child != null) child,
+          ]),
+        );
+      case 'frost':
+        // milky glass: the colour diffused behind a pale, grainy pane
+        return ClipRRect(
+          borderRadius: br,
+          child: Stack(fit: StackFit.passthrough, children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(c.main, Colors.white, 0.55)!,
+                      Color.lerp(c.second, Colors.white, 0.35)!,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const Positioned.fill(child: TextureLayer('sand')),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: br,
+                  border: Border.all(color: alpha(Colors.white, 0.45), width: 1.2),
+                ),
+              ),
+            ),
+            if (child != null) child,
+          ]),
+        );
+      case 'chrome':
+        // a mirror: sharp bands of sky and ground, tinted by the colour
+        final hi = Color.lerp(c.main, Colors.white, 0.92)!;
+        final mid = Color.lerp(c.main, Colors.white, 0.55)!;
+        final lo = Color.lerp(c.main, Colors.black, 0.35)!;
+        return ClipRRect(
+          borderRadius: br,
+          child: Stack(fit: StackFit.passthrough, children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [hi, mid, hi, lo, mid, hi],
+                    stops: const [0, 0.38, 0.46, 0.5, 0.78, 1],
+                  ),
+                ),
+              ),
+            ),
+            if (child != null) child,
+          ]),
+        );
+      case 'pearl':
+        // soft white with colour floating in it
+        return ClipRRect(
+          borderRadius: br,
+          child: Stack(fit: StackFit.passthrough, children: [
+            Positioned.fill(child: ColoredBox(color: Color.lerp(c.main, const Color(0xFFF7F3EE), 0.78)!)),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.7, -0.6),
+                    radius: 1.1,
+                    colors: [alpha(const Color(0xFFFFC9E8), 0.55), alpha(const Color(0xFFFFC9E8), 0)],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.8, 0.7),
+                    radius: 1.0,
+                    colors: [alpha(const Color(0xFFB9F2E4), 0.55), alpha(const Color(0xFFB9F2E4), 0)],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0.6, -0.8),
+                    radius: 0.8,
+                    colors: [alpha(c.main, 0.35), alpha(c.main, 0)],
+                  ),
+                ),
+              ),
+            ),
+            if (child != null) child,
+          ]),
+        );
+      case 'carbon':
+        // woven carbon fibre with a stripe of your colour
+        return ClipRRect(
+          borderRadius: br,
+          child: Stack(fit: StackFit.passthrough, children: [
+            const Positioned.fill(child: ColoredBox(color: Color(0xFF0E0E11))),
+            Positioned.fill(child: CustomPaint(painter: _Weave())),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 4,
+              child: ColoredBox(color: c.main),
+            ),
+            if (child != null) child,
           ]),
         );
       case 'noir':
         return ClipRRect(
-          borderRadius: BorderRadius.circular(r),
+          borderRadius: br,
           child: Stack(fit: StackFit.passthrough, children: [
             const Positioned.fill(child: ColoredBox(color: Color(0xFF0C0B0F))),
             Positioned.fill(child: PatternLayer(pattern, opacity: 0.16)),
@@ -214,7 +400,7 @@ class CardSurface extends StatelessWidget {
               height: 4,
               child: ColoredBox(color: c.main),
             ),
-            if (child != null) child!,
+            if (child != null) child,
           ]),
         );
       default:
@@ -288,6 +474,32 @@ class _HoloState extends State<_Holo> with SingleTickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// Carbon fibre: little twill tiles, each lit along its weave.
+class _Weave extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const t = 6.0;
+    final a = Paint()
+      ..shader = const LinearGradient(colors: [Color(0xFF26262C), Color(0xFF141418)])
+          .createShader(const Rect.fromLTWH(0, 0, t, t));
+    final b = Paint()
+      ..shader = const LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF23232A), Color(0xFF111115)])
+          .createShader(const Rect.fromLTWH(0, 0, t, t));
+    for (var y = 0.0, row = 0; y < size.height; y += t, row++) {
+      for (var x = 0.0, col = 0; x < size.width; x += t, col++) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.drawRect(const Rect.fromLTWH(0.4, 0.4, t - 0.8, t - 0.8), (row + col).isEven ? a : b);
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Weave old) => false;
 }
 
 class _Brushed extends CustomPainter {

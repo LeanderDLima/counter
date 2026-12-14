@@ -15,9 +15,37 @@ building anything big.
 - iPhone: free web version (PWA, Add to Home Screen, no widget/NFC/live notification); a real iOS app needs Apple's $99/year account
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
-- Smoother heavy editions (Negative, Glitch, Holo, Polychrome): draw the card once as a still picture and apply the edition effect on top while it tilts, instead of redrawing the whole card every frame
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## 2.0.0 — 14 Dec 2026
+
+- Cards are made of a material now. Nine finishes, each catching light its own way: Gradient, Matte, Glass, Frosted, Brushed, Mirror, Holo, Pearl and Carbon (Noir cards become Carbon). Under More looks: a Shine slider for how much light a card throws back, and six textures (Grain, Linen, Halftone, Leather, Guilloche, Sandblast) that the light catches as you tilt. Textures join the dice roll once More looks is open.
+- Tilting feels like one solid card: the edge is one smooth side instead of three layers, the light sits on the surface and moves with it, and on the member card your finger and the gyro move it the same way.
+- Real glass: in the wallet, a glass card blurs the card behind it. Settings > Power user > Real glass, and off in battery saver.
+- A colour for the other writing on a card (labels, numbers, the icon), next to the name colour.
+- Foil, Balatro-style: steel blue, pressed with fine rings that swing round as you tilt. The edition picker no longer shows a count of shows.
+- Your member card can be dressed like any card: its own colour, finish, texture, shine, edition, seal, stickers and picture. Plus: your name in classic, embossed capitals or your signature; No. 000 001 or your own tag; choose what the stats strip shows. Milestones replace levels: no tiers, just your own firsts. Double-tap it for the back: an engraving, a scratchpad you draw on, or a tilt game.
+- Onboarding: after your name you sign your card (or skip).
+- Stamp cards: the free reward can be turned off, the favourite can be a drink, an item, a meal or a note (or hidden), plus stamp expiry and small print, all under Advanced. A proper chest.
+- Scrapbook: halftone print, paper grain, a perforated tear, a punch hole, a USED stamp and your note in pen. Tickets in the scrapbook are kept as they were and can't be edited, and the app says so before they get there.
+- Tickets show your card's own picture and finish, same as the Cards tab. Tap the code to show it full screen (the Full button is gone).
+- Export: choose what goes in (cards, tickets, settings).
+- The status strip clock follows your 12/24-hour setting. Search uses a plain black background in battery saver. The Add Card types fit better on screen. Stickers land where you see them in the preview.
+- Light sources under Shine: Studio (follows the material), Classic (the old soft glow), Window (daylight panes) and Neon (a coloured light from the side). And a Thickness: thin, standard or thick.
+- Tilting follows real physics: tip one side away and you see the edge on the side that comes towards you, plus a little of the bottom. More up and down tilt.
+- Glass is tinted now, so a glass card looks the same in the wallet as on its own page.
+- The back of your member card: mini golf with walls, a flag and a ball that drops in; a five-page scratchpad you flip over the top; a smoother flip.
+- New card: the six types fit on the screen; Scan a code, Add several at once and Quick add sit just below.
+- Onboarding: name, then your colour, then your signature (one box, the same shape as on the card), then your card.
+- Settings: a new Credits page (rolling, like the end of a film) and a refreshed maker card.
+- Max brightness on a card page is off by default. Wallet is the layout for everyone (switch any time).
+- Fixed: a card's own page now updates straight after you edit it; ticket stubs keep their rounded corners; Negative and Polychrome no longer vanish in the edition picker; Holo's film is finer; stickers on the board land exactly where they show on the card.
+- The app icon is now a proper adaptive icon, so the phone rounds it the same everywhere, including the lock screen and notifications (it was a sharp square there). It also works with Android's themed icons.
+- Live ticket notification: there's a gap between the name and the countdown, and the lines read cleaner ("Then: Half-time 08:25", "Seats: ...").
+- Fixed: Polychrome and Negative broke tickets (missing QR, square corner). Tickets keep the live effect; only cards use the faster picture.
+- The logo switches now work on tickets too: turning off "Show the logo on this card" (or Logo on the card in Power user) hides the logo on the ticket, its preview in the editor and the ticket list, not just on cards.
+- Smoother heavy editions: Negative and Polychrome cards are drawn once as a picture and recoloured while you tilt, instead of being re-rendered every frame. Holo's film grid and Glitch's scanlines are drawn once and reused. Same look, smoother tilt, less heat.
+- Your own card order: Settings > Power user > Cards > Arrange cards lets you drag cards into any order. Card order switches between Automatic (pinned, then most used) and Yours. New cards go at the end.
 ## 1.0.3 — 12 Dec 2026
 
 - Haptics you can actually feel: COUNTER now uses the phone's own vibration effects (tick, click, heavy click) instead of the system touch feedback, which is very faint or off on many Samsung phones. Settings > Haptics now turns off every vibration in the app, not just some.
