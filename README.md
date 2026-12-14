@@ -32,9 +32,9 @@ no way to reach the network, and the build fails if that permission ever sneaks 
 ## What it looks like
 
 <p align="center">
-  <img src="docs/app-today.png" width="31%" alt="Today: a daily receipt with tickets, what's due, streaks and wallet totals">
-  <img src="docs/app-stamps-card.png" width="31%" alt="A Starbucks stamp card with its QR code">
-  <img src="docs/app-wallet.jpg" width="31%" alt="Cards in the wallet view: the next ticket on top, then every card stacked">
+  <img src="docs/app-today.jpg" width="31%" alt="Today: a daily receipt with your stamp cards and what your points are worth">
+  <img src="docs/app-card.jpg" width="31%" alt="A Tim Hortons stamp card with your own picture, your usual order and a pixel stamp book, 7 of 10">
+  <img src="docs/app-wallet.jpg" width="31%" alt="Cards in the wallet view, stacked like a real wallet, each with its own picture">
 </p>
 
 ## What it does
@@ -50,12 +50,17 @@ visits against a weekly goal. Gift cards keep their balance. Tapping a card coun
 **Tickets.** Movies, concerts, matches, theatre, events and theme parks, each with its own layout:
 seats, gate, tier, a venue map and a live status board on the day. A calendar strip shows what's coming.
 
-**Made for the till.** Full screen turns brightness to max, keeps the screen awake and shows the code
-on white paper so any scanner reads it.
+**Made for the till.** Tap the code for full screen: big, on paper any scanner reads, screen kept
+awake, brightness to max if you want it.
 
-**Make it yours.** Finishes (foil, holo, glass, metal, noir), editions, seals, stickers, fonts,
-corners, custom colours with a contrast check, a card back, custom fields of 15 types, and a pixel
-member card you sign yourself.
+**Make it yours.** Every card is a material: nine finishes (matte, gloss, glass, frosted, brushed,
+mirror, holo, pearl, carbon), textures the light catches as you tilt, a shine slider, four light
+sources and a thickness. On top: Balatro-style editions, seals, stickers, your own picture, fonts,
+corners, custom colours, and custom fields of 15 types. Your member card wears all of it too, with
+milestones instead of tiers and a back with a scratchpad or mini golf.
+
+**Keepsakes.** Tickets file themselves into a scrapbook after the show, printed and punched, kept
+exactly as they were.
 
 **Private.** A vault for cards you'd rather hide, auto-lock, a panic gesture, and encrypted backups.
 
