@@ -194,6 +194,16 @@ class _CardViewState extends State<CardView> {
     super.dispose();
   }
 
+  /// Everything that decides how the card looks. When an edit changes it, the
+  /// card on this page is built from scratch, so nothing old lingers until
+  /// the app restarts.
+  /// Counters (stamps, points, balance…) are left out, so a +1 doesn't reset the tilt.
+  String _lookSig(CardItem c) {
+    const counters = {'stamps', 'redeemed', 'points', 'balance', 'spends', 'history', 'dimAsked', 'stampLog'};
+    final look = {for (final e in c.data.entries) if (!counters.contains(e.key)) e.key: e.value};
+    return '${c.name}|${c.code}|${c.format}|${c.color}|${c.color2}|${look.toString().hashCode}';
+  }
+
   void _tapFeedback() {
     haptic(store.flag('haptics'));
     sfx('tap');
@@ -281,6 +291,8 @@ class _CardViewState extends State<CardView> {
                 children: [
                   if (c.type == 'ticket')
                     TiltCard(
+                        // a fresh card after an edit, not the old one's cached layers
+                        key: ValueKey('look-${_lookSig(c)}'),
                         enabled: store.flag('tilt') && store.flag('motion'),
                         card: c,
                         radius: cornerOf(c, 26),
@@ -295,6 +307,8 @@ class _CardViewState extends State<CardView> {
                         setState(() => _flipped = !_flipped);
                       },
                       child: TiltCard(
+                          // a fresh card after an edit, not the old one's cached layers
+                          key: ValueKey('look-${_lookSig(c)}'),
                           enabled: store.flag('tilt') && store.flag('motion'),
                           card: c,
                           radius: cornerOf(c, 16),

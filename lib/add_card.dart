@@ -1126,7 +1126,7 @@ class _AddCardPageState extends State<AddCardPage> {
       final head = 8 + ts * 36 + 6 + ts * 20 + 14;
       final text = ts * (2 * 19 + 4 + 19) + 8;
       final extent = ((view.maxHeight - head - 2 * 14 - 12) / 3).clamp(150.0, 320.0);
-      final art = (extent - text - 10).clamp(64.0, math.min(132.0, w * 0.75));
+      final art = (extent - text - 10).clamp(64.0, math.min(132.0, w * 0.75)).toDouble();
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [

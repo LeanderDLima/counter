@@ -172,7 +172,7 @@ const defaultSettings = <String, Object>{
   'searchFirstOnce': false, // one-time switch of existing installs to open in search
   'searchOffOnce': false, // 1.0.1: search on launch becomes opt-in, turned off once for everyone
   'walletOnce': false, // 2.0: everyone starts in the Wallet layout once; they can switch after
-  'brightness': true,
+  'brightness': false, // max brightness on a card page: opt-in
   'awake': true,
   'haptics': true,
   'rotate': 'off', // off | on

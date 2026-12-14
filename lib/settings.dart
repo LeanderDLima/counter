@@ -1,3 +1,7 @@
+import 'perf.dart';
+import 'package:flutter/scheduler.dart';
+import 'dart:math' as math;
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -1294,10 +1298,24 @@ class MakerCard extends StatelessWidget {
         color: Pal.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: alpha(tint, 0.35)),
+        gradient: RadialGradient(
+          center: const Alignment(0.9, -0.9),
+          radius: 1.3,
+          colors: [alpha(tint, 0.18), Pal.surface],
+        ),
       ),
       child: Stack(children: [
         // a faint pixel grid, like the website
         Positioned.fill(child: CustomPaint(painter: _GridPainter(alpha(tint, 0.06)))),
+        // the C, big and faint, tucked in the corner
+        Positioned(
+          right: -26,
+          bottom: -30,
+          child: Opacity(
+            opacity: 0.07,
+            child: const SizedBox(width: 170, height: 170, child: CustomPaint(painter: LogoPainter(1))),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1315,15 +1333,37 @@ class MakerCard extends StatelessWidget {
             const SizedBox(height: 22),
             Text('MADE BY', style: pixel(8, color: Pal.muted)),
             const SizedBox(height: 4),
-            Text('Leander', style: mono(44, color: Colors.white)),
-            const SizedBox(height: 2),
-            Text('@LeanderDLima · built by one person, in the open',
-                style: ui(13, color: Pal.muted)),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('Leander', style: mono(48, color: Colors.white, height: 0.9)),
+              const SizedBox(width: 6),
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: _Blinker(color: tint)),
+            ]),
+            const SizedBox(height: 6),
+            Text('@LeanderDLima · built by one person, in the open', style: ui(13, color: Pal.muted)),
+            const SizedBox(height: 4),
+            Text('MADE IN DUBAI · 0 BYTES UPLOADED', style: pixel(7, color: alpha(tint, 0.8))),
             const SizedBox(height: 18),
             Row(children: [
               _link(context, 'SOURCE', _repo),
               const SizedBox(width: 8),
-              _link(context, 'RELEASES', '$_repo/releases'),
+              Expanded(
+                child: Pressable(
+                  onTap: () {
+                    buzz('tick');
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CreditsPage(tint: tint)));
+                  },
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: alpha(tint, 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: alpha(tint, 0.6)),
+                    ),
+                    child: Text('CREDITS', style: pixel(8, color: Colors.white)),
+                  ),
+                ),
+              ),
               const SizedBox(width: 8),
               _link(context, 'REPORT BUG', '$_repo/issues/new'),
             ]),
@@ -1333,6 +1373,153 @@ class MakerCard extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// A terminal cursor after the name.
+class _Blinker extends StatefulWidget {
+  const _Blinker({required this.color});
+  final Color color;
+
+  @override
+  State<_Blinker> createState() => _BlinkerState();
+}
+
+class _BlinkerState extends State<_Blinker> {
+  Timer? _t;
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 600), (_) {
+      if (mounted && Perf.visible(context) && !Perf.calm) setState(() => _on = !_on);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Opacity(opacity: _on ? 1 : 0, child: Container(width: 14, height: 30, color: widget.color));
+}
+
+/// End credits, rolling up the screen like the end of a film. Drag to scroll
+/// yourself; it carries on rolling when you let go.
+class CreditsPage extends StatefulWidget {
+  const CreditsPage({super.key, required this.tint});
+  final Color tint;
+
+  @override
+  State<CreditsPage> createState() => _CreditsPageState();
+}
+
+class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStateMixin {
+  final _scroll = ScrollController();
+  late final Ticker _roll = createTicker(_tick);
+  bool _held = false;
+  Duration _last = Duration.zero;
+
+  static const _sections = <(String, List<String>)>[
+    ('MADE BY', ['Leander D\'Lima']),
+    ('TESTED BY', ['The first ten friends who', 'put up with every test build']),
+    ('BUILT WITH', ['Flutter and Dart']),
+    ('BARCODES', ['ZXing, via flutter_zxing', 'barcode_widget']),
+    ('TYPE', ['Inter Tight', 'Silkscreen', 'VT323', 'The dirham sign, drawn for COUNTER']),
+    ('ALSO INSIDE', [
+      'shared_preferences · image · image_picker',
+      'local_auth · file_picker · path_provider',
+      'share_plus · open_filex · android_intent_plus',
+      'sensors_plus · audioplayers · cryptography',
+      'archive · pdf · timezone',
+      'flutter_local_notifications',
+    ]),
+    ('INSPIRED BY', ['Balatro, for the editions', 'Cashew, for the gradients', 'Every receipt ever printed']),
+    ('NO SERVERS WERE USED', ['in the making of your wallet']),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Perf.calm) _roll.start();
+  }
+
+  void _tick(Duration now) {
+    final dt = _last == Duration.zero ? 0.016 : (now - _last).inMicroseconds / 1e6;
+    _last = now;
+    if (_held || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    if (p.pixels >= p.maxScrollExtent) return;
+    _scroll.jumpTo(math.min(p.maxScrollExtent, p.pixels + 38 * dt));
+  }
+
+  @override
+  void dispose() {
+    _roll.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = widget.tint;
+    final h = MediaQuery.of(context).size.height;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, title: Text('CREDITS', style: pixel(12))),
+      body: Listener(
+        onPointerDown: (_) => _held = true,
+        onPointerUp: (_) => _held = false,
+        onPointerCancel: (_) => _held = false,
+        child: ShaderMask(
+          // fade in at the bottom, out at the top, like a film
+          shaderCallback: (r) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+            stops: [0, 0.14, 0.86, 1],
+          ).createShader(r),
+          blendMode: BlendMode.dstIn,
+          child: ListView(
+            controller: _scroll,
+            padding: EdgeInsets.fromLTRB(24, h * 0.35, 24, h * 0.45),
+            children: [
+              const Center(child: SizedBox(width: 72, height: 72, child: CustomPaint(painter: LogoPainter(1)))),
+              const SizedBox(height: 16),
+              Center(child: Text('COUNTER', style: mono(44, color: Colors.white))),
+              Center(child: Text(appVersion(), style: pixel(9, color: tint))),
+              const SizedBox(height: 60),
+              for (final (title, names) in _sections) ...[
+                Center(child: Text(title, style: pixel(9, color: tint))),
+                const SizedBox(height: 10),
+                for (final n in names)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(n, textAlign: TextAlign.center, style: mono(26, color: Colors.white, height: 1.05)),
+                  ),
+                const SizedBox(height: 44),
+              ],
+              Center(
+                child: OutlinedButton(
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'COUNTER',
+                    applicationVersion: appVersion(),
+                  ),
+                  child: const Text('EVERY LICENCE, IN FULL'),
+                ),
+              ),
+              const SizedBox(height: 60),
+              Center(child: Text('NO SIGNAL NEEDED.', style: mono(30, color: alpha(Colors.white, 0.8)))),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
