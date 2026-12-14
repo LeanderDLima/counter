@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
+import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -67,16 +67,16 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
 
   // the card's own picture, shrunk to a few pixels: stretched back up it's a
   // soft blur of the picture, and its pixels give the palette
-  ui.Image? _pic;
+  dui.Image? _pic;
   List<Color>? _picPalette;
 
   Future<void> _loadPicture() async {
     final bytes = cardBgBytes(widget.c);
     if (bytes == null) return;
     try {
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 24);
+      final codec = await dui.instantiateImageCodec(bytes, targetWidth: 24);
       final img = (await codec.getNextFrame()).image;
-      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final data = await img.toByteData(format: dui.ImageByteFormat.rawRgba);
       if (!mounted || data == null) return;
       setState(() {
         _pic = img;
@@ -338,7 +338,7 @@ class _Drift extends CustomPainter {
   final Color a, b;
 
   /// The card's picture (tiny) and colours taken from it, when it has one.
-  final ui.Image? pic;
+  final dui.Image? pic;
   final List<Color>? palette;
 
   /// Neighbouring shades of the card's colour, like a music app pulls from
@@ -428,7 +428,7 @@ class _Drift extends CustomPainter {
         Offset.zero & size,
         Paint()
           ..blendMode = BlendMode.screen
-          ..shader = ui.Gradient.linear(
+          ..shader = dui.Gradient.linear(
             Offset(x - w * 0.35, 0),
             Offset(x + w * 0.35, h * 0.4),
             const [Color(0x00FFFFFF), Color(0x1FFFFFFF), Color(0x00FFFFFF)],
@@ -459,13 +459,13 @@ class _Drift extends CustomPainter {
 /// length, tiny dots up close. Drawn once per size.
 class _Dither extends CustomPainter {
   const _Dither();
-  static ui.Picture? _pic;
+  static dui.Picture? _pic;
   static Size? _size;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (_pic == null || _size != size) {
-      final rec = ui.PictureRecorder();
+      final rec = dui.PictureRecorder();
       final c = Canvas(rec);
       const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
       final dark = <Offset>[], light = <Offset>[];
@@ -476,8 +476,8 @@ class _Dither extends CustomPainter {
           if (v > 12) light.add(Offset(x.toDouble(), y.toDouble()));
         }
       }
-      c.drawPoints(ui.PointMode.points, dark, Paint()..color = const Color(0x22000000)..strokeWidth = 1.2);
-      c.drawPoints(ui.PointMode.points, light, Paint()..color = const Color(0x14FFFFFF)..strokeWidth = 1.2);
+      c.drawPoints(dui.PointMode.points, dark, Paint()..color = const Color(0x22000000)..strokeWidth = 1.2);
+      c.drawPoints(dui.PointMode.points, light, Paint()..color = const Color(0x14FFFFFF)..strokeWidth = 1.2);
       _pic = rec.endRecording();
       _size = size;
     }
