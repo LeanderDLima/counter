@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import 'dart:ui' as ui;
+import 'dart:ui' as dui;
 
 import 'editions.dart';
 import 'material.dart';
@@ -192,7 +192,7 @@ class CardSurface extends StatelessWidget {
             if (frosted)
               Positioned.fill(
                 child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
+                  filter: dui.ImageFilter.blur(sigmaX: 9, sigmaY: 9),
                   child: const ColoredBox(color: Color(0x33000000)),
                 ),
               ),
