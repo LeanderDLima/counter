@@ -17,8 +17,20 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
-## Next release
+## 2.0.0 — 14 Dec 2026
 
+- Cards are made of a material now. Nine finishes, each catching light its own way: Gradient, Matte, Glass, Frosted, Brushed, Mirror, Holo, Pearl and Carbon (Noir cards become Carbon). Under More looks: a Shine slider for how much light a card throws back, and six textures (Grain, Linen, Halftone, Leather, Guilloche, Sandblast) that the light catches as you tilt. Textures join the dice roll once More looks is open.
+- Tilting feels like one solid card: the edge is one smooth side instead of three layers, the light sits on the surface and moves with it, and on the member card your finger and the gyro move it the same way.
+- Real glass: in the wallet, a glass card blurs the card behind it. Settings > Power user > Real glass, and off in battery saver.
+- A colour for the other writing on a card (labels, numbers, the icon), next to the name colour.
+- Foil, Balatro-style: steel blue, pressed with fine rings that swing round as you tilt. The edition picker no longer shows a count of shows.
+- Your member card can be dressed like any card: its own colour, finish, texture, shine, edition, seal, stickers and picture. Plus: your name in classic, embossed capitals or your signature; No. 000 001 or your own tag; choose what the stats strip shows. Milestones replace levels: no tiers, just your own firsts. Double-tap it for the back: an engraving, a scratchpad you draw on, or a tilt game.
+- Onboarding: after your name you sign your card (or skip).
+- Stamp cards: the free reward can be turned off, the favourite can be a drink, an item, a meal or a note (or hidden), plus stamp expiry and small print, all under Advanced. A proper chest.
+- Scrapbook: halftone print, paper grain, a perforated tear, a punch hole, a USED stamp and your note in pen. Tickets in the scrapbook are kept as they were and can't be edited, and the app says so before they get there.
+- Tickets show your card's own picture and finish, same as the Cards tab. Tap the code to show it full screen (the Full button is gone).
+- Export: choose what goes in (cards, tickets, settings).
+- The status strip clock follows your 12/24-hour setting. Search uses a plain black background in battery saver. The Add Card types fit better on screen. Stickers land where you see them in the preview.
 - The app icon is now a proper adaptive icon, so the phone rounds it the same everywhere, including the lock screen and notifications (it was a sharp square there). It also works with Android's themed icons.
 - Live ticket notification: there's a gap between the name and the countdown, and the lines read cleaner ("Then: Half-time 08:25", "Seats: ...").
 - Fixed: Polychrome and Negative broke tickets (missing QR, square corner). Tickets keep the live effect; only cards use the faster picture.
