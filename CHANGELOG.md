@@ -19,6 +19,7 @@ building anything big.
 
 ## 2.1.0 — 14 Dec 2026
 
+- A big wallet flicks like a deck: as you scroll, each card lifts, tips back and tucks under at the top, and the scroll settles on a card with a tick. A wallet that fits on screen stays still.
 - The card page sits closer to the top, with less empty space above the card.
 - A soft swell of the card's colour behind the panels when you add a stamp, redeem or tap the code (not on top of them).
 - The full-screen code has a slowly drifting background in the card's colours, and swells as it opens. It rests after 10 seconds without a touch and in battery saver.
