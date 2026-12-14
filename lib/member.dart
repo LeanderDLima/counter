@@ -38,6 +38,7 @@ CardItem memberItem(Store s, [Map<String, dynamic>? look, String? pattern]) {
       if (l['texture'] != null) 'texture': l['texture'],
       if (l['shine'] != null) 'shine': l['shine'],
       if (l['light'] != null) 'light': l['light'],
+      if (l['thick'] != null) 'thick': l['thick'],
       'edition': s.opt('memberEdition'),
       'seal': l['seal'] ?? 'none',
       if (l['stickers'] is List) 'stickers': l['stickers'],

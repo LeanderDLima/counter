@@ -31,6 +31,16 @@ building anything big.
 - Tickets show your card's own picture and finish, same as the Cards tab. Tap the code to show it full screen (the Full button is gone).
 - Export: choose what goes in (cards, tickets, settings).
 - The status strip clock follows your 12/24-hour setting. Search uses a plain black background in battery saver. The Add Card types fit better on screen. Stickers land where you see them in the preview.
+- Light sources under Shine: Studio (follows the material), Classic (the old soft glow), Window (daylight panes) and Neon (a coloured light from the side). And a Thickness: thin, standard or thick.
+- Tilting follows real physics: tip one side away and you see the edge on the side that comes towards you, plus a little of the bottom. More up and down tilt.
+- Glass is tinted now, so a glass card looks the same in the wallet as on its own page.
+- A soft pulse of the card's colour when you add a stamp, redeem, or tap the code.
+- The back of your member card: mini golf with walls, a flag and a ball that drops in; a five-page scratchpad you flip over the top; a smoother flip.
+- New card: the six types fit on the screen; Scan a code, Add several at once and Quick add sit just below.
+- Onboarding: name, then your colour, then your signature (one box, the same shape as on the card), then your card.
+- Settings: a new Credits page (rolling, like the end of a film) and a refreshed maker card.
+- Max brightness on a card page is off by default. Wallet is the layout for everyone (switch any time).
+- Fixed: a card's own page now updates straight after you edit it; ticket stubs keep their rounded corners; Negative and Polychrome no longer vanish in the edition picker; Holo's film is finer; stickers on the board land exactly where they show on the card.
 - The app icon is now a proper adaptive icon, so the phone rounds it the same everywhere, including the lock screen and notifications (it was a sharp square there). It also works with Android's themed icons.
 - Live ticket notification: there's a gap between the name and the countdown, and the lines read cleaner ("Then: Half-time 08:25", "Seats: ...").
 - Fixed: Polychrome and Negative broke tickets (missing QR, square corner). Tickets keep the live effect; only cards use the faster picture.

@@ -37,6 +37,10 @@ String finishOf(CardItem c) {
   return f == 'noir' ? 'carbon' : f;
 }
 
+/// How thick the card is when it tilts: thin, standard or thick.
+const cardThickness = <String>['thin', 'standard', 'thick'];
+double thicknessOf(CardItem c) => const {'thin': 0.35, 'thick': 1.7}[c.s('thick', 'standard')] ?? 1.0;
+
 /// Where the light on it comes from (see cardLights).
 String lightOf(CardItem c) => c.s('light', 'studio');
 

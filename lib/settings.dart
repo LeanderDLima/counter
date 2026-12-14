@@ -893,6 +893,8 @@ class _ProfilePageState extends State<ProfilePage> {
         divisions: 20,
         onChanged: (v) => _set('shine', v),
       ),
+      _label('THICKNESS'),
+      _chips(cardThickness, (_look['thick'] ?? 'standard').toString(), (v) => _set('thick', v)),
       _label('LIGHT'),
       _chips(cardLights, (_look['light'] ?? 'studio').toString(), (v) => _set('light', v), labels: const {
         'studio': 'Studio',

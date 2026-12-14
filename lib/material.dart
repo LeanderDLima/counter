@@ -417,7 +417,7 @@ class EdgePainter extends CustomPainter {
         (Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius))));
     if (shadow) {
       canvas.drawPath(
-          shape.shift(Offset(-x * 12, 16 - y * 8)),
+          shape.shift(Offset(x * 10, 16 - y * 10)),
           Paint()
             ..color = const Color.fromRGBO(0, 0, 0, 0.45)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16));
@@ -427,7 +427,10 @@ class EdgePainter extends CustomPainter {
     for (var i = n; i >= 1; i--) {
       final f = i / n;
       p.color = Color.lerp(color, Colors.black, 0.22 + 0.38 * f)!;
-      canvas.drawPath(shape.shift(Offset(-x * depth * f, depth * f * (1 - y * 0.6))), p);
+      // the side you see is the one turned towards you: tip the right edge away
+      // and the left edge shows, tip the top away and the bottom shows (and the
+      // other way round), with a little thickness along the bottom at rest
+      canvas.drawPath(shape.shift(Offset(x * depth * f, depth * f * (0.6 - y * 1.3))), p);
     }
   }
 

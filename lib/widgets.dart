@@ -14,7 +14,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'editions.dart';
-import 'faces.dart' show finishOf, textureOf, shineOf, lightOf, CardSurface, subInk, nameInk;
+import 'faces.dart' show finishOf, textureOf, shineOf, lightOf, thicknessOf, CardSurface, subInk, nameInk;
 import 'material.dart';
 import 'perf.dart';
 import 'theme.dart';
@@ -1850,8 +1850,9 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
   @override
   Widget build(BuildContext context) {
     final edge = widget.edge;
-    final d = widget.depth;
     final c = widget.card;
+    // the card's own thickness (thin, standard, thick) scales its edge
+    final d = widget.depth * (c == null ? 1.0 : thicknessOf(c));
     final finish = widget.finish ?? (c == null ? 'gradient' : finishOf(c));
     final texture = widget.texture ?? (c == null ? 'none' : textureOf(c));
     final shine = widget.shine ?? (c == null ? 1.0 : shineOf(c));
@@ -1879,7 +1880,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
       alignment: Alignment.center,
       transform: Matrix4.identity()
         ..setEntry(3, 2, 0.0012)
-        ..rotateX(_y * 0.35)
+        ..rotateX(_y * 0.5)
         ..rotateY(_x * 0.45),
       child: Stack(clipBehavior: Clip.none, children: [
         if (edge != null) side(),

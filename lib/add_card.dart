@@ -121,6 +121,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String _texture = 'none';
   double _shine = 1.0;
   String _light = 'studio';
+  String _thick = 'standard';
   String _edition = 'base';
   String _seal = 'none';
   List<int> _stickers = [];
@@ -192,6 +193,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _texture = textureOf(e);
       _shine = shineOf(e);
       _light = lightOf(e);
+      _thick = e.s('thick', 'standard');
       final sc = e.data['subColor'];
       if (sc is int) _subColor = sc;
       _font = e.s('font', 'modern');
@@ -623,6 +625,11 @@ class _AddCardPageState extends State<AddCardPage> {
     } else {
       data['light'] = _light;
     }
+    if (_thick == 'standard') {
+      data.remove('thick');
+    } else {
+      data['thick'] = _thick;
+    }
     data.remove('icon');
     data.remove('pix');
     data..remove('chip')..remove('chipSrc')..remove('chipPx');
@@ -721,6 +728,11 @@ class _AddCardPageState extends State<AddCardPage> {
       data.remove('light');
     } else {
       data['light'] = _light;
+    }
+    if (_thick == 'standard') {
+      data.remove('thick');
+    } else {
+      data['thick'] = _thick;
     }
     _dates.forEach((k, v) {
       if (v != null) data[k] = v.millisecondsSinceEpoch;
@@ -2062,6 +2074,7 @@ class _AddCardPageState extends State<AddCardPage> {
           child: Text('Tilt the preview above to see it. Matte barely shines, mirror a lot.',
               style: ui(13, color: Pal.muted)),
         ),
+        _choice('THICKNESS', cardThickness, _thick, (v) => setState(() => _thick = v)),
         _choice('LIGHT', cardLights, _light, (v) => setState(() => _light = v)),
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
