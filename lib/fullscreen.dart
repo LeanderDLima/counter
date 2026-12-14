@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +15,7 @@ import 'types.dart';
 import 'widgets.dart';
 import 'platform.dart';
 import 'perf.dart';
+import 'material.dart' show TextureLayer;
 
 /// Full screen: just the code, huge, on paper, with what the person at the
 /// counter needs to see. Tap anywhere to close.
@@ -57,8 +60,63 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
     if (widget.store.flag('motion') && !Perf.saver.value) _swell.forward();
     Perf.calmChanges.addListener(_sync);
     _sync();
+    _loadPicture();
     setCounterScreen(bright: true, awake: true);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  // the card's own picture, shrunk to a few pixels: stretched back up it's a
+  // soft blur of the picture, and its pixels give the palette
+  ui.Image? _pic;
+  List<Color>? _picPalette;
+
+  Future<void> _loadPicture() async {
+    final bytes = cardBgBytes(widget.c);
+    if (bytes == null) return;
+    try {
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 24);
+      final img = (await codec.getNextFrame()).image;
+      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (!mounted || data == null) return;
+      setState(() {
+        _pic = img;
+        _picPalette = _paletteFrom(data, img.width * img.height);
+      });
+    } catch (_) {}
+  }
+
+  /// The picture's main colours: pixels grouped into buckets, the busiest
+  /// and most colourful first, near-duplicates dropped.
+  static List<Color>? _paletteFrom(ByteData d, int n) {
+    final buckets = <int, (int, int, int, int)>{};
+    for (var i = 0; i < n; i++) {
+      final r = d.getUint8(i * 4), g = d.getUint8(i * 4 + 1), b = d.getUint8(i * 4 + 2);
+      final k = (r >> 5) << 6 | (g >> 5) << 3 | (b >> 5);
+      final o = buckets[k] ?? (0, 0, 0, 0);
+      buckets[k] = (o.$1 + r, o.$2 + g, o.$3 + b, o.$4 + 1);
+    }
+    final cols = [
+      for (final v in buckets.values) Color.fromARGB(255, v.$1 ~/ v.$4, v.$2 ~/ v.$4, v.$3 ~/ v.$4),
+    ];
+    double score(Color c) {
+      final hsl = HSLColor.fromColor(c);
+      final cnt = buckets.values.firstWhere((v) => Color.fromARGB(255, v.$1 ~/ v.$4, v.$2 ~/ v.$4, v.$3 ~/ v.$4) == c).$4;
+      return cnt * (0.35 + hsl.saturation) * (hsl.lightness > 0.06 ? 1 : 0.3);
+    }
+    cols.sort((x, y) => score(y).compareTo(score(x)));
+    final out = <Color>[];
+    for (final c in cols) {
+      if (out.every((o) =>
+          ((o.r - c.r).abs() + (o.g - c.g).abs() + (o.b - c.b).abs()) > 0.25)) {
+        out.add(c);
+      }
+      if (out.length == 6) break;
+    }
+    final base = [...out];
+    for (var i = 0; base.isNotEmpty && out.length < 6; i++) {
+      out.add(base[i % base.length]);
+    }
+    return out.length == 6 ? out : null;
   }
 
   // drift only while someone's looking: it rests after 10 s without a touch,
@@ -118,11 +176,18 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                       swell: math.sin(_swell.value * math.pi),
                       a: c.main,
                       b: c.second,
+                      pic: _pic,
+                      palette: _picPalette,
                     ),
                   ),
                 ),
               ),
             ),
+          ),
+          // film grain and a fine pixel dither on top: print, not a flat screen
+          const Positioned.fill(child: IgnorePointer(child: Opacity(opacity: 0.7, child: TextureLayer('grain')))),
+          const Positioned.fill(
+            child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _Dither()))),
           ),
           SafeArea(
             child: Padding(
@@ -268,9 +333,13 @@ void showCashierNumber(BuildContext context, String code, Color ink, Color paper
 /// background moves like a lava lamp behind the code. Radial gradients are
 /// already blurry, so there's no real blur to pay for.
 class _Drift extends CustomPainter {
-  _Drift({required this.t, required this.swell, required this.a, required this.b});
+  _Drift({required this.t, required this.swell, required this.a, required this.b, this.pic, this.palette});
   final double t, swell;
   final Color a, b;
+
+  /// The card's picture (tiny) and colours taken from it, when it has one.
+  final ui.Image? pic;
+  final List<Color>? palette;
 
   /// Neighbouring shades of the card's colour, like a music app pulls from
   /// album art: the hue nudged either way, a deep one and a light one.
@@ -296,7 +365,7 @@ class _Drift extends CustomPainter {
     final w = size.width, h = size.height;
     final r = math.max(w, h);
     final p = t * 2 * math.pi;
-    final pal = _palette();
+    final pal = palette ?? _palette();
     // the whole screen takes the card's colour, deep at the bottom
     canvas.drawRect(
       Offset.zero & size,
@@ -311,6 +380,26 @@ class _Drift extends CustomPainter {
           ],
         ).createShader(Offset.zero & size),
     );
+    // the picture itself, stretched up from a few pixels so it's one big
+    // blur, drifting slowly
+    final img = pic;
+    if (img != null) {
+      final grow = 1.25 + 0.08 * math.sin(p);
+      final dw = w * grow, dh = dw * img.height / img.width;
+      final dst = Rect.fromCenter(
+        center: Offset(w / 2 + w * 0.05 * math.cos(p), h / 2 + h * 0.04 * math.sin(p * 2)),
+        width: math.max(dw, h * grow * img.width / img.height),
+        height: math.max(dh, h * grow),
+      );
+      canvas.drawImageRect(
+        img,
+        Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+        dst,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = const Color(0x99FFFFFF),
+      );
+    }
     // big soft blobs, each on its own slow loop
     final blobs = <(Offset, double, Color, double)>[
       (Offset(w * (0.25 + 0.3 * math.sin(p)), h * (0.22 + 0.16 * math.cos(p * 2))), 0.62, pal[0], 0.75),
@@ -330,6 +419,23 @@ class _Drift extends CustomPainter {
               .createShader(Rect.fromCircle(center: c, radius: radius)),
       );
     }
+    // now and then a soft band of light passes across, as if the phone
+    // caught a lamp
+    final sweep = (t * 3) % 1.0;
+    if (sweep < 0.35) {
+      final x = -w * 0.6 + (w * 2.2) * (sweep / 0.35);
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..blendMode = BlendMode.screen
+          ..shader = ui.Gradient.linear(
+            Offset(x - w * 0.35, 0),
+            Offset(x + w * 0.35, h * 0.4),
+            const [Color(0x00FFFFFF), Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+            const [0, 0.5, 1],
+          ),
+      );
+    }
     // the swell as the code opens, centred behind it
     if (swell > 0.001) {
       final c = Offset(w / 2, h * 0.45);
@@ -344,5 +450,40 @@ class _Drift extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _Drift old) => old.t != t || old.swell != swell || old.a != a || old.b != b;
+  bool shouldRepaint(covariant _Drift old) =>
+      old.t != t || old.swell != swell || old.a != a || old.b != b || old.pic != pic || old.palette != palette;
+}
+
+
+/// A fine ordered pixel dither, like an old screen: barely there at arm's
+/// length, tiny dots up close. Drawn once per size.
+class _Dither extends CustomPainter {
+  const _Dither();
+  static ui.Picture? _pic;
+  static Size? _size;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (_pic == null || _size != size) {
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec);
+      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      final dark = <Offset>[], light = <Offset>[];
+      for (var y = 0; y < size.height; y += 3) {
+        for (var x = 0; x < size.width; x += 3) {
+          final v = bayer[(y ~/ 3 % 4) * 4 + (x ~/ 3 % 4)];
+          if (v < 3) dark.add(Offset(x.toDouble(), y.toDouble()));
+          if (v > 12) light.add(Offset(x.toDouble(), y.toDouble()));
+        }
+      }
+      c.drawPoints(ui.PointMode.points, dark, Paint()..color = const Color(0x22000000)..strokeWidth = 1.2);
+      c.drawPoints(ui.PointMode.points, light, Paint()..color = const Color(0x14FFFFFF)..strokeWidth = 1.2);
+      _pic = rec.endRecording();
+      _size = size;
+    }
+    canvas.drawPicture(_pic!);
+  }
+
+  @override
+  bool shouldRepaint(covariant _Dither old) => false;
 }
