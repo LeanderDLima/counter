@@ -22,7 +22,7 @@ building anything big.
 - A big wallet flicks like a deck: as you scroll, each card lifts, tips back and tucks under at the top, and the scroll settles on a card with a tick. A wallet that fits on screen stays still.
 - The card page sits closer to the top, with less empty space above the card.
 - A soft swell of the card's colour behind the panels when you add a stamp, redeem or tap the code (not on top of them).
-- The full-screen code has a slowly drifting background in the card's colours, and swells as it opens. It rests after 10 seconds without a touch and in battery saver.
+- The full-screen code has a living background, like lyrics in a music app: the card's colour and its neighbouring shades drift across the whole screen, and swells as it opens. It rests after 10 seconds without a touch and in battery saver.
 - Stamp card options are a proper button now, with a third switch: Show the stamp book (off keeps just the count and +1).
 - The maker card in Settings is frosted glass, back to its simpler look, with the Credits button. Credits name the testers.
 - Tidied away some code nothing used any more.

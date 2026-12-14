@@ -46,7 +46,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   // the background drifts slowly, like lyrics in a music app; it rests in
   // battery saver and when Animations are off
   late final AnimationController _drift =
-      AnimationController(vsync: this, duration: const Duration(seconds: 24));
+      AnimationController(vsync: this, duration: const Duration(seconds: 16));
   // and swells once, behind the code, as it opens
   late final AnimationController _swell =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -272,18 +272,53 @@ class _Drift extends CustomPainter {
   final double t, swell;
   final Color a, b;
 
+  /// Neighbouring shades of the card's colour, like a music app pulls from
+  /// album art: the hue nudged either way, a deep one and a light one.
+  List<Color> _palette() {
+    final h = HSLColor.fromColor(a);
+    Color shift(double dh, double s, double l) => h
+        .withHue((h.hue + dh) % 360)
+        .withSaturation((h.saturation * s).clamp(0.25, 0.95))
+        .withLightness(l.clamp(0.08, 0.72))
+        .toColor();
+    return [
+      shift(0, 1.0, h.lightness),
+      shift(-28, 0.95, h.lightness * 0.9),
+      shift(32, 0.9, h.lightness * 1.05),
+      shift(-55, 0.8, 0.22),
+      shift(18, 0.6, 0.62),
+      Color.lerp(b, a, 0.4)!,
+    ];
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final r = math.max(w, h);
     final p = t * 2 * math.pi;
-    final dark = Color.lerp(a, Colors.black, 0.5)!;
-    final light = Color.lerp(a, Colors.white, 0.25)!;
+    final pal = _palette();
+    // the whole screen takes the card's colour, deep at the bottom
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(pal[0], Colors.black, 0.45)!,
+            Color.lerp(pal[3], Colors.black, 0.55)!,
+            Color.lerp(pal[1], Colors.black, 0.75)!,
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    // big soft blobs, each on its own slow loop
     final blobs = <(Offset, double, Color, double)>[
-      (Offset(w * (0.3 + 0.25 * math.sin(p)), h * (0.3 + 0.15 * math.cos(p * 2))), 0.55, a, 0.38),
-      (Offset(w * (0.75 + 0.2 * math.cos(p + 1)), h * (0.55 + 0.2 * math.sin(p + 2))), 0.5, b, 0.3),
-      (Offset(w * (0.5 + 0.3 * math.sin(p * 2 + 3)), h * (0.8 + 0.1 * math.cos(p + 4))), 0.6, dark, 0.35),
-      (Offset(w * (0.2 + 0.2 * math.cos(p * 3 + 5)), h * (0.65 + 0.15 * math.sin(p * 2 + 1))), 0.4, light, 0.22),
+      (Offset(w * (0.25 + 0.3 * math.sin(p)), h * (0.22 + 0.16 * math.cos(p * 2))), 0.62, pal[0], 0.75),
+      (Offset(w * (0.8 + 0.22 * math.cos(p + 1)), h * (0.42 + 0.22 * math.sin(p + 2))), 0.58, pal[1], 0.65),
+      (Offset(w * (0.45 + 0.35 * math.sin(p * 2 + 3)), h * (0.78 + 0.12 * math.cos(p + 4))), 0.7, pal[3], 0.7),
+      (Offset(w * (0.15 + 0.25 * math.cos(p * 3 + 5)), h * (0.6 + 0.18 * math.sin(p * 2 + 1))), 0.5, pal[2], 0.6),
+      (Offset(w * (0.7 + 0.25 * math.sin(p * 2 + 2)), h * (0.12 + 0.1 * math.cos(p * 3))), 0.45, pal[4], 0.45),
+      (Offset(w * (0.5 + 0.3 * math.cos(p + 2.5)), h * (0.5 + 0.25 * math.sin(p * 2 + 4))), 0.55, pal[5], 0.4),
     ];
     for (final (c, rad, col, op) in blobs) {
       final radius = r * rad;
