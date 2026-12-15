@@ -19,7 +19,8 @@ building anything big.
 
 ## Next release
 
-- The back of a card has a little paper sticker for this month, with a box inked in for every day it came out, COUNTER's own hologram (the pixel C, shifting colour as you tilt) and small print in COUNTER's voice.
+- Tickets tab: the stubs' card faces no longer shimmer in the list (they still do on the ticket's own page), which was making each stub's picture redraw every frame.
+- The back of a card has a little paper sticker for this month in the card's colours, with paper grain, a matte sheen and one corner not quite pressed down, and a box inked in for every day it came out, COUNTER's own hologram (the pixel C, shifting colour as you tilt) and small print in COUNTER's voice.
 - The scanner screen is tidier: no second close button, and the note at the bottom no longer covers the zoom, gallery and flip buttons. A quiet line at the top says it reads on the phone, and the scanner is dressed as COUNTER: pixel type, squarer buttons and window in your colour, and no live camera blur (cooler phone).
 - Tickets scroll smoothly: the page no longer rebuilds every second for the countdowns (only the digits redraw), each stub's picture is never retaken for the clock, and every stub is drawn as the page opens instead of while you scroll.
 - The backs of cards are useful now. Flip a card for its number, big and grouped for a cashier to type (tap to copy, masked if you hide numbers), and the last three times you showed it, receipt style, beside your signature. Flip a ticket for the booking ref (tap to copy), how to get in (gate, screen, doors, parking) and a line to remember it by, written in pen, so only once. That line is what the scrapbook stub shows.

@@ -20,6 +20,7 @@ import 'seats.dart';
 import 'editions.dart' show TiltScope;
 import 'extras.dart';
 import 'faces.dart';
+import 'material.dart' show TextureLayer;
 import 'fields.dart';
 import 'perf.dart';
 import 'reminders.dart';
@@ -532,15 +533,60 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       final paper = Color.lerp(c.main, Colors.white, 0.84)!;
       final paper2 = Color.lerp(c.second, Colors.white, 0.84)!;
       final ink = Color.lerp(c.main, Colors.black, 0.72)!;
-      return Transform.rotate(
+      // drawn once as a picture (grain, sheen and all), so tilting the card
+      // only moves it; a new one when the card or the day changes
+      return StillPicture(
+        key: ValueKey('sticker|${c.id}|${c.main.toARGB32()}|${c.second.toARGB32()}|${shown.length}|${now.day}'),
+        // a margin inside the picture so the shadows aren't cut off at its edge
+        child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Transform.rotate(
         angle: -0.012,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [paper, paper2]),
             borderRadius: BorderRadius.circular(3),
-            boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1.5))],
+            boxShadow: const [
+              BoxShadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1.5)),
+              // one corner not quite pressed down: a little more shadow under it
+              BoxShadow(color: Color(0x40000000), blurRadius: 4, offset: Offset(5, 3.5), spreadRadius: -4),
+            ],
           ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: Stack(children: [
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [paper, paper2])))),
+              // paper grain, faint enough that the colour still shows
+              const Positioned.fill(child: Opacity(opacity: 0.35, child: TextureLayer('grain'))),
+              // a matte sheen along the top edge: paper, not the card's gloss
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.center,
+                      colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF)],
+                    ),
+                  ),
+                ),
+              ),
+              // the lifted corner catches a touch more light
+              const Positioned(
+                right: 0,
+                bottom: 0,
+                width: 14,
+                height: 10,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomRight,
+                      end: Alignment.topLeft,
+                      colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+          padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               Text('${monthsShort[now.month - 1].toUpperCase()} ${now.year}', style: pixel(6, color: ink)),
@@ -568,6 +614,11 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               ]);
             }),
           ]),
+              ),
+            ]),
+          ),
+        ),
+        ),
         ),
       );
     }
@@ -665,7 +716,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, weight: FontWeight.w600, color: white)),
               if (!ticket) ...[
                 const Spacer(),
-                punches(),
+                Transform.translate(offset: const Offset(-6, 0), child: punches()),
               ],
               const Spacer(),
               if (ticket)

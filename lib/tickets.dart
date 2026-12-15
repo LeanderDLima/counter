@@ -236,6 +236,9 @@ class _Stub extends StatelessWidget {
             card: c,
             store: store,
             radius: 0,
+            // still, like the wallet's cards: a shimmer here would retake the
+            // stub's picture every frame. It moves on the ticket's own page.
+            animate: false,
             // rounded on top like the stub, so a glass rim follows the corner
             corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 24))),
             child: Padding(
