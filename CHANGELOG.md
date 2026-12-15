@@ -23,6 +23,7 @@ building anything big.
 - Cooler phone: holo cards redraw their colour shift 30 times a second instead of up to 120 (looks the same), the member card in Settings stops tilting and animating when it's scrolled out of sight, and Real glass blur now starts off (turn it on in Settings if you want it).
 - Full-screen code: tap the code to turn the whole screen white with a black code (any scanner reads it), tap again for colour. Slide up or down along either edge to set the brightness.
 - The full-screen code background is livelier (faster drift, bigger breathing, a slow ring from behind the code, pixel motes floating up) and has no sweeping shine any more, and more contrast: a darker base with richer colour and deeper shadows.
+- Stats: bigger numbers, and each tile gets a little colourful pixel chart (shows per day, active days, the last 7 days of your streak, every wallet card). No more NEW label when there's nothing earlier to compare with.
 - Credits: Alwin joins the testers.
 - New card: the six types are tidier panels, each with its icon, name and a few words that never get cut off. They rise in one after another, and the icons breathe gently, each slightly out of step. The one you pick lights up in your colour.
 - The full-screen code background moves over the whole screen, top to bottom, and keeps moving for 20 seconds after your last touch.

@@ -141,14 +141,16 @@ class _StatsPageState extends State<StatsPage> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 1.35,
+                childAspectRatio: 1.12,
                 children: [
-                  _kpi('SHOWS', '${cur.length}', _delta(cur.length, prev.length), 'times at the counter'),
+                  _kpi('SHOWS', '${cur.length}', _delta(cur.length, prev.length), 'times at the counter',
+                      _bars(counts.length > 30 ? counts.sublist(counts.length - 30) : counts)),
                   _kpi('ACTIVE DAYS', '${(activeDays / span * 100).round()}%', _delta(activeDays, prevActive),
-                      '$activeDays of $span days'),
-                  _kpi('STREAK', '$streak', null, 'days now · best $best'),
+                      '$activeDays of $span days', _dayGrid(days, today, math.min(span, 35))),
+                  _kpi('STREAK', '$streak', null, 'days now · best $best', _streakRow(days, today)),
                   _kpi('WALLET USED', '${(usedShare * 100).round()}%', null,
-                      '${wallet.where((c) => usedCards.contains(c.id)).length} of ${wallet.length} cards'),
+                      '${wallet.where((c) => usedCards.contains(c.id)).length} of ${wallet.length} cards',
+                      _cardDots(wallet, usedCards)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -412,13 +414,76 @@ class _StatsPageState extends State<StatsPage> {
   /// ▲ 23% / ▼ 10% against the period before; null when there's nothing to compare.
   (String, Color)? _delta(int now, int before) {
     if (_range == 0) return null;
-    if (before == 0) return now == 0 ? null : ('NEW', Pal.good);
+    // nothing in the period before (a new phone or a new app): nothing to compare
+    if (before == 0) return null;
     final p = ((now - before) / before * 100).round();
     if (p == 0) return ('= SAME', Pal.muted);
     return p > 0 ? ('▲ $p%', Pal.good) : ('▼ ${-p}%', Pal.warn);
   }
 
-  Widget _kpi(String label, String value, (String, Color)? delta, String sub) => Container(
+  // COUNTER's colours, for the little charts in the tiles
+  static const _retro = [
+    Color(0xFFFF5A5F), Color(0xFFFFC145), Color(0xFF7ED6A5), Color(0xFF5FD4E8), Color(0xFF7AA2F7), Color(0xFFC38FFF),
+  ];
+
+  /// Shows per day as pixel columns, coloured left to right through the palette.
+  Widget _bars(List<int> counts) {
+    final top = counts.fold<int>(1, math.max);
+    return LayoutBuilder(builder: (context, box) {
+      final n = counts.length;
+      final gap = n > 20 ? 2.0 : 3.0;
+      final bw = ((box.maxWidth - gap * (n - 1)) / n).floorToDouble().clamp(2.0, 14.0);
+      return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (var i = 0; i < n; i++) ...[
+          if (i > 0) SizedBox(width: gap),
+          Container(
+            width: bw,
+            height: counts[i] == 0 ? 3 : (4 + 34 * counts[i] / top).roundToDouble(),
+            color: counts[i] == 0 ? Pal.line : _retro[(i * _retro.length) ~/ n],
+          ),
+        ],
+      ]);
+    });
+  }
+
+  /// One square per day, lit on the days a card came out.
+  Widget _dayGrid(Set<DateTime> days, DateTime today, int n) => Wrap(spacing: 3, runSpacing: 3, children: [
+        for (var i = n - 1; i >= 0; i--)
+          Container(
+            width: 9,
+            height: 9,
+            color: days.contains(today.subtract(Duration(days: i))) ? _retro[2] : Pal.line,
+          ),
+      ]);
+
+  /// The last 7 days, warming up through the streak.
+  Widget _streakRow(Set<DateTime> days, DateTime today) => Row(children: [
+        for (var i = 6; i >= 0; i--) ...[
+          Container(
+            width: 16,
+            height: 16,
+            margin: const EdgeInsets.only(right: 4),
+            color: days.contains(today.subtract(Duration(days: i)))
+                ? Color.lerp(_retro[1], _retro[0], (6 - i) / 6)!
+                : Pal.line,
+          ),
+        ],
+      ]);
+
+  /// Every card in the wallet as a chip of its own colour; dim if it stayed in the drawer.
+  Widget _cardDots(List<CardItem> wallet, Set<String> used) => Wrap(spacing: 4, runSpacing: 4, children: [
+        for (final c in wallet.take(24))
+          Container(
+            width: 18,
+            height: 12,
+            decoration: BoxDecoration(
+              color: used.contains(c.id) ? c.main : alpha(c.main, 0.18),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+      ]);
+
+  Widget _kpi(String label, String value, (String, Color)? delta, String sub, [Widget? art]) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Pal.surface,
@@ -430,11 +495,13 @@ class _StatsPageState extends State<StatsPage> {
             Expanded(child: Text(label, style: pixel(9, color: Pal.muted))),
             if (delta != null) Text(delta.$1, style: pixel(8, color: delta.$2)),
           ]),
+          const SizedBox(height: 10),
+          if (art != null) ClipRect(child: SizedBox(height: 40, child: Align(alignment: Alignment.bottomLeft, child: art))),
           const Spacer(),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, style: mono(46, color: Colors.white)),
+            child: Text(value, style: mono(64, color: Colors.white, height: 1)),
           ),
           Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, color: Pal.faint)),
         ]),
