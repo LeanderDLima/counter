@@ -319,8 +319,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                             enabled: store.flag('tilt') && store.flag('motion'),
                             card: c,
                             radius: cornerOf(c, 26),
-                            // the side goes black for the back, as it turns edge-on
-                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            // it's one card: the side is its own colour from both faces
+                            edge: c.main,
                             depth: 6,
                             clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                             child: v > math.pi / 2
@@ -368,14 +368,15 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                             enabled: store.flag('tilt') && store.flag('motion'),
                             card: c,
                             radius: cornerOf(c, 16),
-                            // the side goes black for the back, as it turns edge-on
-                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            // it's one card: the side is its own colour from both faces
+                            edge: c.main,
                             child: v > math.pi / 2 ? _back(c) : _face(c, t),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    // room for the card to tilt towards you without running into the code
+                    const SizedBox(height: 26),
                     _tapFull(c, BarcodeView(
                       code: c.code,
                       format: c.format,

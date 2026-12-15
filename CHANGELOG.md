@@ -17,6 +17,13 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## Next release
+
+- A flipped card keeps its own colour down the side: it's the same card from both faces.
+- More room under a card and a ticket, so tilting it towards you no longer runs it into the code or the buttons.
+- A ticket's back has the ticket's rounded corners and notches.
+- Card backs: your name is embossed like a real cardholder name, bottom left; COUNTER sits small in the corner; the last few times it was shown sit beside the month sticker.
+
 ## 2.4.0 — 15 Dec 2026
 
 - Flipping turns the whole card or ticket over, its shape, notches, texture and shine with it, so the back is the same object, not a panel laid on top; a flipped card's side is black, switched as it goes edge-on.
