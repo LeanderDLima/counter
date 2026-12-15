@@ -226,9 +226,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     Launch.i.initial().then((l) {
       if (l != null) _link(l);
     });
+    // opening straight into search: cover the tabs until search is up, so
+    // nothing is seen loading or switching behind it
+    _cover = !_locked &&
+        !store.pendingAdd &&
+        (store.flag('openSearch') || store.opt('startTab') == 'search') &&
+        store.cards.isNotEmpty;
+    // under search sits Cards from the first frame (unless you picked a tab to
+    // open on), so nothing switches behind the blur
+    if (_cover && const {'today', 'search'}.contains(store.opt('startTab'))) _tab = 1;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (store.pendingAdd) {
+      if (_cover) {
+        search(instant: true).then((_) {
+          // the usual prompts wait until you're done searching
+          if (!mounted) return;
+          if (store.number('seenWhatsNew') < whatsNewVersion) {
+            maybeShowWhatsNew(context, store);
+          } else {
+            maybeNudgeBackup(context, store);
+          }
+        });
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _cover = false);
+        });
+      } else if (store.pendingAdd) {
         store.pendingAdd = false;
         // let the onboarding finish dissolving first
         Future<void>.delayed(const Duration(milliseconds: 1000), () {
@@ -287,7 +309,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  void search({String? type}) => openSearch(context, store, _act, type: type);
+  bool _cover = false;
+
+  Future<void> search({String? type, bool instant = false}) =>
+      openSearch(context, store, _act, type: type, instant: instant);
 
   /// Tabs switched off in Settings. Cards and Settings always stay.
   Set<int> get _hiddenTabs => {
@@ -348,6 +373,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
       ),
       ),
+      if (_cover) const Positioned.fill(child: ColoredBox(color: Colors.black)),
       if (_locked)
         Positioned.fill(
           child: LockScreen(
@@ -361,7 +387,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 _link(pl);
                 return;
               }
-              if (store.flag('openSearch') && store.cards.isNotEmpty) search();
+              if (store.flag('openSearch') && store.cards.isNotEmpty) search(instant: true);
             },
           ),
         ),

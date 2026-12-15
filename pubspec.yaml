@@ -51,3 +51,6 @@ flutter:
     - family: CounterDirhamPixel
       fonts:
         - asset: assets/fonts/CounterDirhamPixel.ttf
+    - family: CounterDirhamVT
+      fonts:
+        - asset: assets/fonts/CounterDirhamVT.ttf

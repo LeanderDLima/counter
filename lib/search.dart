@@ -33,12 +33,13 @@ class SearchActions {
 bool get searchShowing => _SearchPageState.showing;
 
 Future<void> openSearch(BuildContext context, Store store, SearchActions act,
-    {String? type}) {
+    {String? type, bool instant = false}) {
   final motion = store.flag('motion');
   return Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: false,
     barrierColor: Colors.transparent,
-    transitionDuration: Duration(milliseconds: motion ? 460 : 0),
+    // opening the app straight into search: it's simply there, already blurred
+    transitionDuration: Duration(milliseconds: motion && !instant ? 460 : 0),
     reverseTransitionDuration: Duration(milliseconds: motion ? 320 : 0),
     pageBuilder: (context, a, b) =>
         SearchPage(store: store, act: act, route: a, initialType: type),
