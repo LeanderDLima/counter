@@ -594,7 +594,7 @@ String encodeShared(CardItem c) {
   final data = Map<String, dynamic>.from(c.data)
     ..removeWhere((k, v) => const {
           'files', 'logo', 'pix', 'spends', 'stampLog', 'done', 'dimAsked',
-          'vault', 'pinned', 'folder', 'seats', 'bg', 'bgSrc', 'bgPx', 'chip', 'chipSrc', 'chipPx', 'memory',
+          'vault', 'pinned', 'folder', 'seats', 'bg', 'bgSrc', 'bgPx', 'chip', 'chipSrc', 'chipPx', 'memory', 'memoryDraw',
         }.contains(k));
   final j = jsonEncode({
     't': c.type,

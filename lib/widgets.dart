@@ -1993,3 +1993,38 @@ class _StillPictureState extends State<StillPicture> {
 
 /// Changes whenever anything about the card changes, for keying a [StillPicture].
 int cardSig(CardItem c) => jsonEncode(c.toJson()).hashCode;
+
+/// Which ticket of its year this is, counting every ticket you've had that
+/// year in date order: "No. 2 OF 2026".
+(int, int)? ticketNumberOf(Store store, CardItem c) {
+  final w = c.date('when');
+  if (w == null) return null;
+  final year = [
+    for (final t in store.all)
+      if (t.type == 'ticket' && t.date('when') != null && t.date('when')!.year == w.year) t
+  ]..sort((a, b) => a.date('when')!.compareTo(b.date('when')!));
+  final i = year.indexWhere((t) => t.id == c.id);
+  return i < 0 ? null : (i + 1, w.year);
+}
+
+/// The fine print on a ticket: its number of the year, how many it admits,
+/// where in the building, how many times you looked at it.
+String ticketFinePrint(Store store, CardItem c, {bool opened = true}) {
+  final no = ticketNumberOf(store, c);
+  final admit = c.n('admit').toInt();
+  return [
+    if (no != null) 'Nº ${no.$1} OF ${no.$2}',
+    if (admit > 0) 'ADMIT $admit',
+    if (c.s('screen').isNotEmpty) c.s('screen').toUpperCase(),
+    if (opened && c.uses > 0) 'OPENED ${c.uses}×',
+  ].join(' · ');
+}
+
+/// A line written once "in pen" on a ticket: drawn on the pixel pad or typed.
+/// Drawn cells are kept in 'memoryDraw', typed words in 'memory'.
+Set<int> memoryDrawOf(CardItem c) {
+  final l = c.data['memoryDraw'];
+  return l is List ? l.whereType<num>().map((e) => e.toInt()).toSet() : <int>{};
+}
+
+bool hasMemory(CardItem c) => c.s('memory').isNotEmpty || memoryDrawOf(c).isNotEmpty;

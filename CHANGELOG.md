@@ -19,6 +19,9 @@ building anything big.
 
 ## Next release
 
+- Card backs: the month sticker is two rows, printed a little out of line (differently on every card), and a few numbers sit small on the right like an issuer's lines (times shown, how often, which day, its place in your wallet, when it was issued). The hologram is quieter: silver foil with a faint play of colour, the C pressed in.
+- Ticket backs: TICKET NO. when there's no booking ref, the small print (its number of the year, admit, screen, times opened, how far ahead you booked), and the line to remember it by can be drawn on a pixel pad or typed. Still in pen, so once.
+- Scrapbook stubs: a real punched hole, the small print, and your pen line, drawn or written; without one, VOID AFTER USE · NO RE-ENTRY.
 - Tickets tab: the stubs' card faces no longer shimmer in the list (they still do on the ticket's own page), which was making each stub's picture redraw every frame.
 - The back of a card has a little paper sticker for this month in the card's colours, with paper grain, a matte sheen and one corner not quite pressed down, and a box inked in for every day it came out, COUNTER's own hologram (the pixel C, shifting colour as you tilt) and small print in COUNTER's voice.
 - The scanner screen is tidier: no second close button, and the note at the bottom no longer covers the zoom, gallery and flip buttons. A quiet line at the top says it reads on the phone, and the scanner is dressed as COUNTER: pixel type, squarer buttons and window in your colour, and no live camera blur (cooler phone).
