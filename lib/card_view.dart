@@ -331,7 +331,13 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                                         maintainAnimation: true,
                                         maintainState: true,
                                         child: _stub(c)),
-                                    Positioned.fill(child: _back(c, fill: true)),
+                                    // the back keeps the ticket's shape: rounded corners and notches
+                                    Positioned.fill(
+                                      child: ClipPath(
+                                        clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
+                                        child: _back(c, fill: true),
+                                      ),
+                                    ),
                                   ])
                                 : _stub(c),
                           ),
@@ -384,6 +390,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                     )),
                     FieldsPanel(store: store, card: c, onlyBig: true),
                   ],
+                  // a ticket is tall, and tilted towards you it grows at the bottom,
+                  // so it gets room before the buttons
+                  if (c.type == 'ticket') const SizedBox(height: 22),
                   if (alert != null) ...[
                     const SizedBox(height: 10),
                     Container(
