@@ -419,17 +419,27 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
   Duration _last = Duration.zero;
   int _lastBump = 0;
   Timer? _idle;
+  // the tilt when the game last went to sleep: only a real change wakes it,
+  // not the sensor's tiny wobble
+  Offset _sleptAt = Offset.zero;
+  // time since the ball last visibly moved, and a step budget for ~60 a second
+  double _still = 0, _acc = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _tilt = TiltScope.of(context);
-    if (!_t.isActive && _tilt.distance > 0.01) _t.start();
-    _idle?.cancel();
-    _idle = Timer(const Duration(seconds: 4), () {
-      if (_t.isActive) _t.stop();
+    if (!_t.isActive && (_tilt - _sleptAt).distance > 0.02) {
       _last = Duration.zero;
-    });
+      _still = 0;
+      _t.start();
+    }
+  }
+
+  void _sleep() {
+    if (_t.isActive) _t.stop();
+    _sleptAt = _tilt;
+    _last = Duration.zero;
   }
 
   /// A new hole: somewhere away from the ball, with a wall or two in between.
@@ -456,9 +466,19 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
   }
 
   void _step(Duration now) {
-    final dt = _last == Duration.zero ? 0.016 : ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    final dt0 = _last == Duration.zero ? 0.016 : ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = now;
-    if (!mounted || !Perf.visible(context) || _sink.isAnimating) return;
+    if (!mounted || !Perf.visible(context)) {
+      _sleep();
+      return;
+    }
+    if (_sink.isAnimating) return;
+    // at most ~60 steps a second, even on a 120 Hz screen: the ball moves the
+    // same, the phone does half the work
+    _acc += dt0;
+    if (_acc < 1 / 62) return;
+    final dt = _acc.clamp(0.0, 0.05);
+    _acc = 0;
     // tip the phone right and the ball rolls right: the card's tilt reading
     // runs the other way round on the x axis, so it's flipped here
     var v = (_v + Offset(-_tilt.dx, _tilt.dy) * 2.4 * dt) * 0.985;
@@ -491,6 +511,15 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
       _lastBump = now.inMilliseconds;
       buzz('tick');
     }
+    // only redraw when the ball has visibly moved; resting against a wall or
+    // sitting still costs nothing, and after a moment of stillness the game sleeps
+    if ((b - _ball).distance < 0.0008) {
+      _v = v;
+      _still += dt;
+      if (_still > 1.5) _sleep();
+      return;
+    }
+    _still = 0;
     setState(() {
       _ball = b;
       _v = v;
@@ -528,7 +557,8 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final on = widget.store.flag('tilt') && widget.store.flag('motion');
     final ink = widget.ink;
-    return LayoutBuilder(builder: (context, box) {
+    // its own layer: a moving ball never redraws the card's surface under it
+    return RepaintBoundary(child: LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth, h = box.maxHeight;
       return AnimatedBuilder(
         animation: Listenable.merge([_sink, _pop]),
@@ -619,7 +649,7 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
           ]);
         },
       );
-    });
+    }));
   }
 }
 
