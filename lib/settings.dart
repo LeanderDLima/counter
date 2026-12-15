@@ -1388,7 +1388,7 @@ class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStat
   Duration _last = Duration.zero;
 
   static const _sections = <(String, List<String>)>[
-    ('MADE BY', ['Leander D\'Lima']),
+    ('MADE BY', ['Leander']),
     ('TESTED BY', ['Aiden', 'Allen', 'Alwin', 'Arhaan', 'Bala', 'Dhrupath', 'Milan']),
     ('BUILT WITH', ['Flutter and Dart']),
     ('BARCODES', ['ZXing, via flutter_zxing', 'barcode_widget']),
