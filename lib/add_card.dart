@@ -27,6 +27,7 @@ import 'seats.dart';
 import 'backup.dart';
 import 'bulk.dart';
 import 'cardbg.dart';
+import 'reminders.dart';
 import 'card_view.dart' show openCard;
 import 'store.dart';
 import 'summary.dart';
@@ -686,6 +687,8 @@ class _AddCardPageState extends State<AddCardPage> {
     // than back to the wallet. Every card after that saves as usual.
     final first = e == null && store.all.isEmpty && store.opt('hintCard').isEmpty;
     await store.upsert(card);
+    // a ticket with reminders on: ask once to let doors-open arrive on the minute
+    if (card.type == 'ticket' && store.flag('reminders')) await Reminders.i.askExact(store);
     buzz('click');
     sfx('stamp');
     if (!mounted) return;

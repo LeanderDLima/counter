@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui' show DartPluginRegistrant;
+import 'dart:ui' show Color, DartPluginRegistrant;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,11 +95,7 @@ class Reminders {
         id: 901,
         title: 'COUNTER',
         body: 'This is how a reminder looks. Nothing else to do.',
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails('counter_reminders', 'Reminders',
-              channelDescription: 'Tickets, expiring points, renewals and due dates',
-              importance: Importance.high, priority: Priority.high),
-        ),
+        notificationDetails: NotificationDetails(android: _details(withButtons: false)),
         payload: '',
       );
     } catch (_) {}
@@ -164,9 +160,11 @@ class Reminders {
       final lead = s.number('remindDays').toInt().clamp(1, 30).toInt();
       final hour = s.number('remindHour').toInt().clamp(0, 23).toInt();
       // collected first, then the soonest 60 are scheduled
-      final plan = <({DateTime when, String title, String body, String id, int about})>[];
+      final plan = <({DateTime when, String title, String body, String id, int about, String kind, bool exact})>[];
+      // kind picks the Android channel: 'ticket' pops up, 'date' arrives
+      // normally, 'gentle' lands quietly in the shade
       Future<void> at(DateTime when, String title, String body, String cardId,
-          {bool timed = false, DateTime? about}) async {
+          {bool timed = false, DateTime? about, String kind = 'date'}) async {
         final card = s.byId(cardId);
         // this card's own choice: off, or its own words added to the reminder
         if (card != null && card.data['remind'] == 'off') return;
@@ -182,7 +180,7 @@ class Reminders {
           when = when.hour >= 22 ? morning.add(const Duration(days: 1)) : morning;
         }
         if (when.isBefore(now.add(const Duration(minutes: 1)))) return;
-        plan.add((when: when, title: title, body: body, id: cardId, about: aboutDay));
+        plan.add((when: when, title: title, body: body, id: cardId, about: aboutDay, kind: kind, exact: timed));
       }
 
       for (final c in s.all) {
@@ -198,10 +196,10 @@ class Reminders {
             final doors = w.subtract(Duration(minutes: c.n('doors', 30).toInt()));
             if (s.flag('ticketEve')) {
               await at(DateTime(w.year, w.month, w.day - 1, 19), '${c.name} is tomorrow',
-                  '${clockLabel(w)}${c.s('venue').isEmpty ? '' : ' at ${c.s('venue')}'}', c.id, about: w);
+                  '${clockLabel(w)}${c.s('venue').isEmpty ? '' : ' at ${c.s('venue')}'}', c.id, about: w, kind: 'ticket');
             }
             await at(doors.subtract(const Duration(minutes: 30)), 'Doors open in 30 min',
-                '${c.name}${c.s('seats').isEmpty ? '' : ' · ${c.s('seats')}'}', c.id, timed: true, about: w);
+                '${c.name}${c.s('seats').isEmpty ? '' : ' · ${c.s('seats')}'}', c.id, timed: true, about: w, kind: 'ticket');
             break;
           case 'points':
           case 'gift':
@@ -234,7 +232,7 @@ class Reminders {
         final first = DateTime(now.year, now.month + 1, 1, hour);
         final last = DateTime(first.year, first.month - 1);
         await at(first, 'Your ${_month(last.month)} statement is printed',
-            'Times shown, most used, busiest day. Tap to read it.', 'statement');
+            'Times shown, most used, busiest day. Tap to read it.', 'statement', kind: 'gentle');
       }
 
       // the 15th: one card you haven't shown in 60 days, the longest asleep
@@ -246,7 +244,7 @@ class Reminders {
           final c = asleep.first;
           final mid = DateTime(now.year, now.month + (now.day >= 15 ? 1 : 0), 15, hour);
           await at(mid, 'Still using ${c.name}?',
-              'Not shown in a while. Keep it, or archive it from its menu.', c.id);
+              'Not shown in a while. Keep it, or archive it from its menu.', c.id, kind: 'gentle');
         }
       }
 
@@ -256,15 +254,40 @@ class Reminders {
         final w = DateTime.fromMillisecondsSinceEpoch((m['w'] as num?)?.toInt() ?? 0);
         if (w.isAfter(now)) {
           plan.add((when: w, title: '${m['ti'] ?? ''}', body: '${m['b'] ?? ''}', id: '${m['c'] ?? ''}',
-              about: (m['a'] as num?)?.toInt() ?? 0));
+              about: (m['a'] as num?)?.toInt() ?? 0, kind: '${m['k'] ?? 'date'}', exact: false));
         }
       }
 
       plan.sort((a, b) => a.when.compareTo(b.when));
+      final soon = plan.take(60).toList();
       var id = 1;
-      for (final r in plan.take(60)) {
+      for (final r in soon) {
         upcoming.add((when: r.when, title: plainMoney(r.title), body: plainMoney(r.body), card: r.id));
-        await _schedule(id++, r.when, r.title, r.body, r.id, r.about);
+        await _schedule(id++, r.when, r.title, r.body, r.id, r.about,
+            kind: r.kind, exact: r.exact, color: s.byId(r.id)?.main);
+      }
+      // two or more at the same minute: one 'N reminders' heading that opens
+      // into them, instead of a stack of separate banners
+      final byMinute = <int, int>{};
+      for (final r in soon) {
+        final k = r.when.millisecondsSinceEpoch ~/ 60000;
+        byMinute[k] = (byMinute[k] ?? 0) + 1;
+      }
+      var g = 700;
+      for (final e in byMinute.entries) {
+        if (e.value < 2 || g > 760) continue;
+        try {
+          await _n.zonedSchedule(
+            id: g++,
+            scheduledDate: tz.TZDateTime.from(DateTime.fromMillisecondsSinceEpoch(e.key * 60000).toUtc(), tz.UTC),
+            notificationDetails: NotificationDetails(
+                android: _details(kind: 'date', withButtons: false, summary: true)),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            title: 'COUNTER',
+            body: '${e.value} reminders',
+            payload: '',
+          );
+        } catch (_) {}
       }
     } catch (_) {}
   }
@@ -275,27 +298,61 @@ class Reminders {
         'July', 'August', 'September', 'October', 'November', 'December'
       ][m - 1];
 
-  Future<void> _schedule(int id, DateTime when, String title, String body, String cardId, int about) async {
+  Future<void> _schedule(int id, DateTime when, String title, String body, String cardId, int about,
+      {String kind = 'date', bool exact = false, Color? color}) async {
     // notifications use the phone's font, which can't draw the dirham sign yet
     title = plainMoney(title);
     body = plainMoney(body);
-    await _n.zonedSchedule(
-      id: id,
-      scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
-      notificationDetails: NotificationDetails(android: _details(withButtons: cardId != 'statement')),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      title: title,
-      body: body,
-      payload: jsonEncode({'c': cardId, 'a': about, 'ti': title, 'b': body}),
-    );
+    Future<void> go(AndroidScheduleMode mode) => _n.zonedSchedule(
+          id: id,
+          scheduledDate: tz.TZDateTime.from(when.toUtc(), tz.UTC),
+          notificationDetails: NotificationDetails(
+              android: _details(kind: kind, withButtons: cardId != 'statement', color: color)),
+          androidScheduleMode: mode,
+          title: title,
+          body: body,
+          payload: jsonEncode({'c': cardId, 'a': about, 'ti': title, 'b': body, 'k': kind}),
+        );
+    try {
+      // doors opening is on the minute; everything else may drift a little
+      await go(exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle);
+    } catch (_) {
+      // no permission for exact alarms: still remind, a little less precisely
+      try {
+        await go(AndroidScheduleMode.inexactAllowWhileIdle);
+      } catch (_) {}
+    }
   }
 
-  static AndroidNotificationDetails _details({bool withButtons = true}) => AndroidNotificationDetails(
-        'counter_reminders',
-        'Reminders',
-        channelDescription: 'Tickets, expiring points, renewals and due dates',
-        importance: Importance.high,
-        priority: Priority.high,
+  /// Asks once (Android 12+) to let doors-open reminders arrive on the minute.
+  Future<void> askExact(Store store) async {
+    if (store.flag('askedExact')) return;
+    await store.put('askedExact', true);
+    try {
+      final a = _n.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (await a?.canScheduleExactNotifications() ?? true) return;
+      await a?.requestExactAlarmsPermission();
+    } catch (_) {}
+  }
+
+  /// Three channels, so each can be tuned in Android's own settings too:
+  /// tickets pop up, dates arrive normally, gentle ones land quietly.
+  static AndroidNotificationDetails _details(
+          {String kind = 'date', bool withButtons = true, Color? color, bool summary = false}) =>
+      AndroidNotificationDetails(
+        kind == 'ticket' ? 'counter_tickets' : (kind == 'gentle' ? 'counter_gentle' : 'counter_dates'),
+        kind == 'ticket' ? 'Tickets' : (kind == 'gentle' ? 'Gentle' : 'Dates'),
+        channelDescription: kind == 'ticket'
+            ? 'The night before and doors opening'
+            : (kind == 'gentle'
+                ? 'Your monthly statement and sleeping cards, quietly'
+                : 'Expiring points, renewals and due dates'),
+        importance: kind == 'ticket' ? Importance.high : (kind == 'gentle' ? Importance.low : Importance.defaultImportance),
+        priority: kind == 'ticket' ? Priority.high : (kind == 'gentle' ? Priority.low : Priority.defaultPriority),
+        // the card's own colour on the icon, so you know which card at a glance
+        color: color,
+        groupKey: 'counter.reminders',
+        setAsGroupSummary: summary,
         actions: withButtons
             ? const [
                 AndroidNotificationAction('open', 'Open card', showsUserInterface: true),

@@ -17,8 +17,9 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
-## Next release
+## 2.5.0 — 15 Dec 2026
 
+- Notifications are quieter and clearer: three channels you can also tune in Android's settings (Tickets pop up, Dates arrive normally, Gentle ones such as the statement and sleeping cards land quietly), reminders at the same minute gather under one heading, each wears its card's colour, and Doors open in 30 min arrives on the minute (Android asks once, when you add a ticket).
 - Mini golf runs cooler: it only redraws while the ball is moving, at most 60 times a second, sleeps when the ball has been still for a moment (a real tilt wakes it, not the sensor's wobble), and the ball no longer redraws the card underneath it.
 - Reminders per card: a REMINDERS panel just above Your files, on cards with a date (renewal, expiry, due date or a ticket). Tap its tag to switch between your usual timing, off, or this card's own (1, 3, 7, 14 or 30 days before); it shows when the next one is, and you can add your own note to the reminder ("Bring the receipt").
 - Reminders have buttons: Open card (straight to the card's page), Tomorrow (back at this time tomorrow) and Done (nothing more about that date). They work even with COUNTER closed.

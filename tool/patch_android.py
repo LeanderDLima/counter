@@ -40,6 +40,8 @@ def patch_manifest():
     perms += (
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+        '    <!-- Doors-open reminders on the minute (asked once, only when you add a ticket) -->\n'
+        '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n'
         '    <!-- Tap phones to share a card: this phone acts as an NFC tag for a moment. -->\n'
         '    <uses-permission android:name="android.permission.NFC" />\n'
         '    <uses-permission android:name="android.permission.VIBRATE" />\n'

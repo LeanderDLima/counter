@@ -223,6 +223,7 @@ const defaultSettings = <String, Object>{
   'ticketEve': true, // the evening-before note for a ticket
   'notifyStatement': false, // a note on the 1st when last month's statement is printed
   'notifySleeping': false, // once a month: a card you haven't shown in 60 days
+  'askedExact': false, // asked once to let doors-open reminders be exact
   'soundSet': 'square', // square | soft | blip
   'volume': 60,
   'bigText': false,
