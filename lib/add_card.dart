@@ -1391,7 +1391,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 (r) => '${fmtRate(r)} PTS PER $currencyLabel 1 SPENT'),
           ),
           _field('goal', 'NEXT REWARD AT (POINTS)', hint: 'optional', number: true),
-          _field('goalLabel', 'REWARD NAME', hint: 'e.g. AED 30 voucher'),
+          _field('goalLabel', 'REWARD NAME', hint: 'e.g. 10 off voucher'),
           _multi('rewards', 'REWARD LADDER (ONE PER LINE)', '500 = AED 25 voucher\n1000 = AED 55 voucher'),
           _field('tier', 'TIER (OPTIONAL)', hint: 'e.g. Silver, Gold'),
           _dateField('expiry', 'POINTS EXPIRE'),
@@ -1526,14 +1526,14 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('balance', 'BALANCE ($currencyLabel)', hint: '200', number: true),
           _field('pin', 'PIN (OPTIONAL)', hint: 'hidden until you tap'),
           _dateField('expiry', 'VALID UNTIL'),
-          _field('where', 'WORKS AT', hint: 'e.g. Any Majid Al Futtaim mall'),
+          _field('where', 'WORKS AT', hint: 'e.g. Any branch'),
         ]);
         break;
       case 'id':
         fields.addAll([
           _field('dueLabel', "WHAT'S DUE (OPTIONAL)", hint: 'e.g. 2 books'),
           _dateField('due', 'DUE DATE'),
-          _field('issuer', 'ISSUED BY', hint: 'e.g. Dubai Public Library'),
+          _field('issuer', 'ISSUED BY', hint: 'e.g. City Library'),
           _dateField('idExpiry', 'THE CARD EXPIRES'),
         ]);
         break;
@@ -1569,7 +1569,7 @@ class _AddCardPageState extends State<AddCardPage> {
           ]),
           const SizedBox(height: 16),
           _dateField('when', 'DATE & TIME', withTime: true),
-          _field('venue', 'VENUE', hint: 'e.g. VOX Mall of the Emirates'),
+          _field('venue', 'VENUE', hint: 'e.g. City Cinema, Screen 5'),
           if (kind.seated)
             SeatPicker(
               seats: _seatList,
@@ -1595,8 +1595,8 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('admit', 'ADMIT (PEOPLE)', hint: '2', number: true),
           _field('ref', 'BOOKING REF', hint: 'e.g. VX-48213'),
           _field('price', 'PAID ($currencyLabel)', hint: 'optional', number: true),
-          _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. P2 blue zone, metro red line'),
-          _field('bookedBy', 'BOOKED BY', hint: 'e.g. Leander'),
+          _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. Car park P2, blue zone'),
+          _field('bookedBy', 'BOOKED BY', hint: 'e.g. John Doe'),
         ]);
         essentials = fields.length - 9; // "THE BASICS" and below are optional
         break;
@@ -1613,7 +1613,7 @@ class _AddCardPageState extends State<AddCardPage> {
             style: ui(20, weight: FontWeight.w700, color: Colors.white),
             decoration: InputDecoration(
               labelText: t == 'ticket' ? 'EVENT' : 'NAME',
-              hintText: t == 'ticket' ? 'e.g. Avengers: Doomsday' : 'e.g. LuLu',
+              hintText: t == 'ticket' ? 'e.g. Opening Night' : 'e.g. Corner Grocer',
               errorText:
                   _tried && _name.text.trim().isEmpty ? 'Give it a name' : null,
             ),

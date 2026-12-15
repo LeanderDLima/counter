@@ -50,9 +50,9 @@ const ticketKinds = <TicketKind>[
     TField('curfew', 'CURFEW / LAST SONG', 'e.g. 23:00'),
   ], seated: true, stage: 'STAGE', runtime: 240, doors: 90),
   TicketKind('sport', 'SPORT', Icons.sports_soccer_outlined, [
-    TField('home', 'HOME TEAM', 'e.g. Al Wasl'),
-    TField('away', 'AWAY TEAM', 'e.g. Al Ain'),
-    TField('comp', 'COMPETITION', 'e.g. UAE Pro League'),
+    TField('home', 'HOME TEAM', 'e.g. Home FC'),
+    TField('away', 'AWAY TEAM', 'e.g. Away United'),
+    TField('comp', 'COMPETITION', 'e.g. National League'),
     TField('stand', 'STAND', 'e.g. North, East upper'),
     TField('gate', 'GATE', 'e.g. Gate C'),
     TField('block', 'BLOCK', 'e.g. 112'),

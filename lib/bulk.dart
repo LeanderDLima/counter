@@ -144,7 +144,7 @@ class _BulkPageState extends State<_BulkPage> {
                             textCapitalization: TextCapitalization.words,
                             style: ui(17, weight: FontWeight.w700, color: Colors.white),
                             decoration: const InputDecoration(
-                                isDense: true, labelText: 'NAME', hintText: 'e.g. Nesto'),
+                                isDense: true, labelText: 'NAME', hintText: 'e.g. Corner Grocer'),
                             onChanged: (v) {
                               final g = guessType(v);
                               if (g != null) {

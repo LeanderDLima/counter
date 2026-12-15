@@ -960,7 +960,7 @@ class _ProfilePageState extends State<ProfilePage> {
           maxLength: 14,
           textCapitalization: TextCapitalization.characters,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'YOUR TAG', hintText: 'e.g. LEANDER-01'),
+          decoration: const InputDecoration(labelText: 'YOUR TAG', hintText: 'e.g. JOHNDOE-01'),
         ),
       ],
       _label('STATS STRIP'),
