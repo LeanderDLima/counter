@@ -52,7 +52,31 @@ def pixel(pen):
                 y=(7-r)*c
                 rect(pen, x*c, y, x*c+c, y+c)
 
-def build(name, draw, adv, path):
+def vt(pen):
+    # VT323's own grid: 40-unit pixels, 14 rows to cap height 560, vertical
+    # strokes 2 pixels wide and horizontal ones 1, so it sits with the digits
+    rows=["...######...",
+          "...#######..",
+          "...##....##.",
+          "############",
+          "...##....##.",
+          "...##....##.",
+          "...##....##.",
+          "...##....##.",
+          "...##....##.",
+          "############",
+          "...##....##.",
+          "...##....##.",
+          "...#######..",
+          "...######..."]
+    c=40
+    for r,row in enumerate(rows):
+        for x,ch in enumerate(row):
+            if ch=='#':
+                y=(13-r)*c
+                rect(pen, x*c, y, x*c+c, y+c)
+
+def build(name, draw, adv, path, asc=900, desc=-200):
     fb=FontBuilder(UPM, isTTF=True)
     glyphs=['.notdef','dirham']
     fb.setupGlyphOrder(glyphs)
@@ -62,12 +86,13 @@ def build(name, draw, adv, path):
     p=TTGlyphPen(None); draw(p); pens['dirham']=p.glyph()
     fb.setupGlyf(pens)
     fb.setupHorizontalMetrics({'.notdef':(500,0),'dirham':(adv,0)})
-    fb.setupHorizontalHeader(ascent=900, descent=-200)
+    fb.setupHorizontalHeader(ascent=asc, descent=desc)
     fb.setupNameTable({'familyName':name,'styleName':'Regular'})
-    fb.setupOS2(sTypoAscender=900, sTypoDescender=-200, usWinAscent=900, usWinDescent=200)
+    fb.setupOS2(sTypoAscender=asc, sTypoDescender=desc, usWinAscent=asc, usWinDescent=-desc)
     fb.setupPost()
     fb.save(path)
 
 build('CounterDirham', smooth, 700, '/home/claude/counter-app/assets/fonts/CounterDirham.ttf')
 build('CounterDirhamPixel', pixel, 980, '/home/claude/counter-app/assets/fonts/CounterDirhamPixel.ttf')
+build('CounterDirhamVT', vt, 520, '/home/claude/counter-app/assets/fonts/CounterDirhamVT.ttf', asc=800, desc=-200)
 print('ok')

@@ -960,7 +960,7 @@ class _ProfilePageState extends State<ProfilePage> {
           maxLength: 14,
           textCapitalization: TextCapitalization.characters,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'YOUR TAG', hintText: 'e.g. LEANDER-01'),
+          decoration: const InputDecoration(labelText: 'YOUR TAG', hintText: 'e.g. JOHNDOE-01'),
         ),
       ],
       _label('STATS STRIP'),
@@ -1388,8 +1388,8 @@ class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStat
   Duration _last = Duration.zero;
 
   static const _sections = <(String, List<String>)>[
-    ('MADE BY', ['Leander D\'Lima']),
-    ('TESTED BY', ['Aiden', 'Allen', 'Arhaan', 'Bala', 'Dhrupath', 'Milan']),
+    ('MADE BY', ['Leander']),
+    ('TESTED BY', ['Aiden', 'Allen', 'Alwin', 'Arhaan', 'Bala', 'Dhrupath', 'Milan']),
     ('BUILT WITH', ['Flutter and Dart']),
     ('BARCODES', ['ZXing, via flutter_zxing', 'barcode_widget']),
     ('TYPE', ['Inter Tight', 'Silkscreen', 'VT323', 'The dirham sign, drawn for COUNTER']),

@@ -102,8 +102,15 @@ class _TicketsPageState extends State<TicketsPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(18),
                       child: Stack(children: [
-                        const Positioned.fill(child: ColoredBox(color: Color(0xFF2A2520))),
-                        const Positioned.fill(child: TextureLayer('grain')),
+                        // the paper never changes, so it's one picture too
+                        const Positioned.fill(
+                          child: StillPicture(
+                            child: Stack(fit: StackFit.expand, children: [
+                              ColoredBox(color: Color(0xFF2A2520)),
+                              TextureLayer('grain'),
+                            ]),
+                          ),
+                        ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -203,6 +210,11 @@ class _Stub extends StatelessWidget {
                 : countdown(d);
     return Pressable(
       onTap: () => openCard(context, store, c),
+      // the whole stub, cut-outs and all, is drawn once as a picture; a new one
+      // is taken only when the countdown's words change, so the list scrolls
+      // without redrawing any of it
+      child: StillPicture(
+      key: ValueKey('${c.id}|${cardSig(c)}|$big|${d != null && d.isNegative}'),
       child: ClipPath(
       clipper: TicketClipper(notchY: 157, radius: cornerOf(c, 24), notch: 9),
       child: Column(children: [
@@ -288,6 +300,7 @@ class _Stub extends StatelessWidget {
         ),
       ]),
       ),
+      ),
     );
   }
 }
@@ -318,6 +331,9 @@ class _MiniStub extends StatelessWidget {
         child: SizedBox(
           width: (MediaQuery.of(context).size.width - 78) / 2,
           height: 168,
+          // a kept stub never changes, so it's one picture
+          child: StillPicture(
+          key: ValueKey('${c.id}|${cardSig(c)}'),
           child: ClipPath(
             clipper: TicketClipper(notchY: 104, radius: cornerOf(c, 16), notch: 7),
             child: Column(children: [
@@ -416,6 +432,7 @@ class _MiniStub extends StatelessWidget {
                 ]),
               ),
             ]),
+          ),
           ),
         ),
       ),

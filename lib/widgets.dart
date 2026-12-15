@@ -1933,3 +1933,52 @@ class TicketClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant TicketClipper old) =>
       old.notchY != notchY || old.radius != radius || old.notch != notch;
 }
+
+
+/// A card (in the wallet, or a ticket stub) drawn once into a picture and then just moved around, so
+/// scrolling costs almost nothing however detailed the cards are. Opening a
+/// card shows the live one. The picture is taken again shortly after it
+/// appears (so pictures and logos that load a moment later are in it) and
+/// whenever the card changes (its key changes).
+class StillPicture extends StatefulWidget {
+  const StillPicture({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<StillPicture> createState() => _StillPictureState();
+}
+
+class _StillPictureState extends State<StillPicture> {
+  final _snap = SnapshotController(allowSnapshotting: true);
+  final _timers = <Timer>[];
+
+  @override
+  void initState() {
+    super.initState();
+    for (final ms in const [400, 1500]) {
+      _timers.add(Timer(Duration(milliseconds: ms), () {
+        if (mounted) _snap.clear();
+      }));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _snap.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SnapshotWidget(
+        controller: _snap,
+        mode: SnapshotMode.permissive,
+        autoresize: true,
+        child: widget.child,
+      );
+}
+
+/// Changes whenever anything about the card changes, for keying a [StillPicture].
+int cardSig(CardItem c) => jsonEncode(c.toJson()).hashCode;

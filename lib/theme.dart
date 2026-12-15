@@ -21,6 +21,8 @@ class Pal {
 const dirham = '\u20C3';
 const _dirhamSmooth = ['CounterDirham'];
 const _dirhamPixel = ['CounterDirhamPixel'];
+// thin, on VT323's own grid, for the terminal digits and receipts
+const _dirhamVT = ['CounterDirhamVT'];
 
 /// Text that leaves the app (notifications, widget, CSV, PDF, shares) says AED,
 /// because the phone's own fonts can't draw the sign yet.
@@ -63,7 +65,7 @@ TextStyle mono(double size,
     {Color color = Pal.ink, double? spacing, double? height}) {
   return TextStyle(
       fontFamily: 'VT323',
-      fontFamilyFallback: _dirhamPixel,
+      fontFamilyFallback: _dirhamVT,
       fontSize: size,
       color: color,
       letterSpacing: spacing,

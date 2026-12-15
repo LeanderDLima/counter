@@ -226,9 +226,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     Launch.i.initial().then((l) {
       if (l != null) _link(l);
     });
+    // opening straight into search: the tabs stay covered in black for as long
+    // as search is open, so nothing loads, switches or shifts behind the blur
+    _cover = !_locked &&
+        !store.pendingAdd &&
+        (store.flag('openSearch') || store.opt('startTab') == 'search') &&
+        store.cards.isNotEmpty;
+    // under search sits Cards from the first frame (unless you picked a tab to
+    // open on), so nothing switches behind the blur
+    if (_cover && const {'today', 'search'}.contains(store.opt('startTab'))) _tab = 1;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (store.pendingAdd) {
+      if (_cover) {
+        search(instant: true).then((_) {
+          // the usual prompts wait until you're done searching
+          if (!mounted) return;
+          setState(() => _cover = false);
+          if (store.number('seenWhatsNew') < whatsNewVersion) {
+            maybeShowWhatsNew(context, store);
+          } else {
+            maybeNudgeBackup(context, store);
+          }
+        });
+      } else if (store.pendingAdd) {
         store.pendingAdd = false;
         // let the onboarding finish dissolving first
         Future<void>.delayed(const Duration(milliseconds: 1000), () {
@@ -287,7 +307,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  void search({String? type}) => openSearch(context, store, _act, type: type);
+  bool _cover = false;
+
+  Future<void> search({String? type, bool instant = false}) =>
+      openSearch(context, store, _act, type: type, instant: instant);
 
   /// Tabs switched off in Settings. Cards and Settings always stay.
   Set<int> get _hiddenTabs => {
@@ -348,6 +371,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
       ),
       ),
+      if (_cover) const Positioned.fill(child: ColoredBox(color: Colors.black)),
       if (_locked)
         Positioned.fill(
           child: LockScreen(
@@ -361,7 +385,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 _link(pl);
                 return;
               }
-              if (store.flag('openSearch') && store.cards.isNotEmpty) search();
+              if (store.flag('openSearch') && store.cards.isNotEmpty) search(instant: true);
             },
           ),
         ),
@@ -1580,11 +1604,13 @@ class _WalletStackState extends State<_WalletStack> {
     return me.localToGlobal(Offset.zero, ancestor: vp).dy;
   }
 
+  // on whenever the page scrolls far enough for cards to reach the top
   bool get _overflows {
     final p = _pos;
-    final me = context.findRenderObject() as RenderBox?;
-    return p != null && me != null && me.hasSize && me.size.height > p.viewportDimension;
+    return p != null && p.hasContentDimensions && p.maxScrollExtent > _peek;
   }
+
+  static final _still = ValueNotifier<int>(0);
 
   void _onScroll() {
     if (!mounted || !_overflows) return;
@@ -1595,7 +1621,6 @@ class _WalletStackState extends State<_WalletStack> {
       if (_lastIdx != -1) buzz('tick');
       _lastIdx = idx;
     }
-    setState(() {});
   }
 
   // when the finger lets go and the scroll comes to rest, settle on a card
@@ -1620,7 +1645,7 @@ class _WalletStackState extends State<_WalletStack> {
     final cards = widget.cards;
     final store = widget.store;
     final motion = store.flag('motion');
-    final top = motion && _overflows ? _top() : null;
+    final Listenable scroll = motion ? (_pos ?? _still) : _still;
     // the same face as the card page, minus the logo (that's for when you open it)
     return LayoutBuilder(builder: (context, box) {
       final h = box.maxWidth / 1.586, peek = _peek;
@@ -1634,7 +1659,13 @@ class _WalletStackState extends State<_WalletStack> {
               right: 0,
               top: peek * i,
               height: h,
-              child: _tuck(i, top, peek, h, last, Pressable(
+              // only the card's position changes while scrolling: the face is
+              // drawn once and reused, so a big wallet scrolls smoothly
+              child: AnimatedBuilder(
+                animation: scroll,
+                builder: (context, face) =>
+                    _tuck(i, motion && _overflows ? _top() : null, peek, h, last, face!),
+                child: RepaintBoundary(child: Pressable(
                 onTap: () => widget.onOpen(cards[i]),
                 onLongPress: () => widget.onLongPress(cards[i]),
                 child: Container(
@@ -1644,17 +1675,23 @@ class _WalletStackState extends State<_WalletStack> {
                       BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, -6)),
                     ],
                   ),
-                  child: CardFace(
-                    card: cards[i],
-                    store: store,
-                    showIcon: false,
-                    animate: false,
-                    shadow: false,
-                    // a tucked-in card only shows its top edge, so name it there
-                    label: i < last ? cards[i].name.toUpperCase() : null,
+                  // the shadow stays live outside; the face itself is the picture
+                  child: StillPicture(
+                    // a new picture whenever anything about the card changes
+                    key: ValueKey('${cards[i].id}|${i < last}|${cardSig(cards[i])}'),
+                    child: CardFace(
+                      card: cards[i],
+                      store: store,
+                      showIcon: false,
+                      animate: false,
+                      shadow: false,
+                      // a tucked-in card only shows its top edge, so name it there
+                      label: i < last ? cards[i].name.toUpperCase() : null,
+                    ),
                   ),
                 ),
               )),
+              ),
             ),
         ])),
       );
@@ -1665,15 +1702,19 @@ class _WalletStackState extends State<_WalletStack> {
   /// tips back from its top edge, shrinks a touch and fades as the next one
   /// slides over it.
   Widget _tuck(int i, double? stackTop, double peek, double h, int last, Widget child) {
-    if (stackTop == null || i == last) return child;
-    final cardTop = stackTop + peek * i;
-    if (cardTop >= 0) return child;
-    final t = (-cardTop / (peek * 1.6)).clamp(0.0, 1.0);
-    if (t >= 1) return const SizedBox.shrink();
+    // always the same shape of tree, so the card is never rebuilt from scratch
+    var t = 0.0, lift = 0.0;
+    if (stackTop != null && i != last) {
+      final cardTop = stackTop + peek * i;
+      if (cardTop < 0) {
+        t = (-cardTop / (peek * 1.6)).clamp(0.0, 1.0);
+        lift = -cardTop * 0.9;
+      }
+    }
     return Transform(
       alignment: Alignment.topCenter,
       transform: Matrix4.identity()
-        ..translate(0.0, -cardTop * 0.9)
+        ..translate(0.0, lift)
         ..setEntry(3, 2, 0.0015)
         ..rotateX(-0.6 * t)
         ..multiply(Matrix4.diagonal3Values(1 - 0.08 * t, 1 - 0.08 * t, 1)),
@@ -1681,3 +1722,4 @@ class _WalletStackState extends State<_WalletStack> {
     );
   }
 }
+

@@ -1101,9 +1101,9 @@ class _AddCardPageState extends State<AddCardPage> {
       final w = (view.maxWidth - 32 - 12) / 2;
       // title block + gaps + bottom room, then three rows of tiles
       final head = 8 + ts * 36 + 6 + ts * 20 + 14;
-      final text = ts * (2 * 19 + 4 + 19) + 8;
-      final extent = ((view.maxHeight - head - 2 * 14 - 12) / 3).clamp(150.0, 320.0);
-      final art = (extent - text - 10).clamp(64.0, math.min(132.0, w * 0.75)).toDouble();
+      final text = ts * (20 + 3 + 2 * 16.5) + 26;
+      final extent = ((view.maxHeight - head - 2 * 14 - 12) / 3).clamp(170.0, 300.0).toDouble();
+      final art = (extent - text).clamp(60.0, math.min(120.0, w * 0.75)).toDouble();
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
@@ -1125,7 +1125,7 @@ class _AddCardPageState extends State<AddCardPage> {
               crossAxisCount: 2,
               mainAxisSpacing: 14,
               crossAxisSpacing: 12,
-              mainAxisExtent: art + 10 + text,
+              mainAxisExtent: extent,
             ),
             children: [
               for (var i = 0; i < cardTypes.length; i++)
@@ -1391,7 +1391,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 (r) => '${fmtRate(r)} PTS PER $currencyLabel 1 SPENT'),
           ),
           _field('goal', 'NEXT REWARD AT (POINTS)', hint: 'optional', number: true),
-          _field('goalLabel', 'REWARD NAME', hint: 'e.g. AED 30 voucher'),
+          _field('goalLabel', 'REWARD NAME', hint: 'e.g. 10 off voucher'),
           _multi('rewards', 'REWARD LADDER (ONE PER LINE)', '500 = AED 25 voucher\n1000 = AED 55 voucher'),
           _field('tier', 'TIER (OPTIONAL)', hint: 'e.g. Silver, Gold'),
           _dateField('expiry', 'POINTS EXPIRE'),
@@ -1526,14 +1526,14 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('balance', 'BALANCE ($currencyLabel)', hint: '200', number: true),
           _field('pin', 'PIN (OPTIONAL)', hint: 'hidden until you tap'),
           _dateField('expiry', 'VALID UNTIL'),
-          _field('where', 'WORKS AT', hint: 'e.g. Any Majid Al Futtaim mall'),
+          _field('where', 'WORKS AT', hint: 'e.g. Any branch'),
         ]);
         break;
       case 'id':
         fields.addAll([
           _field('dueLabel', "WHAT'S DUE (OPTIONAL)", hint: 'e.g. 2 books'),
           _dateField('due', 'DUE DATE'),
-          _field('issuer', 'ISSUED BY', hint: 'e.g. Dubai Public Library'),
+          _field('issuer', 'ISSUED BY', hint: 'e.g. City Library'),
           _dateField('idExpiry', 'THE CARD EXPIRES'),
         ]);
         break;
@@ -1569,7 +1569,7 @@ class _AddCardPageState extends State<AddCardPage> {
           ]),
           const SizedBox(height: 16),
           _dateField('when', 'DATE & TIME', withTime: true),
-          _field('venue', 'VENUE', hint: 'e.g. VOX Mall of the Emirates'),
+          _field('venue', 'VENUE', hint: 'e.g. City Cinema, Screen 5'),
           if (kind.seated)
             SeatPicker(
               seats: _seatList,
@@ -1595,8 +1595,8 @@ class _AddCardPageState extends State<AddCardPage> {
           _field('admit', 'ADMIT (PEOPLE)', hint: '2', number: true),
           _field('ref', 'BOOKING REF', hint: 'e.g. VX-48213'),
           _field('price', 'PAID ($currencyLabel)', hint: 'optional', number: true),
-          _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. P2 blue zone, metro red line'),
-          _field('bookedBy', 'BOOKED BY', hint: 'e.g. Leander'),
+          _field('parking', 'PARKING / GETTING THERE', hint: 'e.g. Car park P2, blue zone'),
+          _field('bookedBy', 'BOOKED BY', hint: 'e.g. John Doe'),
         ]);
         essentials = fields.length - 9; // "THE BASICS" and below are optional
         break;
@@ -1613,7 +1613,7 @@ class _AddCardPageState extends State<AddCardPage> {
             style: ui(20, weight: FontWeight.w700, color: Colors.white),
             decoration: InputDecoration(
               labelText: t == 'ticket' ? 'EVENT' : 'NAME',
-              hintText: t == 'ticket' ? 'e.g. Avengers: Doomsday' : 'e.g. LuLu',
+              hintText: t == 'ticket' ? 'e.g. Opening Night' : 'e.g. Corner Grocer',
               errorText:
                   _tried && _name.text.trim().isEmpty ? 'Give it a name' : null,
             ),
@@ -2719,9 +2719,23 @@ class _TypeTile extends StatefulWidget {
   State<_TypeTile> createState() => _TypeTileState();
 }
 
-class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixin {
+/// A few words for each type, short enough to never be cut off.
+const _typeShort = <String, String>{
+  'points': 'What they\'re worth, when they expire',
+  'stamps': 'Tap +1, count to the free one',
+  'member': 'Visits, and when it renews',
+  'gift': 'Spend it, know what\'s left',
+  'id': 'Library, uni or work, with due dates',
+  'ticket': 'A countdown, your seats, a keepsake',
+};
+
+class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
+  // in: each tile rises, grows and fades in, one after another
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 700));
+      vsync: this, duration: const Duration(milliseconds: 650));
+  // then the icons breathe, each slightly out of step with the others
+  late final AnimationController _idle = AnimationController(
+      vsync: this, duration: Duration(milliseconds: 2600 + 230 * widget.index));
 
   @override
   void initState() {
@@ -2729,8 +2743,11 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
     if (!widget.motion) {
       _c.value = 1;
     } else {
-      Future<void>.delayed(Duration(milliseconds: 60 * widget.index), () {
-        if (mounted) _c.forward();
+      Future<void>.delayed(Duration(milliseconds: 70 * widget.index), () {
+        if (!mounted) return;
+        _c.forward().whenComplete(() {
+          if (mounted && widget.motion) _idle.repeat(reverse: true);
+        });
       });
     }
   }
@@ -2738,63 +2755,65 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
   @override
   void dispose() {
     _c.dispose();
+    _idle.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = widget.t;
+    final on = widget.selected;
+    final accent = widget.accent;
     return Pressable(
       onTap: widget.onTap,
       child: AnimatedBuilder(
-        animation: _c,
+        animation: Listenable.merge([_c, _idle]),
         builder: (context, _) {
           final v = Curves.easeOutCubic.transform(_c.value);
+          final bob = Curves.easeInOut.transform(_idle.value);
           return Opacity(
             opacity: v,
             child: Transform.translate(
-              offset: Offset(0, 18 * (1 - v)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: widget.artHeight,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Pal.panel,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                            color: widget.selected ? widget.accent : Pal.surface2,
-                            width: widget.selected ? 2 : 1),
-                      ),
+              offset: Offset(0, 22 * (1 - v)),
+              child: Transform.scale(
+                scale: 0.92 + 0.08 * v,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+                  decoration: BoxDecoration(
+                    color: on ? Color.lerp(Pal.panel, accent, 0.12) : Pal.panel,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: on ? accent : Pal.surface2, width: on ? 2 : 1),
+                    boxShadow: on ? [BoxShadow(color: alpha(accent, 0.35), blurRadius: 22)] : null,
+                  ),
+                  child: Column(children: [
+                    Expanded(
                       child: Center(
-                        child: PixelArt(t.art,
-                            size: math.min(96.0, widget.artHeight - 10),
-                            ink: Pal.ink,
-                            accent: widget.accent,
-                            reveal: v),
+                        child: Transform.translate(
+                          offset: Offset(0, -3 * bob),
+                          child: PixelArt(t.art,
+                              size: math.min(88.0, widget.artHeight - 12),
+                              ink: on ? accent : Pal.ink,
+                              accent: accent,
+                              reveal: v),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                          text: '${t.title} ',
-                          style: ui(15, weight: FontWeight.w700, color: Colors.white)),
-                      TextSpan(text: t.blurb, style: ui(15, color: Pal.muted)),
-                    ]),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text('e.g. ${t.examples}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: mono(15, color: widget.accent)),
-                ],
+                    const SizedBox(height: 8),
+                    Text(t.title.replaceAll('.', ''),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ui(16, weight: FontWeight.w800, color: Colors.white, spacing: -0.3)),
+                    const SizedBox(height: 3),
+                    Text(_typeShort[t.id] ?? t.blurb,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: ui(13, color: Pal.muted, height: 1.25)),
+                  ]),
+                ),
               ),
             ),
           );

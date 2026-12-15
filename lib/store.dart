@@ -186,7 +186,8 @@ const defaultSettings = <String, Object>{
   'motion': true,
   'blur': true,
   'tabBlur': true,
-  'glassBlur': true, // glass cards in the wallet stack blur the card behind them
+  'glassBlur': false, // glass cards in the wallet stack blur the card behind them (costly, opt-in)
+  'blurOffOnce': false, // 2.3: Real glass starts off for everyone once
   'memberLook': <String, dynamic>{}, // your member card's own looks (see member.dart)
   'memberGameBest': 0, // best score in the tilt game on the back of your member card
   'cardOrder': 'auto', // auto: pinned, most used, newest | manual: your own order
@@ -357,6 +358,11 @@ class Store extends ChangeNotifier {
         if (s.settings['walletOnce'] != true) {
           s.settings['layout'] = 'stack';
           s.settings['walletOnce'] = true;
+        }
+        // 2.3: Real glass blur warms the phone, so it starts off; Settings turns it back on
+        if (s.settings['blurOffOnce'] != true) {
+          s.settings['glassBlur'] = false;
+          s.settings['blurOffOnce'] = true;
         }
         // every look is open from the start; earning editions is opt-in now
         if (s.settings['editionsOpenOnce'] != true) {

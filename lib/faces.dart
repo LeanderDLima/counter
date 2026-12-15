@@ -415,9 +415,20 @@ class _HoloState extends State<_Holo> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
       AnimationController(vsync: this, duration: const Duration(seconds: 6));
 
+  // the shift is slow (6 s a loop), so 30 redraws a second look the same as
+  // 120 and cost a quarter of the work
+  final _shown = ValueNotifier<double>(0);
+  final _clock = Stopwatch()..start();
+  void _step() {
+    if (_clock.elapsedMilliseconds < 33) return;
+    _clock.reset();
+    _shown.value = _c.value;
+  }
+
   @override
   void initState() {
     super.initState();
+    _c.addListener(_step);
     Perf.calmChanges.addListener(_sync);
     _sync();
   }
@@ -433,18 +444,19 @@ class _HoloState extends State<_Holo> with SingleTickerProviderStateMixin {
   void dispose() {
     Perf.calmChanges.removeListener(_sync);
     _c.dispose();
+    _shown.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) => DecoratedBox(
+    return ValueListenableBuilder<double>(
+      valueListenable: _shown,
+      builder: (context, v, _) => DecoratedBox(
         decoration: BoxDecoration(
           gradient: SweepGradient(
-            center: Alignment(math.cos(_c.value * 2 * math.pi) * 0.6, -0.4),
-            transform: GradientRotation(_c.value * 2 * math.pi),
+            center: Alignment(math.cos(v * 2 * math.pi) * 0.6, -0.4),
+            transform: GradientRotation(v * 2 * math.pi),
             colors: [
               widget.a,
               const Color(0xFF7CF2FF),

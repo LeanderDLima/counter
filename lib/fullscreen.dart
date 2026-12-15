@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as dui;
@@ -15,7 +16,6 @@ import 'types.dart';
 import 'widgets.dart';
 import 'platform.dart';
 import 'perf.dart';
-import 'material.dart' show TextureLayer;
 
 /// Full screen: just the code, huge, on paper, with what the person at the
 /// counter needs to see. Tap anywhere to close.
@@ -49,17 +49,73 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   // the background drifts slowly, like lyrics in a music app; it rests in
   // battery saver and when Animations are off
   late final AnimationController _drift =
-      AnimationController(vsync: this, duration: const Duration(seconds: 16));
+      AnimationController(vsync: this, duration: const Duration(seconds: 12));
   // and swells once, behind the code, as it opens
   late final AnimationController _swell =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  // tap the code: the whole screen goes white with a black code, which any
+  // scanner reads; tap it again for the colours
+  bool _plain = false;
+  // slide up or down along either edge to set the brightness
+  double _level = 1;
+  bool _sliding = false;
+  bool _leftEdge = false;
+  bool get _dialLeft => !_leftEdge;
+  double _dialY = 0;
+  static const _dialH = 170.0;
+
+  void _setLevel(double v) {
+    final l = v.clamp(0.05, 1.0);
+    if ((l * 20).round() != (_level * 20).round()) buzz('tick');
+    setState(() => _level = l);
+    setCounterScreen(bright: true, awake: true, level: _level);
+  }
+
+  // the back swipe starts at the same edges, so brightness only takes over
+  // once the finger has clearly gone up or down, not sideways
+  Offset _pull = Offset.zero;
+  bool _ignore = false;
+
+  Widget _edge(double h, {required bool left}) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onPanStart: (d) {
+          _pull = Offset.zero;
+          _ignore = false;
+          _dialY = d.globalPosition.dy;
+        },
+        onPanUpdate: (d) {
+          if (_ignore) return;
+          if (!_sliding) {
+            _pull += d.delta;
+            // sideways first: that's the back gesture, leave it alone
+            if (_pull.dx.abs() > 8 && _pull.dx.abs() > _pull.dy.abs() * 0.6) {
+              _ignore = true;
+              return;
+            }
+            if (_pull.dy.abs() < 24 || _pull.dy.abs() < _pull.dx.abs() * 2) return;
+            setState(() {
+              _sliding = true;
+              _leftEdge = left;
+            });
+          }
+          _setLevel(_level - d.delta.dy / (h * 0.55));
+        },
+        onPanEnd: (_) {
+          if (_sliding) setState(() => _sliding = false);
+        },
+        onPanCancel: () {
+          if (_sliding) setState(() => _sliding = false);
+        },
+        child: const SizedBox(width: 36),
+      );
 
   @override
   void initState() {
     super.initState();
     if (widget.store.flag('motion') && !Perf.saver.value) _swell.forward();
     Perf.calmChanges.addListener(_sync);
-    _sync();
+    _poke();
     _loadPicture();
     setCounterScreen(bright: true, awake: true);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -121,15 +177,30 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
 
   // drift only while someone's looking: it rests after 10 s without a touch,
   // in battery saver, and with Animations off
+  // the background keeps moving for 20 s after the last touch here (the rest
+  // of the app rests after 10), then holds still until you touch again
+  Timer? _idle;
+  bool _resting = false;
+  void _poke() {
+    _resting = false;
+    _idle?.cancel();
+    _idle = Timer(const Duration(seconds: 20), () {
+      _resting = true;
+      _sync();
+    });
+    _sync();
+  }
+
   void _sync() {
     if (!mounted) return;
-    final run = widget.store.flag('motion') && !Perf.calm;
+    final run = widget.store.flag('motion') && !Perf.saver.value && !_resting && !_plain;
     if (run && !_drift.isAnimating) _drift.repeat();
     if (!run && _drift.isAnimating) _drift.stop();
   }
 
   @override
   void dispose() {
+    _idle?.cancel();
     Perf.calmChanges.removeListener(_sync);
     _drift.dispose();
     _swell.dispose();
@@ -145,14 +216,18 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
     final square = isSquare(c.format);
     final w = c.date('when');
     final seats = c.type == 'ticket' ? seatListOf(c) : const <String>[];
-    final paper = codePaperOf(c);
-    final ink = codeInkOf(c);
+    final paper = _plain ? Colors.white : codePaperOf(c);
+    final ink = _plain ? Colors.black : codeInkOf(c);
+    final fg = _plain ? Colors.black : Colors.white;
     final size = MediaQuery.of(context).size;
-    return GestureDetector(
+    return Listener(
+      onPointerDown: (_) => _poke(),
+      child: GestureDetector(
       onTap: () => Navigator.of(context).pop(),
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: _plain ? Colors.white : Colors.black,
         body: Stack(children: [
+          if (!_plain) ...[
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -184,30 +259,26 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
               ),
             ),
           ),
-          // film grain and a fine pixel dither on top: print, not a flat screen
-          const Positioned.fill(child: IgnorePointer(child: Opacity(opacity: 0.7, child: TextureLayer('grain')))),
-          const Positioned.fill(
-            child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(painter: _Dither()))),
-          ),
+          ],
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  Text('COUNTER', style: pixel(14, color: Colors.white)),
+                  Text('COUNTER', style: pixel(14, color: fg)),
                   const Spacer(),
                   Tag(c.type == 'ticket' ? ticketKindOf(c).label : typeOf(c.type).label,
-                      color: alpha(Colors.white, 0.12), fg: Colors.white),
+                      color: alpha(fg, 0.12), fg: fg),
                 ]),
                 const Spacer(),
                 Text(c.name,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: nameStyle(c, 34, Colors.white)),
+                    style: nameStyle(c, 34, fg)),
                 const SizedBox(height: 6),
                 Text(summaryOf(c),
-                    textAlign: TextAlign.center, style: pixel(9, color: alpha(Colors.white, 0.7))),
+                    textAlign: TextAlign.center, style: pixel(9, color: alpha(fg, 0.7))),
                 const SizedBox(height: 22),
                 // shrinks to fit, so seats and times below are never pushed off
                 Flexible(
@@ -216,12 +287,21 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                     fit: BoxFit.scaleDown,
                     child: SizedBox(
                       width: size.width - 44,
-                      child: Container(
+                      child: GestureDetector(
+                  // tapping the code switches colours instead of closing
+                  onTap: c.code.isEmpty
+                      ? null
+                      : () {
+                          buzz('click');
+                          setState(() => _plain = !_plain);
+                          _sync();
+                        },
+                  child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: paper,
                     borderRadius: BorderRadius.circular(28),
-                    boxShadow: [BoxShadow(color: alpha(c.main, 0.5), blurRadius: 60)],
+                    boxShadow: _plain ? null : [BoxShadow(color: alpha(c.main, 0.5), blurRadius: 60)],
                   ),
                   child: c.code.isEmpty
                       ? SizedBox(
@@ -243,13 +323,15 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                           onNumberTap: () => showCashierNumber(context, c.code, ink, paper),
                         ),
                       ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
                 if (c.code.isNotEmpty)
-                  Text('SCANNER NOT WORKING? TAP THE NUMBER', textAlign: TextAlign.center,
-                      style: pixel(7, color: alpha(Colors.white, 0.55))),
+                  Text(_plain ? 'TAP THE CODE FOR COLOUR · TAP THE NUMBER FOR THE CASHIER' : 'SCANNER NOT WORKING? TAP THE CODE FOR BLACK ON WHITE',
+                      textAlign: TextAlign.center,
+                      style: pixel(7, color: alpha(fg, 0.55))),
                 const SizedBox(height: 12),
                 if (seats.isNotEmpty)
                   // every seat on one line, made smaller if there are a lot
@@ -258,7 +340,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                     child: Text(seats.join('  ·  '),
                         textAlign: TextAlign.center,
                         maxLines: 1,
-                        style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
+                        style: ui(34, weight: FontWeight.w800, color: fg, spacing: -1)),
                   ),
                 if (w != null)
                   Text(
@@ -268,18 +350,53 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                         if (c.s('gate').isNotEmpty) 'Gate ${c.s('gate')}',
                       ].join('  ·  '),
                       textAlign: TextAlign.center,
-                      style: ui(16, weight: FontWeight.w600, color: alpha(Colors.white, 0.75))),
+                      style: ui(16, weight: FontWeight.w600, color: alpha(fg, 0.75))),
                 if (c.s('venue').isNotEmpty)
                   Text(c.s('venue'),
                       textAlign: TextAlign.center,
-                      style: ui(15, color: alpha(Colors.white, 0.55))),
+                      style: ui(15, color: alpha(fg, 0.55))),
                 const Spacer(),
-                Text('TAP ANYWHERE TO CLOSE · BRIGHTNESS MAX',
-                    textAlign: TextAlign.center, style: pixel(7, color: alpha(Colors.white, 0.4))),
+                Text('SLIDE AN EDGE FOR BRIGHTNESS · TAP ANYWHERE ELSE TO CLOSE',
+                    textAlign: TextAlign.center, style: pixel(7, color: alpha(fg, 0.4))),
               ]),
             ),
           ),
+          // the brightness edges, one each side
+          Positioned(left: 0, top: 0, bottom: 0, child: _edge(size.height, left: true)),
+          Positioned(right: 0, top: 0, bottom: 0, child: _edge(size.height, left: false)),
+          // the level while sliding: a terminal block meter on the edge opposite your
+          // finger (so you can see it), with the % beside it
+          Positioned(
+            left: _dialLeft ? 0 : null,
+            right: _dialLeft ? null : 0,
+            top: (_dialY - (_dialH + 30) / 2).clamp(40.0, size.height - _dialH - 70),
+            child: IgnorePointer(
+              // slides out from behind the screen edge, and tucks back in
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: _sliding ? 1 : 0),
+                duration: Duration(milliseconds: _sliding ? 260 : 220),
+                curve: _sliding ? Curves.easeOutCubic : Curves.easeInCubic,
+                builder: (context, v, child) {
+                  final gone = (1 - v).clamp(0.0, 1.0);
+                  return FractionalTranslation(
+                    translation: Offset((_dialLeft ? -1.05 : 1.05) * (1 - v), 0),
+                    child: ImageFiltered(
+                      imageFilter: dui.ImageFilter.blur(sigmaX: 10 * gone, sigmaY: 10 * gone),
+                      child: Opacity(opacity: (v * 1.4).clamp(0.0, 1.0), child: child),
+                    ),
+                  );
+                },
+                // the % sits inside the pill, above the blocks, so it's
+                // white on black and readable over any card
+                child: CustomPaint(
+                  size: const Size(40, _dialH + 30),
+                  painter: _Dial(level: _level, left: _dialLeft, accent: _plain ? Colors.black : readable(c.main)),
+                ),
+              ),
+            ),
+          ),
         ]),
+      ),
       ),
     );
   }
@@ -355,9 +472,16 @@ class _Drift extends CustomPainter {
       shift(-28, 0.95, h.lightness * 0.9),
       shift(32, 0.9, h.lightness * 1.05),
       shift(-55, 0.8, 0.22),
-      shift(18, 0.6, 0.62),
+      shift(18, 1.0, 0.42),
       Color.lerp(b, a, 0.4)!,
     ];
+  }
+
+  /// Richer colour, never washed towards white or grey. A grey card stays grey.
+  static Color _vivid(Color c) {
+    final h = HSLColor.fromColor(c);
+    if (h.saturation < 0.12) return c;
+    return h.withSaturation(math.max(h.saturation, 0.8)).withLightness(h.lightness.clamp(0.18, 0.5)).toColor();
   }
 
   @override
@@ -365,7 +489,7 @@ class _Drift extends CustomPainter {
     final w = size.width, h = size.height;
     final r = math.max(w, h);
     final p = t * 2 * math.pi;
-    final pal = palette ?? _palette();
+    final pal = (palette ?? _palette()).map(_vivid).toList();
     // the whole screen takes the card's colour, deep at the bottom
     canvas.drawRect(
       Offset.zero & size,
@@ -374,9 +498,9 @@ class _Drift extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.lerp(pal[0], Colors.black, 0.45)!,
-            Color.lerp(pal[3], Colors.black, 0.55)!,
-            Color.lerp(pal[1], Colors.black, 0.75)!,
+            Color.lerp(pal[0], Colors.black, 0.78)!,
+            Color.lerp(pal[3], Colors.black, 0.86)!,
+            Color.lerp(pal[1], Colors.black, 0.93)!,
           ],
         ).createShader(Offset.zero & size),
     );
@@ -384,10 +508,10 @@ class _Drift extends CustomPainter {
     // blur, drifting slowly
     final img = pic;
     if (img != null) {
-      final grow = 1.25 + 0.08 * math.sin(p);
+      final grow = 1.35 + 0.12 * math.sin(p);
       final dw = w * grow, dh = dw * img.height / img.width;
       final dst = Rect.fromCenter(
-        center: Offset(w / 2 + w * 0.05 * math.cos(p), h / 2 + h * 0.04 * math.sin(p * 2)),
+        center: Offset(w / 2 + w * 0.12 * math.cos(p), h / 2 + h * 0.1 * math.sin(p * 2)),
         width: math.max(dw, h * grow * img.width / img.height),
         height: math.max(dh, h * grow),
       );
@@ -397,43 +521,34 @@ class _Drift extends CustomPainter {
         dst,
         Paint()
           ..filterQuality = FilterQuality.medium
-          ..color = const Color(0x99FFFFFF),
+          ..color = const Color(0x4AFFFFFF),
       );
     }
     // big soft blobs, each on its own slow loop
+    // spread over the whole screen, top to bottom, each wandering far enough
+    // to be seen moving; light and dark shades so the motion reads
+    Color lift(Color c, double l) => Color.lerp(c, l > 0 ? Colors.white : Colors.black, l.abs())!;
     final blobs = <(Offset, double, Color, double)>[
-      (Offset(w * (0.25 + 0.3 * math.sin(p)), h * (0.22 + 0.16 * math.cos(p * 2))), 0.62, pal[0], 0.75),
-      (Offset(w * (0.8 + 0.22 * math.cos(p + 1)), h * (0.42 + 0.22 * math.sin(p + 2))), 0.58, pal[1], 0.65),
-      (Offset(w * (0.45 + 0.35 * math.sin(p * 2 + 3)), h * (0.78 + 0.12 * math.cos(p + 4))), 0.7, pal[3], 0.7),
-      (Offset(w * (0.15 + 0.25 * math.cos(p * 3 + 5)), h * (0.6 + 0.18 * math.sin(p * 2 + 1))), 0.5, pal[2], 0.6),
-      (Offset(w * (0.7 + 0.25 * math.sin(p * 2 + 2)), h * (0.12 + 0.1 * math.cos(p * 3))), 0.45, pal[4], 0.45),
-      (Offset(w * (0.5 + 0.3 * math.cos(p + 2.5)), h * (0.5 + 0.25 * math.sin(p * 2 + 4))), 0.55, pal[5], 0.4),
+      (Offset(w * (0.25 + 0.35 * math.sin(p)), h * (0.15 + 0.12 * math.cos(p * 2))), 0.5, pal[0], 0.85),
+      (Offset(w * (0.8 + 0.3 * math.cos(p + 1)), h * (0.38 + 0.18 * math.sin(p + 2))), 0.42, lift(pal[3], -0.55), 0.85),
+      (Offset(w * (0.3 + 0.4 * math.sin(p * 2 + 3)), h * (0.62 + 0.14 * math.cos(p + 4))), 0.5, pal[2], 0.75),
+      (Offset(w * (0.75 + 0.35 * math.cos(p * 2 + 5)), h * (0.82 + 0.12 * math.sin(p * 2 + 1))), 0.5, lift(pal[3], -0.6), 0.85),
+      (Offset(w * (0.2 + 0.35 * math.sin(p + 2)), h * (0.95 + 0.08 * math.cos(p * 3))), 0.45, pal[4], 0.7),
+      (Offset(w * (0.55 + 0.4 * math.cos(p + 2.5)), h * (0.5 + 0.35 * math.sin(p * 2 + 4))), 0.45, pal[5], 0.45),
+      (Offset(w * (0.5 + 0.45 * math.sin(p * 3 + 1)), h * (0.72 + 0.22 * math.cos(p * 2 + 2))), 0.4, lift(pal[0], -0.65), 0.75),
     ];
+    var k = 0;
     for (final (c, rad, col, op) in blobs) {
-      final radius = r * rad;
+      // each blob also breathes a little, on its own beat
+      final radius = r * rad * (1 + 0.14 * math.sin(p * (2 + k) + k));
+      final o = op * 0.9 * (0.72 + 0.28 * math.sin(p * 3 + k * 1.7));
+      k++;
       canvas.drawCircle(
         c,
         radius,
         Paint()
-          ..shader = RadialGradient(colors: [col.withValues(alpha: op), col.withValues(alpha: 0)])
+          ..shader = RadialGradient(colors: [col.withValues(alpha: o), col.withValues(alpha: 0)])
               .createShader(Rect.fromCircle(center: c, radius: radius)),
-      );
-    }
-    // now and then a soft band of light passes across, as if the phone
-    // caught a lamp
-    final sweep = (t * 3) % 1.0;
-    if (sweep < 0.35) {
-      final x = -w * 0.6 + (w * 2.2) * (sweep / 0.35);
-      canvas.drawRect(
-        Offset.zero & size,
-        Paint()
-          ..blendMode = BlendMode.screen
-          ..shader = dui.Gradient.linear(
-            Offset(x - w * 0.35, 0),
-            Offset(x + w * 0.35, h * 0.4),
-            const [Color(0x00FFFFFF), Color(0x1FFFFFFF), Color(0x00FFFFFF)],
-            const [0, 0.5, 1],
-          ),
       );
     }
     // the swell as the code opens, centred behind it
@@ -455,35 +570,66 @@ class _Drift extends CustomPainter {
 }
 
 
-/// A fine ordered pixel dither, like an old screen: barely there at arm's
-/// length, tiny dots up close. Drawn once per size.
-class _Dither extends CustomPainter {
-  const _Dither();
-  static dui.Picture? _pic;
-  static Size? _size;
+/// A vertical dial of ticks hugging the screen edge: the ticks slide past a
+/// fixed mark in the middle, every tenth one longer, fading out at the ends.
+class _Dial extends CustomPainter {
+  _Dial({required this.level, required this.left, required this.accent});
+  final double level;
+  final bool left;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (_pic == null || _size != size) {
-      final rec = dui.PictureRecorder();
-      final c = Canvas(rec);
-      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-      final dark = <Offset>[], light = <Offset>[];
-      for (var y = 0; y < size.height; y += 3) {
-        for (var x = 0; x < size.width; x += 3) {
-          final v = bayer[(y ~/ 3 % 4) * 4 + (x ~/ 3 % 4)];
-          if (v < 3) dark.add(Offset(x.toDouble(), y.toDouble()));
-          if (v > 12) light.add(Offset(x.toDouble(), y.toDouble()));
-        }
+    final w = size.width, h = size.height;
+    // the pill grows out of the screen edge: round on the inside, and where it
+    // meets the edge it flares into it, like the camera dial under the island.
+    const r = 15.0, f = 8.0;
+    // e is the screen edge, i the inside; the pill flares into the edge at
+    // both ends and is round on the inside
+    final e = left ? 0.0 : w, i = left ? w : 0.0, dir = left ? 1.0 : -1.0;
+    final pill = Path()
+      ..moveTo(e, -f)
+      ..quadraticBezierTo(e, 0, e + dir * f, 0)
+      ..lineTo(i - dir * r, 0)
+      ..quadraticBezierTo(i, 0, i, r)
+      ..lineTo(i, h - r)
+      ..quadraticBezierTo(i, h, i - dir * r, h)
+      ..lineTo(e + dir * f, h)
+      ..quadraticBezierTo(e, h, e, h + f)
+      ..close();
+    canvas.drawPath(pill, Paint()..color = const Color(0xF2000000));
+    // a terminal level meter: 20 blocks, one per 5%, lit from the bottom in
+    // your colour, the top lit one white like a cursor
+    // the level, in the receipt font, at the top of the pill
+    final label = TextPainter(
+      text: TextSpan(text: '${(level * 100).round()}%', style: mono(17, color: Colors.white)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    label.paint(canvas, Offset((w - label.width) / 2, 9));
+    const n = 20, pad = 12.0, gap = 2.0, top = 30.0;
+    final bh = (h - top - pad - gap * (n - 1)) / n;
+    final bw = 14.0;
+    final x = (w - bw) / 2;
+    final lit = (level * n).round().clamp(1, n);
+    final col = accent == Colors.black ? const Color(0xFF6FF0A8) : accent;
+    final paint = Paint();
+    for (var k = 0; k < n; k++) {
+      final y = h - pad - (k + 1) * bh - k * gap;
+      final r = Rect.fromLTWH(x, y.roundToDouble(), bw, bh.floorToDouble());
+      if (k < lit) {
+        paint
+          ..style = PaintingStyle.fill
+          ..color = k == lit - 1 ? Colors.white : col;
+      } else {
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Colors.white.withValues(alpha: 0.18);
       }
-      c.drawPoints(dui.PointMode.points, dark, Paint()..color = const Color(0x22000000)..strokeWidth = 1.2);
-      c.drawPoints(dui.PointMode.points, light, Paint()..color = const Color(0x14FFFFFF)..strokeWidth = 1.2);
-      _pic = rec.endRecording();
-      _size = size;
+      canvas.drawRect(k < lit ? r : r.deflate(0.5), paint);
     }
-    canvas.drawPicture(_pic!);
   }
 
   @override
-  bool shouldRepaint(covariant _Dither old) => false;
+  bool shouldRepaint(covariant _Dial old) => old.level != level || old.left != left || old.accent != accent;
 }

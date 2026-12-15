@@ -185,7 +185,7 @@ Future<void> seedDemo(Store s) async {
         'ref': 'VX-48213',
         'price': 165,
         'parking': 'P2 Blue, lift to VOX',
-        'bookedBy': 'Leander',
+        'bookedBy': 'John Doe',
         'pattern': 'dots',
       },
       created: ms(now.subtract(const Duration(days: 2))),
