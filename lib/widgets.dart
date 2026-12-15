@@ -1887,12 +1887,17 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
       if (edge == null) return widget.child;
       return Stack(clipBehavior: Clip.none, children: [side(), widget.child]);
     }
+    // at a steep angle the near edge swells towards you; the card eases back a
+    // touch as it turns so that edge stays on screen, and stops turning a
+    // little sooner than it used to
+    final lean = math.max(_x.abs(), _y.abs());
     Widget card = Transform(
       alignment: Alignment.center,
       transform: Matrix4.identity()
         ..setEntry(3, 2, 0.0012)
-        ..rotateX(_y * 0.5)
-        ..rotateY(_x * 0.45),
+        ..rotateX(_y * 0.38)
+        ..rotateY(_x * 0.34)
+        ..scale(1 - 0.08 * lean, 1 - 0.08 * lean, 1.0),
       child: Stack(clipBehavior: Clip.none, children: [
         if (edge != null) side(),
         // the card itself is drawn once and reused while it tilts; only the
