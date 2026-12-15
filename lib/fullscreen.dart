@@ -350,30 +350,27 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
               // slides out from behind the screen edge, and tucks back in
               child: TweenAnimationBuilder<double>(
                 tween: Tween(end: _sliding ? 1 : 0),
-                duration: Duration(milliseconds: _sliding ? 360 : 240),
-                curve: _sliding ? Curves.easeOutBack : Curves.easeInCubic,
+                duration: Duration(milliseconds: _sliding ? 260 : 220),
+                curve: _sliding ? Curves.easeOutCubic : Curves.easeInCubic,
                 builder: (context, v, child) {
                   final gone = (1 - v).clamp(0.0, 1.0);
                   return FractionalTranslation(
                     translation: Offset((_dialLeft ? -1.05 : 1.05) * (1 - v), 0),
-                    child: Transform.scale(
-                      scaleY: 0.8 + 0.2 * v,
-                      child: ImageFiltered(
-                        imageFilter: dui.ImageFilter.blur(sigmaX: 10 * gone, sigmaY: 10 * gone),
-                        child: Opacity(opacity: (v * 1.4).clamp(0.0, 1.0), child: child),
-                      ),
+                    child: ImageFiltered(
+                      imageFilter: dui.ImageFilter.blur(sigmaX: 10 * gone, sigmaY: 10 * gone),
+                      child: Opacity(opacity: (v * 1.4).clamp(0.0, 1.0), child: child),
                     ),
                   );
                 },
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (!_dialLeft) Text('BRT\n${(_level * 100).round().toString().padLeft(3, ' ')}%', style: mono(22, color: fg, height: 0.95)),
+                  if (!_dialLeft) Text('${(_level * 100).round()}%', style: mono(24, color: fg)),
                   if (!_dialLeft) const SizedBox(width: 10),
                   CustomPaint(
                     size: const Size(30, _dialH),
                     painter: _Dial(level: _level, left: _dialLeft, accent: _plain ? Colors.black : readable(c.main)),
                   ),
                   if (_dialLeft) const SizedBox(width: 10),
-                  if (_dialLeft) Text('BRT\n${(_level * 100).round().toString().padLeft(3, ' ')}%', style: mono(22, color: fg, height: 0.95)),
+                  if (_dialLeft) Text('${(_level * 100).round()}%', style: mono(24, color: fg)),
                 ]),
               ),
             ),
