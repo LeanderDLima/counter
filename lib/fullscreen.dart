@@ -331,29 +331,18 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
           // the brightness edges, one each side
           Positioned(left: 0, top: 0, bottom: 0, child: _edge(size.height)),
           Positioned(right: 0, top: 0, bottom: 0, child: _edge(size.height)),
-          // a pixel meter while sliding
+          // the level while sliding, in COUNTER's font, clear of the code
           if (_sliding)
             Positioned(
-              right: 54,
-              top: size.height * 0.3,
+              left: 0,
+              right: 0,
+              top: size.height * 0.7,
               child: IgnorePointer(
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: _plain ? alpha(Colors.black, 0.85) : alpha(Colors.black, 0.6),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text('${(_level * 100).round()}%', style: pixel(8, color: Colors.white)),
-                    const SizedBox(height: 6),
-                    for (var i = 9; i >= 0; i--)
-                      Container(
-                        width: 18,
-                        height: 8,
-                        margin: const EdgeInsets.only(bottom: 3),
-                        color: _level * 10 > i ? Colors.white : alpha(Colors.white, 0.15),
-                      ),
-                  ]),
+                child: Text('${(_level * 100).round()}%',
+                    textAlign: TextAlign.center, style: pixel(28, color: fg)),
+              ),
+            ),
+        ]),
                 ),
               ),
             ),
@@ -512,33 +501,6 @@ class _Drift extends CustomPainter {
           ..shader = RadialGradient(colors: [col.withValues(alpha: o), col.withValues(alpha: 0)])
               .createShader(Rect.fromCircle(center: c, radius: radius)),
       );
-    }
-    // a slow ring of the card's colour widening out from behind the code,
-    // twice a loop
-    for (var i = 0; i < 2; i++) {
-      final q = (t * 2 + i * 0.5) % 1.0;
-      final c = Offset(w / 2, h * 0.36);
-      canvas.drawCircle(
-        c,
-        r * (0.2 + 0.7 * q),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 26 * (1 - q) + 2
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18)
-          ..color = pal[0].withValues(alpha: 0.22 * (1 - q) * (1 - q)),
-      );
-    }
-    // pixel motes floating up, a few at a time: COUNTER's dust in the light
-    final rnd = math.Random(7);
-    final mote = Paint();
-    for (var i = 0; i < 22; i++) {
-      final x0 = rnd.nextDouble(), speed = 1 + rnd.nextInt(2), phase = rnd.nextDouble();
-      final q = (t * speed + phase) % 1.0;
-      final x = w * x0 + 14 * math.sin(p * 2 + i);
-      final y = h * (1.05 - 1.1 * q);
-      final sz = (2 + rnd.nextInt(3)) * 2.0;
-      mote.color = Color.lerp(pal[i % 3], Colors.white, 0.55)!.withValues(alpha: 0.32 * math.sin(q * math.pi));
-      canvas.drawRect(Rect.fromLTWH(x.roundToDouble(), y.roundToDouble(), sz, sz), mote);
     }
     // the swell as the code opens, centred behind it
     if (swell > 0.001) {
