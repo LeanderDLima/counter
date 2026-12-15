@@ -19,6 +19,10 @@ building anything big.
 
 ## Next release
 
+- Your very first card opens its own page when you save it, instead of dropping you back in the wallet. On that page only, two quiet lines: TAP THE CODE FOR THE CASHIER and IT HAS A BACK · DOUBLE-TAP. Each fades once you've done it, and both stop after a few visits.
+- New card fits on one screen: the six types are shorter, Add several at once and Quick add sit right under them, and the separate Scan a code row is gone (every type opens the scanner anyway).
+- The Cards tab has just the plus at the top; the scan button did the same thing.
+- Full reset moved to the very end of Power user: erases every card, ticket and setting and starts the intro again, after a warning to back up first.
 - Settings regrouped by where you'd look: AT THE COUNTER now has Hide numbers; EVERYDAY is what opens and where things are, plus Reminders; a new FEEL holds tilt, haptics, sounds, volume, Calm mode (out of Power user) and Battery saver; Bigger text sits under LOOK.
 - A flipped card keeps its own colour down the side: it's the same card from both faces.
 - More room under a card and a ticket, so tilting it towards you no longer runs it into the code or the buttons.

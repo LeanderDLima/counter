@@ -138,7 +138,29 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
-  void _flip() => setState(() => _flipped = !_flipped);
+  void _flip() {
+    setState(() => _flipped = !_flipped);
+    if (!store.flag('hintFlipDone')) store.put('hintFlipDone', true);
+  }
+
+  // your first card's page carries two quiet hints, guidance rather than
+  // decoration; each fades once you've done it, and both stop after a few visits
+  bool _hinting = false;
+  bool get _flipHint => _hinting && !store.flag('hintFlipDone');
+  bool get _codeHint => _hinting && !store.flag('hintCodeDone');
+
+  Widget _hint(String text, bool show) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 500),
+        transitionBuilder: (child, a) =>
+            FadeTransition(opacity: a, child: SizeTransition(sizeFactor: a, child: child)),
+        child: show
+            ? Padding(
+                key: ValueKey(text),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(text, textAlign: TextAlign.center, style: pixel(9, color: Pal.muted)),
+              )
+            : const SizedBox(width: double.infinity),
+      );
   bool _dimmed = false;
   Timer? _tick;
 
@@ -148,6 +170,10 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     final c = store.byId(widget.cardId);
+    if (store.opt('hintCard') == widget.cardId && store.number('hintVisits') < 5) {
+      _hinting = true;
+      store.put('hintVisits', store.number('hintVisits') + 1);
+    }
     _dimmed = c != null &&
         c.type == 'ticket' &&
         ShowTimes(c).stage(DateTime.now()) == 2;
@@ -376,7 +402,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                       ),
                     ),
                     // room for the card to tilt towards you without running into the code
-                    const SizedBox(height: 26),
+                    SizedBox(height: _flipHint ? 16 : 26),
+                    _hint('IT HAS A BACK · DOUBLE-TAP', _flipHint),
+                    if (_flipHint) const SizedBox(height: 6),
                     _tapFull(c, BarcodeView(
                       code: c.code,
                       format: c.format,
@@ -389,11 +417,16 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                       paper: codePaperOf(c),
                       onNumberTap: () => showCashierNumber(context, c.code, codeInkOf(c), codePaperOf(c)),
                     )),
+                    _hint('TAP THE CODE FOR THE CASHIER', _codeHint),
                     FieldsPanel(store: store, card: c, onlyBig: true),
                   ],
                   // a ticket is tall, and tilted towards you it grows at the bottom,
                   // so it gets room before the buttons
-                  if (c.type == 'ticket') const SizedBox(height: 22),
+                  if (c.type == 'ticket') ...[
+                    const SizedBox(height: 22),
+                    _hint('TAP THE CODE FOR THE CASHIER', _codeHint),
+                    _hint('IT HAS A BACK · DOUBLE-TAP', _flipHint),
+                  ],
                   if (alert != null) ...[
                     const SizedBox(height: 10),
                     Container(
@@ -1594,6 +1627,10 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         onTap: () {
           buzz('tick');
           _swell();
+          if (!store.flag('hintCodeDone')) {
+            store.put('hintCodeDone', true);
+            setState(() {});
+          }
           openFullCode(context, store, c);
         },
         child: code,

@@ -261,27 +261,6 @@ class SettingsPage extends StatelessWidget {
                 _row(Icons.copy_all_rounded, green, 'Copy everything as CSV',
                     'Paste it into Notes or a spreadsheet as a backup',
                     onTap: act.copyCsv),
-                _row(Icons.delete_forever_outlined, Pal.warn, 'Erase everything',
-                    'Deletes every card and starts setup again', onTap: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (d) => AlertDialog(
-                      title: Text('ERASE EVERYTHING?', style: pixel(13)),
-                      content: Text(
-                          'Every card is deleted from this phone. There is no cloud copy, so this cannot be undone.',
-                          style: ui(15, color: Pal.muted)),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(d, false),
-                            child: const Text('Cancel')),
-                        TextButton(
-                            onPressed: () => Navigator.pop(d, true),
-                            child: Text('Erase', style: ui(15, color: Pal.warn))),
-                      ],
-                    ),
-                  );
-                  if (ok == true) await store.eraseEverything();
-                }),
               ]),
               _section('TODAY RECEIPT'),
               _group([
@@ -335,6 +314,34 @@ class SettingsPage extends StatelessWidget {
                     'Watch the first-launch intro again. Your cards stay put',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: store.replayOnboarding),
+              ]),
+              // last thing on the page, on purpose: nothing to tap past it by accident
+              _section('START OVER'),
+              _group([
+                _row(Icons.restart_alt_rounded, Pal.warn, 'Full reset',
+                    'Erases every card, ticket and setting, then starts the intro again', onTap: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (d) => AlertDialog(
+                      title: Text('RESET COUNTER?', style: pixel(13)),
+                      content: Text(
+                          'Every card, ticket, setting and your member card is deleted from this phone, and COUNTER starts from the intro. There is no cloud copy, so make a backup first if you want them back.',
+                          style: ui(15, color: Pal.muted)),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(d, false),
+                            child: const Text('Cancel')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(d, true),
+                            child: Text('Reset everything', style: ui(15, color: Pal.warn))),
+                      ],
+                    ),
+                  );
+                  if (ok != true || !context.mounted) return;
+                  // back to the home screen first, so the intro isn't hidden under this page
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  await store.eraseEverything();
+                }),
               ]),
               ],
             ),

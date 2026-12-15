@@ -27,6 +27,7 @@ import 'seats.dart';
 import 'backup.dart';
 import 'bulk.dart';
 import 'cardbg.dart';
+import 'card_view.dart' show openCard;
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -663,10 +664,22 @@ class _AddCardPageState extends State<AddCardPage> {
       uses: e?.uses ?? 0,
       created: e?.created ?? DateTime.now().millisecondsSinceEpoch,
     );
+    // your very first card: straight to its page, where the code is, rather
+    // than back to the wallet. Every card after that saves as usual.
+    final first = e == null && store.all.isEmpty && store.opt('hintCard').isEmpty;
     await store.upsert(card);
     buzz('click');
     sfx('stamp');
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    if (first) {
+      await store.put('hintCard', card.id);
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      nav.pop();
+      await openCard(nav.context, store, card);
+      return;
+    }
+    Navigator.of(context).pop();
   }
 
   CardItem _preview() {
@@ -1073,7 +1086,7 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _extraRow(IconData icon, String bold, String rest, VoidCallback onTap, {bool accent = false}) => Pressable(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             color: Pal.panel,
             borderRadius: BorderRadius.circular(18),
@@ -1094,18 +1107,20 @@ class _AddCardPageState extends State<AddCardPage> {
       );
 
   Widget _typeStep() {
-    // The six types fill the screen on their own; scan, several at once and
-    // quick add wait just below, a scroll away.
+    // The six types, several at once and quick add all fit on one screen:
+    // the tiles shrink to make room, down to a size that still reads well.
     return LayoutBuilder(builder: (context, view) {
       final ts = MediaQuery.textScalerOf(context).scale(1);
       final w = (view.maxWidth - 32 - 12) / 2;
       // title block + gaps + bottom room, then three rows of tiles
       final head = 8 + ts * 36 + 6 + ts * 20 + 14;
       final text = ts * (20 + 3 + 2 * 16.5) + 26;
-      final extent = ((view.maxHeight - head - 2 * 14 - 12) / 3).clamp(170.0, 300.0).toDouble();
-      final art = (extent - text).clamp(60.0, math.min(120.0, w * 0.75)).toDouble();
+      // several at once + quick add + the gaps around them
+      final extras = _editing ? 0.0 : 16 + ts * 48 + 8 + ts * 52 + 8;
+      final extent = ((view.maxHeight - head - extras - 2 * 12 - 32) / 3).clamp(text + 44, 260.0).toDouble();
+      final art = (extent - text).clamp(44.0, math.min(100.0, w * 0.7)).toDouble();
       return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           Text('What kind of card?',
               style: ui(30, weight: FontWeight.w800, color: Colors.white, spacing: -0.8)),
@@ -1123,7 +1138,7 @@ class _AddCardPageState extends State<AddCardPage> {
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              mainAxisSpacing: 14,
+              mainAxisSpacing: 12,
               crossAxisSpacing: 12,
               mainAxisExtent: extent,
             ),
@@ -1141,18 +1156,8 @@ class _AddCardPageState extends State<AddCardPage> {
             ],
           ),
           if (!_editing) ...[
-            const SizedBox(height: 22),
-            Text('OR', style: pixel(10, color: Pal.muted)),
-            const SizedBox(height: 10),
-            _extraRow(Icons.qr_code_scanner_rounded, 'Scan a code.', 'Point the camera at it, then pick its type.', () {
-              buzz('tick');
-              setState(() => _pendingScan = true);
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(const SnackBar(content: Text('PICK A TYPE ABOVE · THE SCANNER OPENS NEXT')));
-            }, accent: true),
-            const SizedBox(height: 8),
-            _extraRow(Icons.collections_rounded, 'Add several at once.', 'Pick barcode screenshots and name them.', () async {
+            const SizedBox(height: 16),
+            _extraRow(Icons.collections_rounded, 'Add several at once.', 'From screenshots.', () async {
               final nav = Navigator.of(context);
               nav.pop();
               await openBulkAdd(nav.context, store);

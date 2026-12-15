@@ -145,6 +145,10 @@ const defaultSettings = <String, Object>{
   'layout': 'stack', // data | minimal | grid | stack (wallet is the default)
   'openSearch': false, // optional: open the app straight into search (fresh launch only)
   'seenWhatsNew': 0, // last What's new sheet shown
+  'hintCard': '', // the first card you added: its page gets two quiet hints
+  'hintCodeDone': false, // you've tapped a code for full screen
+  'hintFlipDone': false, // you've flipped a card
+  'hintVisits': 0, // times that first card has been opened with hints showing
   'whatsNew': true, // show What's new after an update
   'countOnOpen': true, // opening a card counts a visit (with undo)
   'unlockEditions': false, // on: editions open as you show cards. Off (default): all open

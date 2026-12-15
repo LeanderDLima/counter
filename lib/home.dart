@@ -725,11 +725,6 @@ class _CardsPageState extends State<CardsPage> {
                                 spacing: -1)),
                       ),
                       IconButton(
-                        tooltip: 'Scan a card',
-                        onPressed: () => openAddCard(context, store, scan: true),
-                        icon: PixelArt(iconScan, size: 20, ink: Pal.ink),
-                      ),
-                      IconButton(
                         tooltip: 'Add a card',
                         onPressed: () => openAddCard(context, store),
                         icon: PixelArt(iconPlus, size: 20, ink: Pal.ink),
