@@ -34,6 +34,7 @@ import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
 import 'tickets.dart';
+import 'tapshare.dart';
 import 'types.dart';
 import 'widgets.dart';
 
@@ -176,27 +177,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         openAddCard(context, store);
         break;
       case 'shared':
-        // a card from another phone, by tapping phones (NFC)
+        // cards from another phone, by tapping phones (NFC): one, or a few
+        // joined with ~
         if (u.pathSegments.isEmpty) return;
-        final got = decodeShared(sharePrefix + u.pathSegments.first, store.newId());
-        if (got == null || !mounted) return;
-        final yes = await showDialog<bool>(
-          context: context,
-          builder: (d) => AlertDialog(
-            title: Text('ADD ${got.name.toUpperCase()}?', style: pixel(13)),
-            content: Text('A card from another phone, colours and all.', style: ui(15, color: Pal.muted)),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('NO')),
-              TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('ADD IT')),
-            ],
-          ),
-        );
-        if (yes == true) {
-          await store.upsert(got);
-          buzz('heavy');
-          sfx('stamp');
-          if (mounted) openCard(context, store, got);
-        }
+        final got = [
+          for (final part in u.pathSegments.first.split('~'))
+            if (decodeShared(sharePrefix + part, store.newId()) case final c?) c,
+        ];
+        if (got.isEmpty || !mounted) return;
+        final saved = await showReceived(context, store, got);
+        if (saved.isEmpty || !mounted) return;
+        buzz('heavy');
+        sfx('stamp');
+        if (saved.length == 1) openCard(context, store, saved.first);
         break;
       case 'card':
         if (u.pathSegments.isEmpty) return;

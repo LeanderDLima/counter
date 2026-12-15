@@ -23,6 +23,9 @@ class TicketsPage extends StatefulWidget {
   State<TicketsPage> createState() => _TicketsPageState();
 }
 
+/// Ticks once a second while a countdown is showing seconds.
+final _secondHand = ValueNotifier<int>(0);
+
 class _TicketsPageState extends State<TicketsPage> {
   Timer? _t;
 
@@ -32,7 +35,8 @@ class _TicketsPageState extends State<TicketsPage> {
     _t = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted || widget.store.upcomingTickets.isEmpty || !Perf.visible(context)) return;
       if (Perf.shouldTick(t.tick, widget.store.upcomingTickets.map((c) => c.date('when')))) {
-        setState(() {});
+        // only the countdown digits redraw; the page and its stubs stay put
+        _secondHand.value++;
       }
     });
   }
@@ -54,6 +58,9 @@ class _TicketsPageState extends State<TicketsPage> {
         return SafeArea(
           bottom: false,
           child: ListView(
+            // stubs are built (and drawn into their pictures) as the page
+            // opens, not one by one as they scroll in
+            cacheExtent: 6000,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
             children: [
               Row(children: [
@@ -201,20 +208,24 @@ class _Stub extends StatelessWidget {
     final w = c.date('when');
     final d = w?.difference(DateTime.now());
     final fg = subInk(c);
-    final big = d == null
-        ? '--:--:--'
-        : d.isNegative
-            ? 'ON NOW'
-            : d.inHours >= 48
-                ? '${d.inDays} DAYS'
-                : countdown(d);
+    String bigNow() {
+      final d = w?.difference(DateTime.now());
+      return d == null
+          ? '--:--:--'
+          : d.isNegative
+              ? 'ON NOW'
+              : d.inHours >= 48
+                  ? '${d.inDays} DAYS'
+                  : countdown(d);
+    }
+
     return Pressable(
       onTap: () => openCard(context, store, c),
-      // the whole stub, cut-outs and all, is drawn once as a picture; a new one
-      // is taken only when the countdown's words change, so the list scrolls
-      // without redrawing any of it
-      child: StillPicture(
-      key: ValueKey('${c.id}|${cardSig(c)}|$big|${d != null && d.isNegative}'),
+      // the whole stub, cut-outs and all, is drawn once as a picture and never
+      // retaken for the clock: the countdown digits are drawn live on top
+      child: Stack(children: [
+      StillPicture(
+      key: ValueKey('${c.id}|${cardSig(c)}|${d != null && d.isNegative}'),
       child: ClipPath(
       clipper: TicketClipper(notchY: 157, radius: cornerOf(c, 24), notch: 9),
       child: Column(children: [
@@ -225,6 +236,9 @@ class _Stub extends StatelessWidget {
             card: c,
             store: store,
             radius: 0,
+            // still, like the wallet's cards: a shimmer here would retake the
+            // stub's picture every frame. It moves on the ticket's own page.
+            animate: false,
             // rounded on top like the stub, so a glass rim follows the corner
             corners: BorderRadius.vertical(top: Radius.circular(cornerOf(c, 24))),
             child: Padding(
@@ -289,7 +303,8 @@ class _Stub extends StatelessWidget {
                   Text(d != null && d.isNegative ? 'STARTED' : 'STARTS IN',
                       style: pixel(9, color: c.main)),
                   const SizedBox(height: 2),
-                  Text(big, style: mono(44, color: Colors.white)),
+                  // room for the live digits laid on top
+                  Text('0', style: mono(44, color: Colors.transparent)),
                 ],
               ),
             ),
@@ -301,6 +316,17 @@ class _Stub extends StatelessWidget {
       ]),
       ),
       ),
+      Positioned(
+        left: 16,
+        bottom: 14,
+        child: IgnorePointer(
+          child: ValueListenableBuilder<int>(
+            valueListenable: _secondHand,
+            builder: (context, _, __) => Text(bigNow(), style: mono(44, color: Colors.white)),
+          ),
+        ),
+      ),
+      ]),
     );
   }
 }
@@ -322,7 +348,8 @@ class _MiniStub extends StatelessWidget {
     const paper = Color(0xFFFBF3E4);
     const ink = Color(0xFF2B4C9B); // biro blue
     const red = Color(0xFFC8423A);
-    final note = c.note.trim().split('\n').first;
+    final note = c.s('memory').isNotEmpty ? c.s('memory') : c.note.trim().split('\n').first;
+    final drawn = memoryDrawOf(c);
     final seats = seatListOf(c).isEmpty ? c.s('venue') : seatListOf(c).join(' ');
     return Transform.rotate(
       angle: tilt,
@@ -398,23 +425,38 @@ class _MiniStub extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: pixel(7, color: const Color(0xFF6F6B66))),
+                      const SizedBox(height: 2),
+                      // the small print: which ticket of the year, how many it let in
+                      Text(ticketFinePrint(store, c, opened: false),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: pixel(5, color: const Color(0xFF8C867E))),
                       const Spacer(),
-                      if (note.isNotEmpty)
-                        Text(note,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: mono(15, color: ink, height: 1)),
+                      // your line in pen, drawn or written; or the printed fine print
+                      Padding(
+                        padding: const EdgeInsets.only(right: 44),
+                        child: drawn.isNotEmpty
+                            ? Transform.rotate(
+                                angle: -0.04,
+                                child: CustomPaint(size: const Size(64, 20), painter: SignaturePainter(drawn, color: ink)))
+                            : note.isNotEmpty
+                                ? Text(note,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: mono(15, color: ink, height: 1))
+                                : Text('VOID AFTER USE · NO RE-ENTRY',
+                                    maxLines: 1,
+                                    style: pixel(5, color: const Color(0xFF8C867E))),
+                      ),
                     ]),
                   ),
                   // punched by the usher
+                  // a real hole: the scrapbook page shows through, the paper's
+                  // cut edge catches the light and a shadow falls inside
                   const Positioned(
-                    right: 10,
-                    top: 10,
-                    child: SizedBox(
-                      width: 11,
-                      height: 11,
-                      child: DecoratedBox(decoration: BoxDecoration(color: Colors.black, shape: BoxShape.circle)),
-                    ),
+                    right: 9,
+                    top: 9,
+                    child: CustomPaint(size: Size(13, 13), painter: _PunchHole()),
                   ),
                   // the USED stamp, a little crooked
                   Positioned(
@@ -438,4 +480,38 @@ class _MiniStub extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// A hole punched through the stub: the kraft page seen through it, a shadow
+/// inside from the paper's thickness, and a pale cut edge on the far side.
+class _PunchHole extends CustomPainter {
+  const _PunchHole();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2;
+    // the cut edge of the paper, a hair larger than the hole
+    canvas.drawCircle(c.translate(0.4, 0.6), r, Paint()..color = const Color(0xFFE3D6BF));
+    // the page underneath
+    canvas.drawCircle(c, r - 0.6, Paint()..color = const Color(0xFF2A2520));
+    // the paper's own shadow inside the hole, heavier towards the top left
+    canvas.drawCircle(
+      c,
+      r - 0.6,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.55, -0.6),
+          radius: 1.0,
+          colors: const [Color(0x00000000), Color(0x00000000), Color(0x99000000)],
+          stops: const [0, 0.45, 1],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+    // a fleck of grain from the page
+    canvas.drawCircle(c.translate(1.5, 1.2), 0.7, Paint()..color = const Color(0x33FFFFFF));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PunchHole old) => false;
 }

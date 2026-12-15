@@ -10,6 +10,7 @@ import 'lock.dart';
 import 'platform.dart';
 import 'sounds.dart';
 import 'store.dart';
+import 'tapshare.dart';
 import 'theme.dart';
 
 /// Everything you can do to one card. Long-press a card, or swipe it left.
@@ -61,7 +62,7 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                       }
                     }),
                 sub: vault ? null : 'Only shows after fingerprint, face or PIN'),
-            item(Icons.contactless_outlined, 'Tap phones to share', () => go(() => showNfcShare(context, c)),
+            item(Icons.contactless_outlined, 'Tap phones to share', () => go(() => showNfcShare(context, store, c)),
                 sub: 'Hold the backs together. NFC, no internet'),
             item(Icons.qr_code_2_rounded, 'Share to another phone', () => go(() => showShareQr(context, c)),
                 sub: 'One QR code, no internet'),

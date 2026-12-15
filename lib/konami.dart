@@ -8,6 +8,7 @@ import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'platform.dart';
+import 'pixel.dart';
 
 // ---------------------------------------------------------------------------
 // ↑ ↑ ↓ ↓ ← → ← → B A
@@ -100,7 +101,36 @@ class _KonamiPadState extends State<KonamiPad> {
   final List<String> _got = [];
   Offset _sum = Offset.zero;
 
+  // seven quick taps on the heart: it turns into a red SOUL for a moment and
+  // a little text box types one line. Nothing else happens.
+  int _taps = 0;
+  DateTime _lastTap = DateTime(2000);
+  bool _soul = false;
+  Timer? _soulOff;
+
+  void _tap() {
+    final now = DateTime.now();
+    _taps = now.difference(_lastTap).inMilliseconds < 650 ? _taps + 1 : 1;
+    _lastTap = now;
+    if (_taps == 7 && !_soul) {
+      _taps = 0;
+      buzz('heavy');
+      setState(() => _soul = true);
+      _soulOff?.cancel();
+      _soulOff = Timer(const Duration(seconds: 5), () {
+        if (mounted) setState(() => _soul = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _soulOff?.cancel();
+    super.dispose();
+  }
+
   void _add(String k) {
+    if (k == 't') _tap();
     _got.add(k);
     if (_got.length > _code.length) _got.removeAt(0);
     buzz('tick');
@@ -120,6 +150,43 @@ class _KonamiPadState extends State<KonamiPad> {
           if (_sum.distance < 18) return;
           _add(_sum.dx.abs() > _sum.dy.abs() ? (_sum.dx > 0 ? 'r' : 'l') : (_sum.dy > 0 ? 'd' : 'u'));
         },
-        child: Padding(padding: const EdgeInsets.all(24), child: widget.child),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              child: _soul
+                  // whatever your avatar is, for a moment it's a red SOUL
+                  ? PixelArt(avatars[avatarNames.indexOf('HEART')],
+                      key: const ValueKey('soul'), size: 28, ink: const Color(0xFFFF1A1A))
+                  : KeyedSubtree(key: const ValueKey('heart'), child: widget.child),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: !_soul
+                  ? const SizedBox(width: 0)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        // typed out a letter at a time, like a text box in a game
+                        child: TweenAnimationBuilder<int>(
+                          tween: IntTween(begin: 0, end: _line.length),
+                          duration: Duration(milliseconds: 45 * _line.length),
+                          builder: (context, n, _) => Text('* ${_line.substring(0, n)}',
+                              style: mono(18, color: Colors.white)),
+                        ),
+                      ),
+                    ),
+            ),
+          ]),
+        ),
       );
+
+  static const _line = "It's a beautiful day outside.";
 }

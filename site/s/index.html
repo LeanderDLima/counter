@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A card for you · COUNTER</title>
+<style>
+@font-face { font-family: Inter; src: url(../fonts/inter.woff) format('woff'); font-weight: 100 900; }
+@font-face { font-family: VT; src: url(../fonts/vt.woff) format('woff'); }
+@font-face { font-family: Silk; src: url(../fonts/silk.woff) format('woff'); }
+body { margin: 0; background: #000; color: #F2EFE8; font-family: Inter, sans-serif; min-height: 100vh; overflow-x: hidden; }
+main { position: relative; max-width: 460px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column;
+  padding: 34px 0 28px; box-sizing: border-box; justify-content: center; }
+.stage { position: relative; height: 450px; margin-top: 4px; perspective: 900px; overflow: hidden; }
+.ring { position: absolute; left: 50%; top: 62%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%;
+  border: 1.5px solid #E5484D; opacity: 0; animation: ring 3.6s cubic-bezier(.2,.6,.3,1) infinite; }
+.ring:nth-child(2) { animation-delay: 1.2s; } .ring:nth-child(3) { animation-delay: 2.4s; }
+@keyframes ring { 0% { transform: scale(.55); opacity: 0; } 15% { opacity: .55; } 100% { transform: scale(2.3); opacity: 0; } }
+.glow { position: absolute; left: 50%; top: 70%; width: 520px; height: 320px; margin: -160px 0 0 -260px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--a, #E5484D) 55%, transparent), transparent);
+  filter: blur(14px); animation: glow 3.2s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: .55; } 45% { opacity: .95; } }
+.sheet { position: relative; padding: 0 22px; }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: .5;
+  background: repeating-linear-gradient(#0000 0 2px, #0000002e 2px 3px); }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .35;
+  background-image: radial-gradient(#ffffff10 1px, transparent 1.3px); background-size: 14px 14px; }
+.lift { position: absolute; left: 50%; top: 160px; width: min(300px, 74vw); margin-left: calc(min(300px, 74vw) / -2); z-index: 2;
+  transform-style: preserve-3d; animation: out 4.2s cubic-bezier(.45,0,.2,1) infinite, enter .9s cubic-bezier(.2,1.3,.4,1) both; }
+@keyframes enter { from { opacity: 0; translate: 0 140px; } }
+@keyframes out {
+  0%, 100% { transform: translateY(70px) rotateX(24deg) rotateZ(-2deg); }
+  30% { transform: translateY(44px) rotateX(20deg) rotateZ(-1deg); }
+  46% { transform: translateY(-34px) rotateX(8deg) rotateZ(1.5deg); }
+  50% { transform: translateY(-24px) rotateX(10deg) rotateZ(-1deg); }
+  54% { transform: translateY(-36px) rotateX(8deg) rotateZ(1deg); }
+  58% { transform: translateY(-28px) rotateX(9deg) rotateZ(-.5deg); }
+  72% { transform: translateY(40px) rotateX(20deg) rotateZ(-1.5deg); } }
+.card { aspect-ratio: 1.586; border-radius: 18px; padding: 16px 18px; box-sizing: border-box; text-align: left; position: relative; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; border: 2px solid #ffffff30;
+  background: linear-gradient(135deg, var(--a), var(--b)); box-shadow: 0 26px 50px #000c, 0 0 0 1px #000; }
+.card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, #ffffff38 45%, transparent 60%);
+  background-size: 250% 100%; animation: shine 4.2s ease-in-out infinite; }
+@keyframes shine { 0%, 30% { background-position: 120% 0; } 60%, 100% { background-position: -40% 0; } }
+.card .tag { position: absolute; top: 14px; left: 16px; font-family: Silk, monospace; font-size: 8px; letter-spacing: .16em;
+  background: #0007; padding: 6px 8px; border-radius: 6px; }
+.card b { font: 800 30px/1 Inter, sans-serif; letter-spacing: -1.4px; text-shadow: 0 2px 10px #0006; }
+.card .dots { font-family: Silk, monospace; font-size: 10px; letter-spacing: .3em; margin-top: 12px; opacity: .85; }
+.head { font-family: Silk, monospace; font-size: 11px; letter-spacing: .16em; color: #F2EFE8; text-align: center; }
+p { color: #A9A5AE; line-height: 1.45; text-align: center; font-size: 17px; margin: 0 4px 8px; }
+.fine { font-family: Silk, monospace; font-size: 8px; letter-spacing: .18em; color: #6A6670; text-align: center; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+a.btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 17px 10px; border-radius: 18px;
+  text-decoration: none; font: 500 16px Inter, sans-serif; color: #F2EFE8; border: 1.5px solid #2C2A33; background: #0B0A0D; }
+a.go { grid-column: 1 / -1; background: #E5484D; border-color: #E5484D; color: #0B0A0D; font-weight: 700; }
+a.go .logo { width: 24px; height: 24px; border-radius: 6px; box-shadow: 0 0 0 1.5px #0B0A0D; }
+.small { font-family: VT, monospace; font-size: 17px; color: #55525C; margin-top: 22px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .lift, .ring, .glow, .card::after { animation: none; } .lift { transform: translateY(10px) rotateX(14deg); } }
+</style></head>
+<body><main>
+<div class="head" id="head">SOMEONE SHARED A CARD WITH YOU</div>
+<div class="stage" id="stage"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="glow"></div>
+  <div class="lift"><div class="card" id="card" style="--a:#E5484D;--b:#7a1f22"><span class="tag" id="kind">SHARED · CARD</span><b id="name">A card</b><span class="dots">•••• ••••</span></div></div>
+</div>
+<div class="sheet">
+<p>It's waiting in this link. Get COUNTER, then tap phones again or open this link on your phone.</p>
+<div class="fine">OFFLINE WALLET FOR LOYALTY CARDS AND TICKETS</div>
+<div class="btns">
+<a class="btn go" href="https://github.com/LeanderDLima/counter/releases/latest">Get <svg class="logo" viewBox="-2.4 -2.4 16.8 16.8" shape-rendering="crispEdges" aria-hidden="true"><rect x="-2.4" y="-2.4" width="16.8" height="16.8" rx="3.4" fill="#E5484D"/><g fill="#fff"><rect x="4" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="1" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="9" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/></g></svg> COUNTER</a>
+<a class="btn" href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium%3A%2F%2Fadd%2Fhttps%3A%2F%2Fgithub.com%2FLeanderDLima%2Fcounter">Obtainium</a>
+<a class="btn" href="../">What is COUNTER?</a>
+</div>
+<div class="small">THE CARD NEVER LEFT THE TWO PHONES. NO SIGNAL NEEDED.</div>
+</div>
+</main>
+<script>
+(async () => {
+  try {
+    const parts = location.hash.slice(1).split('~').filter(Boolean);
+    if (!parts.length) return;
+    const read = async (p) => {
+      const b64 = p.replace(/-/g, '+').replace(/_/g, '/');
+      const bytes = Uint8Array.from(atob(b64 + '==='.slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+      const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return JSON.parse(await new Response(s).text());
+    };
+    const first = await read(parts[0]);
+    const hex = (n) => '#' + ((n >>> 0) & 0xFFFFFF).toString(16).padStart(6, '0');
+    const card = document.getElementById('card');
+    card.style.setProperty('--a', hex(first.k ?? 0xE5484D));
+    document.getElementById('stage').style.setProperty('--a', hex(first.k ?? 0xE5484D));
+    card.style.setProperty('--b', hex(first.k2 ?? first.k ?? 0x7A1F22));
+    document.getElementById('name').textContent = first.n || 'A card';
+    document.getElementById('kind').textContent = 'SHARED · ' + ({points:'POINTS',stamps:'STAMPS',member:'MEMBERSHIP',gift:'GIFT CARD',id:'ID',ticket:'TICKET'}[first.t] || 'CARD');
+    document.getElementById('head').textContent = parts.length > 1 ? 'SOMEONE SHARED ' + parts.length + ' CARDS WITH YOU' : 'SHARED WITH YOU · ' + (first.n || 'A CARD').toUpperCase();
+  } catch (e) {}
+})();
+</script>
+</body></html>

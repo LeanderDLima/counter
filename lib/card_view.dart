@@ -17,8 +17,10 @@ import 'sounds.dart';
 import 'stamps.dart';
 import 'pixel.dart';
 import 'seats.dart';
+import 'editions.dart' show TiltScope;
 import 'extras.dart';
 import 'faces.dart';
+import 'material.dart' show TextureLayer;
 import 'fields.dart';
 import 'perf.dart';
 import 'reminders.dart';
@@ -136,6 +138,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
+  void _flip() => setState(() => _flipped = !_flipped);
   bool _dimmed = false;
   Timer? _tick;
 
@@ -292,46 +295,79 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 padding: const EdgeInsets.fromLTRB(16, 40, 16, 40),
                 children: [
                   if (c.type == 'ticket')
-                    TiltCard(
-                        // a fresh card after an edit, not the old one's cached layers
-                        key: ValueKey('look-${_lookSig(c)}'),
-                        enabled: store.flag('tilt') && store.flag('motion'),
-                        card: c,
-                        radius: cornerOf(c, 26),
-                        edge: c.main,
-                        depth: 6,
-                        clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
-                        child: _stub(c))
+                    GestureDetector(
+                      onDoubleTap: () {
+                        buzz('click');
+                        _flip();
+                      },
+                      // the whole ticket turns over, its shape, notches, texture and
+                      // shine with it, so the back is the same object, not a panel on top
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: _flipped ? math.pi : 0),
+                        duration: const Duration(milliseconds: 520),
+                        curve: Curves.easeInOutBack,
+                        builder: (context, v, _) => Transform(
+                          alignment: Alignment.center,
+                          // past edge-on it's the back coming round: the same turn, but the
+                          // card itself is upright again, so tilting works as normal
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0014)
+                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          child: TiltCard(
+                            // a fresh card after an edit, not the old one's cached layers
+                            key: ValueKey('look-${_lookSig(c)}'),
+                            enabled: store.flag('tilt') && store.flag('motion'),
+                            card: c,
+                            radius: cornerOf(c, 26),
+                            // the side goes black for the back, as it turns edge-on
+                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            depth: 6,
+                            clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
+                            child: v > math.pi / 2
+                                ? Stack(children: [
+                                    Visibility(
+                                        visible: false,
+                                        maintainSize: true,
+                                        maintainAnimation: true,
+                                        maintainState: true,
+                                        child: _stub(c)),
+                                    Positioned.fill(child: _back(c, fill: true)),
+                                  ])
+                                : _stub(c),
+                          ),
+                        ),
+                      ),
+                    )
                   else ...[
                     GestureDetector(
                       onDoubleTap: () {
                         buzz('click');
-                        setState(() => _flipped = !_flipped);
+                        _flip();
                       },
-                      child: TiltCard(
-                          // a fresh card after an edit, not the old one's cached layers
-                          key: ValueKey('look-${_lookSig(c)}'),
-                          enabled: store.flag('tilt') && store.flag('motion'),
-                          card: c,
-                          radius: cornerOf(c, 16),
-                          edge: c.main,
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: _flipped ? math.pi : 0),
-                            duration: const Duration(milliseconds: 520),
-                            curve: Curves.easeInOutBack,
-                            builder: (context, v, _) => Transform(
-                              alignment: Alignment.center,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, 0.0014)
-                                ..rotateY(v),
-                              child: v > math.pi / 2
-                                  ? Transform(
-                                      alignment: Alignment.center,
-                                      transform: Matrix4.identity()..rotateY(math.pi),
-                                      child: _back(c))
-                                  : _face(c, t),
-                            ),
-                          )),
+                      // the whole card turns over, texture, shine and side with it
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: _flipped ? math.pi : 0),
+                        duration: const Duration(milliseconds: 520),
+                        curve: Curves.easeInOutBack,
+                        builder: (context, v, _) => Transform(
+                          alignment: Alignment.center,
+                          // past edge-on it's the back coming round: the same turn, but the
+                          // card itself is upright again, so tilting works as normal
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0014)
+                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          child: TiltCard(
+                            // a fresh card after an edit, not the old one's cached layers
+                            key: ValueKey('look-${_lookSig(c)}'),
+                            enabled: store.flag('tilt') && store.flag('motion'),
+                            card: c,
+                            radius: cornerOf(c, 16),
+                            // the side goes black for the back, as it turns edge-on
+                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            child: v > math.pi / 2 ? _back(c) : _face(c, t),
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     _tapFull(c, BarcodeView(
@@ -363,13 +399,13 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   ],
                   const SizedBox(height: 12),
                   Row(children: [
-                    if (c.type != 'ticket') ...[
+                    ...[
                       Expanded(
                           child: SoftButton(
                               label: 'Flip',
                               onPressed: () {
                                 buzz('click');
-                                setState(() => _flipped = !_flipped);
+                                _flip();
                               })),
                       const SizedBox(width: 8),
                     ],
@@ -431,17 +467,388 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   }
 
   /// The back of the card: magnetic stripe, your notes, stats, signature.
-  Widget _back(CardItem c) {
+  Widget _back(CardItem c, {bool fill = false}) {
     final made = DateTime.fromMillisecondsSinceEpoch(c.created);
-    final last = c.lastUsed == null ? null : DateTime.fromMillisecondsSinceEpoch(c.lastUsed!);
-    final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note;
-    return AspectRatio(
-      aspectRatio: 1.586,
-      child: CardSurface(
-        card: c,
-        store: store,
-        radius: cornerOf(c, 15),
-        decor: false,
+    final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note.trim().split('\n').first;
+    final ticket = c.type == 'ticket';
+    final white = alpha(Colors.white, 0.75);
+    // the code, big, for a cashier to type; masked if you hide numbers
+    final raw = ticket && c.s('ref').isNotEmpty ? c.s('ref') : c.code;
+    final shown = raw.isEmpty
+        ? '----'
+        : store.flag('hideNumbers') && raw.length > 4
+            ? '•••• ${raw.substring(raw.length - 4)}'
+            : groupedCode(raw);
+    void copy() {
+      if (raw.isEmpty) return;
+      buzz('tick');
+      Clipboard.setData(ClipboardData(text: raw));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ticket && c.s('ref').isNotEmpty ? 'BOOKING REF COPIED' : 'NUMBER COPIED')));
+    }
+
+    final number = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: copy,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(
+            ticket && c.s('ref').isNotEmpty
+                ? 'BOOKING REF · TAP TO COPY'
+                : ticket
+                    ? 'TICKET NO. · TAP TO COPY'
+                    : 'CARD NO. · TAP TO COPY',
+            style: pixel(6, color: white)),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(shown, maxLines: 1, style: mono(26, color: Colors.white, spacing: 1.5)),
+        ),
+      ]),
+    );
+
+    // cards: a few numbers printed small on the right, like the issuer's
+    // lines on the back of a real card
+    Widget cardStats() {
+      final times = c.log.map(DateTime.fromMillisecondsSinceEpoch).toList()..sort();
+      String? every;
+      if (times.length >= 3) {
+        final days = times.last.difference(times.first).inHours / 24 / (times.length - 1);
+        every = days < 1.5 ? 'MOST DAYS' : 'EVERY ~${days.round()} DAYS';
+      }
+      String? busiest;
+      if (times.length >= 4) {
+        final byDay = List<int>.filled(7, 0);
+        for (final t in times) {
+          byDay[t.weekday - 1]++;
+        }
+        var top = 0;
+        for (var i = 1; i < 7; i++) {
+          if (byDay[i] > byDay[top]) top = i;
+        }
+        busiest = 'MOSTLY ${daysShort[top]}S';
+      }
+      final wallet = store.cards.where((x) => x.type != 'ticket').toList()..sort((a, b) => b.uses.compareTo(a.uses));
+      final rank = wallet.indexWhere((x) => x.id == c.id) + 1;
+      final lines = [
+        'SHOWN ${c.uses}×',
+        if (every != null) every,
+        if (busiest != null) busiest,
+        if (rank > 0 && wallet.length > 1 && c.uses > 0) 'Nº $rank OF ${wallet.length} CARDS',
+        'ISSUED ${monthsShort[made.month - 1].toUpperCase()} ${made.year}',
+      ];
+      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        for (final l in lines)
+          Text(l, maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
+      ]);
+    }
+
+    // cards: COUNTER and your name pressed into the plastic, like the
+    // cardholder name on a real card: no ink, just light and shadow
+    Widget engraved() {
+      final face = alpha(Colors.white, 0.16);
+      const shadows = [
+        Shadow(color: Color(0x99000000), offset: Offset(0, -0.9)),
+        Shadow(color: Color(0x40FFFFFF), offset: Offset(0, 0.9)),
+      ];
+      final who = store.memberName.trim().toUpperCase();
+      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          const CustomPaint(size: Size(11, 11), painter: _EngravedC()),
+          const SizedBox(width: 5),
+          Text('COUNTER', style: pixel(8, color: face).copyWith(shadows: shadows, letterSpacing: 2)),
+        ]),
+        if (who.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(who, maxLines: 1, style: mono(19, color: face).copyWith(shadows: shadows, letterSpacing: 1.5)),
+        ],
+      ]);
+    }
+
+    // cards: the last few times it came out, like the bottom of a receipt
+    Widget visits() {
+      final last = c.log.reversed.take(3).map(DateTime.fromMillisecondsSinceEpoch).toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(last.isEmpty ? 'NOT SHOWN YET' : 'LAST SHOWN', style: pixel(6, color: white)),
+        const SizedBox(height: 3),
+        for (final d in last)
+          Text('${daysShort[d.weekday - 1].toUpperCase()} ${d.day} ${monthsShort[d.month - 1].toUpperCase()}  ${clockLabel(d)}',
+              maxLines: 1, style: mono(14, color: Colors.white, height: 1.05)),
+        if (last.isEmpty)
+          Text('SINCE ${monthsShort[made.month - 1].toUpperCase()} ${made.year}', style: mono(14, color: Colors.white)),
+      ]);
+    }
+
+    // cards: this month on a little paper sticker stuck to the back, a box
+    // inked in for every day the card came out (printed, not punched, so
+    // nothing goes through to the front)
+    Widget punches() {
+      final now = DateTime.now();
+      final days = DateTime(now.year, now.month + 1, 0).day;
+      final shown = {
+        for (final t in c.log)
+          if (DateTime.fromMillisecondsSinceEpoch(t).year == now.year &&
+              DateTime.fromMillisecondsSinceEpoch(t).month == now.month)
+            DateTime.fromMillisecondsSinceEpoch(t).day
+      };
+      // the sticker is printed in the card's own colours: pale paper from its
+      // two colours, ink from a deep shade of its main one
+      final paper = Color.lerp(c.main, Colors.white, 0.84)!;
+      final paper2 = Color.lerp(c.second, Colors.white, 0.84)!;
+      final ink = Color.lerp(c.main, Colors.black, 0.72)!;
+      // the same small wonkiness every time for this card
+      final rnd = math.Random(c.id.hashCode);
+      final jitter = [rnd.nextDouble() * 4 - 1, rnd.nextDouble() * 3, rnd.nextDouble() * 5 - 1.5];
+      final tilt = rnd.nextDouble() * 0.04 - 0.024;
+      // drawn once as a picture (grain, sheen and all), so tilting the card
+      // only moves it; a new one when the card or the day changes
+      return StillPicture(
+        key: ValueKey('sticker|${c.id}|${c.main.toARGB32()}|${c.second.toARGB32()}|${shown.length}|${now.day}'),
+        // a margin inside the picture so the shadows aren't cut off at its edge
+        child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Transform.rotate(
+        angle: tilt,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(3),
+            boxShadow: const [
+              BoxShadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1.5)),
+              // one corner not quite pressed down: a little more shadow under it
+              BoxShadow(color: Color(0x40000000), blurRadius: 4, offset: Offset(5, 3.5), spreadRadius: -4),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: Stack(children: [
+              Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [paper, paper2])))),
+              // paper grain, faint enough that the colour still shows
+              const Positioned.fill(child: Opacity(opacity: 0.35, child: TextureLayer('grain'))),
+              // a matte sheen along the top edge: paper, not the card's gloss
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.center,
+                      colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF)],
+                    ),
+                  ),
+                ),
+              ),
+              // the lifted corner catches a touch more light
+              const Positioned(
+                right: 0,
+                bottom: 0,
+                width: 14,
+                height: 10,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomRight,
+                      end: Alignment.topLeft,
+                      colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+          padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 16 * 10 + 15 * 3,
+              child: Row(children: [
+                Text('${monthsShort[now.month - 1].toUpperCase()} ${now.year}', style: pixel(6, color: ink)),
+                const Spacer(),
+                Text('${shown.length} ${shown.length == 1 ? 'DAY' : 'DAYS'}', style: pixel(6, color: alpha(ink, 0.6))),
+              ]),
+            ),
+            const SizedBox(height: 4),
+            // two rows (1-16, 17-end), each printed a hair out of line, the way
+            // a cheap sticker printer drifts; different on every card
+            Builder(builder: (context) {
+              const gap = 3.0, sz = 10.0;
+              Widget row(int from, int to, double dx) => Transform.translate(
+                    offset: Offset(dx, 0),
+                    child: Row(children: [
+                      for (var d = from; d <= to; d++) ...[
+                        if (d > from) const SizedBox(width: gap),
+                        Container(
+                          width: sz,
+                          height: sz,
+                          decoration: BoxDecoration(
+                            // inked in, in the card's colour; otherwise a printed box
+                            color: shown.contains(d) ? c.main : null,
+                            border: Border.all(
+                                color: d == now.day ? ink : alpha(ink, 0.28), width: d == now.day ? 1.2 : 0.8),
+                          ),
+                        ),
+                      ],
+                    ]),
+                  );
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                row(1, 16, jitter[0]),
+                SizedBox(height: 3 + jitter[1] * 0.4),
+                row(17, days, jitter[2]),
+              ]);
+            }),
+          ]),
+              ),
+            ]),
+          ),
+        ),
+        ),
+        ),
+      );
+    }
+
+    // tickets: how to get in, in one line
+    final st = ShowTimes(c);
+    final getIn = [
+      if (c.s('gate').isNotEmpty) 'GATE ${c.s('gate')}',
+      if (c.s('screen').isNotEmpty) c.s('screen'),
+      if (st.doors != null) 'DOORS ${clockLabel(st.doors!)}',
+      if (c.s('parking').isNotEmpty) c.s('parking'),
+    ].join(' · ').toUpperCase();
+
+    // tickets: one line to remember it by, written in pen, so once
+    final memory = c.s('memory');
+    final drawn = memoryDrawOf(c);
+    final written = memory.isNotEmpty || drawn.isNotEmpty;
+    Widget pen() => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: written ? null : () => _writeInPen(c),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(written ? 'TO REMEMBER IT BY' : 'TO REMEMBER IT BY · IN PEN, SO ONCE',
+                style: pixel(5, color: alpha(Colors.white, 0.6))),
+            const SizedBox(height: 3),
+            Container(
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
+              child: CustomPaint(
+                painter: _SigStripes(alpha(c.main, 0.22)),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: drawn.isNotEmpty
+                      ? CustomPaint(
+                          size: const Size(96, 30),
+                          painter: SignaturePainter(drawn, color: const Color(0xFF2B4C9B)))
+                      : Text(memory.isEmpty ? 'tap to draw or write' : memory,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: mono(17, color: memory.isEmpty ? const Color(0x661B2A6B) : const Color(0xFF2B4C9B))),
+                ),
+              ),
+            ),
+          ]),
+        );
+
+    // a ticket's back is laid out like its front: the printed top (its
+    // colours, no picture, no card stripe), the same perforation, then the
+    // paper stub, where you write in pen on a ruled line
+    if (ticket && fill) {
+      final ink2 = codeInkOf(c), paper2 = codePaperOf(c);
+      final fine = [
+        ticketFinePrint(store, c),
+        if (c.date('when') != null) 'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
+      ].where((x) => x.isNotEmpty).join(' · ');
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: double.infinity,
+          height: 170,
+          child: _backSurface(c,
+              radius: 0,
+              child: Stack(children: [
+                Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.45))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    number,
+                    if (getIn.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(getIn, maxLines: 2, overflow: TextOverflow.ellipsis, style: pixel(7, color: white, height: 1.5)),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(fine, maxLines: 2, style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
+                    const Spacer(),
+                    Text('THIS TICKET HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED',
+                        maxLines: 1, overflow: TextOverflow.clip, style: pixel(5, color: alpha(Colors.white, 0.4))),
+                  ]),
+                ),
+              ])),
+        ),
+        // the perforation, where it is on the front
+        SizedBox(
+          height: 18,
+          child: ColoredBox(
+            color: paper2,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate((box.maxWidth / 10).floor(),
+                      (_) => Container(width: 5, height: 2, color: alpha(ink2, 0.25))),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // the back of the stub: plain paper, one ruled line for your pen
+        Expanded(
+          child: ColoredBox(
+            color: paper2,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: written ? null : () => _writeInPen(c),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(written ? 'TO REMEMBER IT BY' : 'TO REMEMBER IT BY · IN PEN, SO ONCE',
+                        style: pixel(6, color: alpha(ink2, 0.55))),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      height: 40,
+                      child: Stack(children: [
+                        Positioned(left: 0, right: 0, bottom: 4, child: Container(height: 1, color: alpha(ink2, 0.22))),
+                        Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: drawn.isNotEmpty
+                                ? Transform.rotate(
+                                    angle: -0.03,
+                                    child: CustomPaint(
+                                        size: const Size(110, 32),
+                                        painter: SignaturePainter(drawn, color: const Color(0xFF2B4C9B))))
+                                : Text(memory.isEmpty ? 'tap to draw or write' : memory,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: mono(20,
+                                        color: memory.isEmpty ? alpha(ink2, 0.3) : const Color(0xFF2B4C9B))),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ]),
+                ),
+                const Spacer(),
+                Row(children: [
+                  Text('KEEP THIS STUB', style: pixel(6, color: alpha(ink2, 0.45))),
+                  const Spacer(),
+                  Text('COUNTER', style: pixel(6, color: alpha(ink2, 0.35)).copyWith(letterSpacing: 2)),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ]);
+    }
+
+    final back = _backSurface(c,
         child: Stack(children: [
           Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.55))),
           // the magnetic stripe, with a faint sheen
@@ -461,25 +868,67 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               ),
             ),
           ),
+          // the small print, in COUNTER's voice
+          Positioned(
+            left: 16,
+            right: 16,
+            top: 48,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                  'THIS CARD HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED · VALID WHEREVER IT SCANS',
+                  maxLines: 1,
+                  style: pixel(5, color: alpha(Colors.white, 0.4))),
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 50, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 62, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(text.isEmpty ? 'DOUBLE-TAP TO FLIP BACK · ADD BACK TEXT IN EDIT' : text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui(14, weight: FontWeight.w600, color: Colors.white, height: 1.25)),
+              if (ticket)
+                number
+              else
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: number),
+                  const SizedBox(width: 10),
+                  cardStats(),
+                ]),
+              const SizedBox(height: 4),
+              if (ticket && getIn.isNotEmpty)
+                Text(getIn, maxLines: 2, overflow: TextOverflow.ellipsis, style: pixel(7, color: white, height: 1.5)),
+              if (ticket) ...[
+                const SizedBox(height: 8),
+                // the small print of a real ticket: its number of the year, how
+                // early you booked, how often you looked at it
+                Text(
+                    [
+                      ticketFinePrint(store, c),
+                      if (c.date('when') != null)
+                        'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
+                    ].where((x) => x.isNotEmpty).join(' · '),
+                    maxLines: 2,
+                    style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
+              ]
+
+              else if (!ticket && text.isNotEmpty)
+                Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, weight: FontWeight.w600, color: white)),
+              if (!ticket) ...[
+                const Spacer(),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Transform.translate(offset: const Offset(-6, 0), child: punches()),
+                  const Spacer(),
+                  engraved(),
+                ]),
+              ],
               const Spacer(),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(
-                  child: Text(
-                      'SHOWN ${c.uses}× · SINCE ${monthsShort[made.month - 1]} ${made.year}'
-                      '${last == null ? '' : ' · LAST ${dateLabel(last).toUpperCase()}'}',
-                      maxLines: 2,
-                      style: pixel(7, color: alpha(Colors.white, 0.75), height: 1.5)),
-                ),
-                const SizedBox(width: 10),
-                // the signature strip from the back of a real card, with its
-                // fine guilloche lines and a little hologram beside it
+              if (ticket)
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: pen()),
+                ])
+              else
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: visits()),
+                  const SizedBox(width: 10),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text('AUTHORISED SIGNATURE', style: pixel(5, color: alpha(Colors.white, 0.6))),
                   const SizedBox(height: 3),
@@ -502,25 +951,109 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        gradient: const SweepGradient(colors: [
-                          Color(0xFFB8E0FF), Color(0xFFF7C8F0), Color(0xFFFFF1B8), Color(0xFFC8FFD9), Color(0xFFB8E0FF),
-                        ]),
-                      ),
-                      child: Center(child: Text('C', style: pixel(9, color: alpha(Colors.black, 0.35)))),
-                    ),
+                    // COUNTER's own hologram: the pixel C, shifting colour as you tilt
+                    Builder(builder: (context) {
+                      final t = TiltScope.of(context);
+                      return CustomPaint(size: const Size(20, 20), painter: _HoloC(t.dx * 2.2 + t.dy * 1.4));
+                    }),
                   ]),
                 ]),
-              ]),
+                ]),
             ]),
           ),
         ]),
+      );
+    return fill ? back : AspectRatio(aspectRatio: 1.586, child: back);
+  }
+
+  /// What the back is made of. A solid card is printed separately on each
+  /// side, so its picture isn't on the back: just its colours and finish. A
+  /// glass or frosted card is see-through, so the picture on the front shows
+  /// through, mirrored and softened by the plastic.
+  Widget _backSurface(CardItem c, {required Widget child, double? radius}) {
+    final r = radius ?? cornerOf(c, 15);
+    final f = finishOf(c);
+    if (f == 'glass' || f == 'frost') {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(r),
+        child: Stack(fit: StackFit.expand, children: [
+          Transform.flip(
+            flipX: true,
+            child: ImageFiltered(
+              imageFilter: dui.ImageFilter.blur(sigmaX: f == 'frost' ? 7 : 3, sigmaY: f == 'frost' ? 7 : 3),
+              child: CardSurface(card: c, store: store, radius: r, decor: false, animate: false),
+            ),
+          ),
+          child,
+        ]),
+      );
+    }
+    // the card without its picture, made once per version of the card
+    final cur = _plainBacks.putIfAbsent('${c.id}|${cardSig(c)}', () {
+      final p = c.copy();
+      p.data..remove('bg')..remove('bgSrc')..remove('bgPx');
+      return p;
+    });
+    return CardSurface(card: cur, store: store, radius: r, decor: false, child: child);
+  }
+
+  final _plainBacks = <String, CardItem>{};
+
+  /// Writing on a ticket, in pen: draw on the pixel pad, or type instead.
+  /// Either way it's kept for good.
+  Future<void> _writeInPen(CardItem c) async {
+    var cells = <int>{};
+    final result = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: Pal.surface,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('TO REMEMBER IT BY', style: pixel(10, color: store.tint)),
+              const SizedBox(height: 4),
+              Text('In pen, so it stays as you leave it.', style: ui(15, color: Pal.muted)),
+              const SizedBox(height: 14),
+              AspectRatio(
+                aspectRatio: sigCols / sigRows,
+                child: SignaturePad(
+                  cells: cells,
+                  ink: const Color(0xFF2B4C9B),
+                  paper: const Color(0xFFF4F1EA),
+                  hint: 'DRAW OR SCRIBBLE',
+                  onChanged: (v) => set(() => cells = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: SoftButton(label: 'Type instead', onPressed: () => Navigator.pop(ctx, 'type'))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: store.tint, padding: const EdgeInsets.symmetric(vertical: 15)),
+                    onPressed: cells.isEmpty ? null : () => Navigator.pop(ctx, cells.toList()),
+                    child: Text('KEEP IT', style: pixel(11, color: Colors.black)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ),
       ),
     );
+    if (!mounted || result == null) return;
+    if (result == 'type') {
+      final v = await textDialog(context, 'ONE LINE TO REMEMBER IT BY', 'Best night of the year');
+      if (v == null || v.isEmpty) return;
+      buzz('click');
+      store.update(c, (x) => x.data['memory'] = v);
+    } else if (result is List) {
+      buzz('click');
+      store.update(c, (x) => x.data['memoryDraw'] = result);
+    }
   }
 
   /// The front: the same face the Cards list draws, with the logo.
@@ -2350,4 +2883,106 @@ class _LiveToggleState extends State<LiveToggle> {
       ]),
     );
   }
+}
+
+
+/// The COUNTER C as a hologram sticker: a rainbow foil that turns with the
+/// tilt, the pixel C pressed into it.
+class _HoloC extends CustomPainter {
+  _HoloC(this.turn);
+  final double turn;
+
+  static const _c = [
+    '....####....',
+    '..##....##..',
+    '..#......#..',
+    '.#..........',
+    '.#..........',
+    '.#..........',
+    '.#..........',
+    '..#......#..',
+    '..##....##..',
+    '....####....',
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // like a real card's hologram: mostly silver foil, with only a faint
+    // play of colour that moves as you tilt
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(3));
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFB9BCC4), Color(0xFFE6E8EC), Color(0xFFA9ADB6)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..shader = SweepGradient(
+          transform: GradientRotation(turn),
+          colors: const [
+            Color(0x30B8E0FF), Color(0x30F7C8F0), Color(0x30FFF1B8), Color(0x30C8FFD9), Color(0x30B8E0FF),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    // fine diffraction lines across the foil
+    final line = Paint()
+      ..color = const Color(0x18FFFFFF)
+      ..strokeWidth = 0.5;
+    for (var i = -size.height; i < size.width; i += 2) {
+      canvas.drawLine(Offset(i, size.height), Offset(i + size.height, 0), line);
+    }
+    // the C, pressed in: a slightly darker shape with a lighter edge below
+    final px = size.width / 12;
+    final top = (size.height - px * _c.length) / 2;
+    final edge = Paint()..color = const Color(0x40FFFFFF);
+    final ink = Paint()..color = const Color(0x33202028);
+    for (var y = 0; y < _c.length; y++) {
+      for (var x = 0; x < 12; x++) {
+        if (_c[y][x] != '#') continue;
+        canvas.drawRect(Rect.fromLTWH(x * px, top + y * px + 0.5, px + 0.2, px + 0.2), edge);
+        canvas.drawRect(Rect.fromLTWH(x * px, top + y * px, px + 0.2, px + 0.2), ink);
+      }
+    }
+    // a hairline border, like the edge of a foil sticker
+    canvas.drawRRect(r.deflate(0.3), Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.6
+      ..color = const Color(0x40000000));
+  }
+
+  @override
+  bool shouldRepaint(covariant _HoloC old) => old.turn != turn;
+}
+
+
+/// The COUNTER C pressed into the card: a shadow along the top of each pixel
+/// and light along the bottom, no ink.
+class _EngravedC extends CustomPainter {
+  const _EngravedC();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final px = size.width / 12;
+    final top = (size.height - px * _HoloC._c.length) / 2;
+    final dark = Paint()..color = const Color(0x80000000);
+    final light = Paint()..color = const Color(0x38FFFFFF);
+    final face = Paint()..color = const Color(0x29FFFFFF);
+    for (var y = 0; y < _HoloC._c.length; y++) {
+      for (var x = 0; x < 12; x++) {
+        if (_HoloC._c[y][x] != '#') continue;
+        final r = Rect.fromLTWH(x * px, top + y * px, px + 0.2, px + 0.2);
+        canvas.drawRect(r.shift(Offset(0, -px * 0.35)), dark);
+        canvas.drawRect(r.shift(Offset(0, px * 0.35)), light);
+        canvas.drawRect(r, face);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EngravedC old) => false;
 }

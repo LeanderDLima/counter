@@ -3,19 +3,25 @@ import 'package:flutter/material.dart';
 import 'store.dart';
 import 'theme.dart';
 
-/// Bump this with each release that has something worth telling people.
-const whatsNewVersion = 26;
+const _version = String.fromEnvironment('VERSION', defaultValue: '1.0.0');
+
+/// The release the sheet belongs to, worked out from the app's own version:
+/// 2.3.0 and 2.3.1 are both 203, so it shows once per feature release and
+/// never needs remembering to bump. (Older installs stored small numbers,
+/// like 26, so they see it once too.)
+int get whatsNewVersion {
+  final p = _version.split('.');
+  final major = int.tryParse(p.isNotEmpty ? p[0] : '') ?? 1;
+  final minor = int.tryParse(p.length > 1 ? p[1] : '') ?? 0;
+  return major * 100 + minor;
+}
 
 const _items = <(IconData, String, String)>[
-  (Icons.search_rounded, 'Opens in search', 'Type two letters, tap, done. The keyboard is already up.'),
-  (Icons.collections_rounded, 'Add from screenshots', 'Pick several at once, or share one from any app into COUNTER.'),
-  (Icons.casino_rounded, 'Roll a random look', 'The dice in LOOK, or shake your phone. Lock what you like.'),
-  (Icons.verified_rounded, 'Wax seals and your own stickers', 'Draw one or use a photo, then drag them anywhere on the card.'),
-  (Icons.tune_rounded, 'Clearer settings', 'Layout previews, one Visuals switch, and 1-bit mode.'),
-  (Icons.unfold_less_rounded, 'Shorter forms', 'Just the basics first. The rest is under More details.'),
-  (Icons.inventory_2_outlined, 'Archive cards', 'Put cards away without deleting them.'),
-  (Icons.credit_card_rounded, 'Cards that look real', 'True card shape, glossy plastic and a raised number.'),
-  (Icons.toggle_on_outlined, 'Tweak everything', 'Hide tabs, pick what Today shows, receipt paper, currency and more in Settings.'),
+  (Icons.nfc_rounded, 'Tap phones to share', 'Hold the backs together and the card slides out of your phone and into theirs. No COUNTER on theirs? It opens a page to get it.'),
+  (Icons.flip_rounded, 'Flip it over', 'Double-tap any card or ticket and the whole thing turns over, shape, texture and all.'),
+  (Icons.style_rounded, 'Backs worth flipping to', 'A sticker for the month, your name pressed into the plastic, a hologram and a few quiet numbers.'),
+  (Icons.edit_rounded, 'Tickets to remember', 'Write or draw on the stub in pen, once. It goes into your scrapbook with a real punched hole.'),
+  (Icons.document_scanner_rounded, 'A calmer scanner', 'Dressed as COUNTER, nothing in the way, and a cooler phone.'),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {
@@ -27,7 +33,7 @@ Future<void> showWhatsNew(BuildContext context, Store store) {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('WHAT\'S NEW · BUILD $whatsNewVersion', style: pixel(10, color: store.tint)),
+          Text('WHAT\'S NEW · ${_version.split('.').take(2).join('.')}', style: pixel(10, color: store.tint)),
           const SizedBox(height: 6),
           Text('Fresh in COUNTER', style: ui(26, weight: FontWeight.w800, color: Colors.white, spacing: -0.6)),
           const SizedBox(height: 16),

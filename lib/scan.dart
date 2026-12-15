@@ -145,7 +145,25 @@ class _ScanPageState extends State<ScanPage> {
       body: Stack(children: [
         Positioned.fill(
           child: zx.BarcodeScanner(
-            template: const zx.ScannerTemplate.minimal(),
+            // the library's controls (close, torch, zoom, photo, flip),
+            // dressed as COUNTER: pixel type, terminal digits, squarer
+            // buttons and window in your colour, and no live blur behind the
+            // camera, which costs a lot every frame
+            template: zx.ScannerTemplate.minimal(
+              hint: 'POINT AT A CODE',
+              showResult: false,
+              theme: zx.ScannerTheme(
+                accent: Theme.of(context).colorScheme.primary,
+                brightness: Brightness.dark,
+                fontFamily: 'Silkscreen',
+                monoFontFamily: 'VT323',
+                buttonShape: zx.ScannerButtonShape.roundedSquare,
+                windowRadius: 10,
+                bracketWidth: 3,
+                blur: false,
+                scrimBlur: false,
+              ),
+            ),
             onDetect: _onDetect,
             errorBuilder: (context, error) => Center(
               child: Padding(
@@ -159,29 +177,19 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ),
         ),
+        // the scanner draws its own close, torch, zoom, gallery and flip
+        // buttons; COUNTER only adds one quiet line at the top, between them
         SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                IconButton.filledTonal(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ]),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                    color: alpha(Colors.black, 0.6), borderRadius: BorderRadius.circular(18)),
-                child: Text(
-                  'Point at the barcode on your card. It reads on the phone; nothing is uploaded.',
-                  textAlign: TextAlign.center,
-                  style: ui(15, color: Colors.white),
-                ),
+            padding: const EdgeInsets.only(top: 30),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: IgnorePointer(
+                child: Text('READ ON THIS PHONE\nNOTHING UPLOADED',
+                    textAlign: TextAlign.center,
+                    style: pixel(8, color: alpha(Colors.white, 0.7), height: 1.6)),
               ),
-            ]),
+            ),
           ),
         ),
       ]),

@@ -23,10 +23,15 @@ class Launch {
       if (call.method == 'launch' && call.arguments is String) {
         _ctl.add(call.arguments as String);
       }
+      // tapping phones: the other phone has read the whole card
+      if (call.method == 'nfcSent') nfcSent.value++;
       return null;
     });
   }
   static final Launch i = Launch._();
+
+  /// Goes up by one each time a card shared by tapping phones arrives.
+  final nfcSent = ValueNotifier<int>(0);
 
   /// Opens a web page in the phone's browser. COUNTER itself never goes online.
   Future<bool> openUrl(String url) async {
