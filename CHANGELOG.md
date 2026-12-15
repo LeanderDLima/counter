@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- Your member card turns over as one object too, its side and shine with it, instead of the face spinning on a flat base.
+- Fixed: since the flip update a tilted card could swell off the side of the screen; tilt is back exactly as it was.
 - Your very first card opens its own page when you save it, instead of dropping you back in the wallet. On that page only, two quiet lines: TAP THE CODE FOR THE CASHIER and IT HAS A BACK · DOUBLE-TAP. Each fades once you've done it, and both stop after a few visits.
 - New card fits on one screen: the six types are shorter, Add several at once and Quick add sit right under them, and the separate Scan a code row is gone (every type opens the scanner anyway).
 - The Cards tab has just the plus at the top; the scan button did the same thing.

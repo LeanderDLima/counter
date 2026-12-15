@@ -682,30 +682,36 @@ class _MemberCardHolderState extends State<MemberCardHolder> {
         buzz('click');
         setState(() => _back = !_back);
       },
-      child: TiltCard(
-        enabled: tilt,
-        card: item,
-        radius: 21,
-        edge: item.main,
-        depth: 8,
-        // drawing on the scratchpad shouldn't turn the card
-        drag: !scratching,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: _back ? math.pi : 0),
-          duration: const Duration(milliseconds: 560),
-          curve: Curves.easeInOutCubic,
-          // it lifts off the table a little as it turns, then settles
-          builder: (context, v, _) => Transform(
+      // the whole card turns over, its side and shine with it, like the
+      // cards in the wallet: one object, not a face spinning on a base
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: _back ? math.pi : 0),
+        duration: const Duration(milliseconds: 560),
+        curve: Curves.easeInOutCubic,
+        builder: (context, v, _) {
+          // past edge-on it's the back coming round, upright again
+          final a = v > math.pi / 2 ? v - math.pi : v;
+          // it lifts off the table a little as it turns, then settles; at
+          // rest there's no turn at all, so the tilt's depth isn't doubled
+          final lift = 1 + 0.06 * math.sin(v);
+          return Transform(
             alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0014)
-              ..multiply(Matrix4.diagonal3Values(1 + 0.06 * math.sin(v), 1 + 0.06 * math.sin(v), 1))
-              ..rotateY(v),
-            child: v > math.pi / 2
-                ? Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()..rotateY(math.pi),
-                    child: AspectRatio(
+            transform: a.abs() < 0.0001
+                ? Matrix4.identity()
+                : (Matrix4.identity()
+                  ..setEntry(3, 2, 0.0014)
+                  ..multiply(Matrix4.diagonal3Values(lift, lift, 1))
+                  ..rotateY(a)),
+            child: TiltCard(
+              enabled: tilt,
+              card: item,
+              radius: 21,
+              edge: item.main,
+              depth: 8,
+              // drawing on the scratchpad shouldn't turn the card
+              drag: !scratching,
+              child: v > math.pi / 2
+                  ? AspectRatio(
                       aspectRatio: 1.586,
                       child: MemberBack(
                         store: s,
@@ -715,11 +721,11 @@ class _MemberCardHolderState extends State<MemberCardHolder> {
                               s.put('memberLook', l);
                             },
                       ),
-                    ),
-                  )
-                : widget.front,
-          ),
-        ),
+                    )
+                  : widget.front,
+            ),
+          );
+        },
       ),
     ));
   }
