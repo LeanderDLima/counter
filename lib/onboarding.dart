@@ -119,7 +119,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     await widget.store.put('ultra', _oneBit);
     setState(() => _morph = true);
     // long enough to watch the card sharpen from 8-bit into the real thing
-    await Future<void>.delayed(const Duration(milliseconds: 2800));
+    // (1-bit gets a moment longer to read its terminal welcome)
+    await Future<void>.delayed(Duration(milliseconds: _oneBit ? 3600 : 2800));
     if (mounted) widget.onDone(addFirst);
   }
 
@@ -139,7 +140,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   TextStyle t(double size, {Color? color}) => mono(size, color: color ?? _ink);
 
   MemberProfile get _profile => MemberProfile(
-        color: _c,
+        // 1-bit prints its card in plain ink, no colour
+        color: _oneBit ? _ink : _c,
         name: _name.text,
         signature: _sig,
         since: DateTime.now(),
@@ -169,7 +171,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           // the modern bloom that takes over during the morph
           Positioned.fill(
             child: AnimatedOpacity(
-              opacity: _morph ? 1 : 0,
+              // 1-bit stays black: no colour blooms in behind it
+              opacity: _morph && !_oneBit ? 1 : 0,
               duration: const Duration(milliseconds: 1800),
               curve: Curves.easeInOutCubic,
               child: AnimatedBuilder(
@@ -827,6 +830,24 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     ]);
   }
 
+  /// 1-bit's own welcome: no colour, no bloom, a few lines typed into the
+  /// terminal while the printed card fades away beneath them.
+  Widget _terminalWelcome() {
+    const lines = [
+      '> WELCOME TO COUNTER.',
+      '> MODE: 1-BIT',
+      '> NO COLOUR. NO FRILLS.',
+      '> READY.',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < lines.length; i++)
+          TypeText(lines[i], style: t(34, color: i == lines.length - 1 ? _ink : alpha(_ink, 0.7)), delay: 200 + i * 650),
+      ]),
+    );
+  }
+
   // ---------- 7: the card ----------
   Widget _card() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -842,7 +863,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         duration: const Duration(milliseconds: 900),
         curve: Curves.easeInOutCubic,
         alignment: Alignment.topCenter,
-        child: _morph
+        child: _morph && _oneBit
+            ? _terminalWelcome()
+            : _morph
             ? TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
                 duration: const Duration(milliseconds: 1000),
@@ -885,7 +908,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             child: MemberCard(p: _profile, retro: true),
           ),
         ),
-        if (_morph)
+        if (_morph && !_oneBit)
           Positioned(
             left: 0,
             right: 0,

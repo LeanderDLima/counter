@@ -19,7 +19,7 @@ building anything big.
 
 ## Next release
 
-- Intro: a new choice before your colour, Normal or 1-bit. 1-bit skips the colour and the app opens in black and white; either can be switched any time in Settings > Look.
+- Intro: a new choice before your colour, Normal or 1-bit. 1-bit skips the colour, prints your card in plain ink, ends with its own short terminal welcome, and the app opens in black and white; either can be switched any time in Settings > Look.
 - Intro: HAVE A BACKUP? RESTORE IT on the first screen, which brings everything back and goes straight into the app.
 - Intro: tap anywhere to finish the typing and show the buttons at once.
 - Intro: the line pointing you to Settings for your picture and birthday is gone.
