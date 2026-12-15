@@ -113,6 +113,8 @@ def patch_manifest():
             '            <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/counter_nfc" />\n'
             '        </service>\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
+            # the Open card / Tomorrow / Done buttons on a reminder
+            '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
             '            <intent-filter>\n'
             '                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'

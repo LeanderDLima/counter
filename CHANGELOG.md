@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- Reminders per card: a REMINDERS panel just above Your files, on cards with a date (renewal, expiry, due date or a ticket). Tap its tag to switch between your usual timing, off, or this card's own (1, 3, 7, 14 or 30 days before); it shows when the next one is, and you can add your own note to the reminder ("Bring the receipt").
+- Reminders have buttons: Open card (straight to the card's page), Tomorrow (back at this time tomorrow) and Done (nothing more about that date). They work even with COUNTER closed.
 - Settings has its own NOTIFICATIONS section. Reminders move there, and with them on: How early (1, 3, 7 or 14 days before an expiry, renewal or due date), At what time (the hour they arrive), Quiet nights (nothing between 22:00 and 08:00; it waits for the morning, but doors-open stays on time), The evening before (the night-before note for a ticket), Statement is printed (on the 1st, last month as a receipt), Sleeping cards (once a month, a card you haven't shown in 60 days), and Coming up: everything scheduled, soonest first, whether Android is letting them through, and a test notification.
 - Big wallets stay light: card pictures, logos, stickers and pen notes are kept in their own files, so a stamp or an edit no longer rewrites every picture in the wallet. Nothing looks different, and backups still carry everything. If the saved wallet ever can't be read, a spare copy is kept instead of being lost.
 - Adding a card whose number you already have (even typed with different spacing) asks: open the one you have, or save a second copy.

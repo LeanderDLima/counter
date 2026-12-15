@@ -138,6 +138,82 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
+  /// R-01: this card's own reminders, just above its files. Only on cards
+  /// that have a date to be reminded about.
+  List<Widget> _remindPanel(CardItem c) {
+    final dated = switch (c.type) {
+      'ticket' => c.date('when') != null,
+      'points' || 'gift' => c.date('expiry') != null,
+      'member' => c.date('renews') != null,
+      'id' => c.date('due') != null || c.date('idExpiry') != null,
+      _ => false,
+    };
+    if (!dated) return const [];
+    final mode = c.data['remind']; // null = usual, 'off', or its own days
+    final usual = store.number('remindDays');
+    final label = mode == 'off'
+        ? 'OFF'
+        : mode is int
+            ? (mode == 1 ? '1 DAY BEFORE' : '$mode DAYS BEFORE')
+            : c.type == 'ticket'
+                ? 'ON'
+                : 'USUAL · $usual ${usual == 1 ? 'DAY' : 'DAYS'}';
+    // tap to step through: usual, off, then its own lead times (tickets: on or off)
+    void next() {
+      buzz('tick');
+      const steps = <Object?>[null, 'off', 1, 3, 7, 14, 30];
+      final cur = steps.indexWhere((x) => x == mode);
+      final nx = c.type == 'ticket' ? (mode == 'off' ? null : 'off') : steps[(cur + 1) % steps.length];
+      store.update(c, (x) {
+        if (nx == null) {
+          x.data.remove('remind');
+        } else {
+          x.data['remind'] = nx;
+        }
+      });
+    }
+
+    final soon = Reminders.i.upcoming.where((r) => r.card == c.id).firstOrNull;
+    final note = c.s('remindNote');
+    final line = !store.flag('reminders')
+        ? '> REMINDERS ARE OFF IN SETTINGS > NOTIFICATIONS.'
+        : mode == 'off'
+            ? '> NOTHING ABOUT THIS CARD.'
+            : soon != null
+                ? '> NEXT: ${dateLabel(soon.when).toUpperCase()} · ${clockLabel(soon.when)}'
+                : '> NOTHING SCHEDULED YET.';
+    return [
+      const SizedBox(height: 12),
+      Panel(
+        tag: 'R-01',
+        title: 'REMINDERS',
+        trailing: GestureDetector(onTap: next, child: Tag(label, color: store.tint)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(line, style: mono(17, color: Pal.muted)),
+          if (mode != 'off') ...[
+            const SizedBox(height: 10),
+            // your own words, added to this card's reminders
+            GestureDetector(
+              onTap: () async {
+                final v = await textDialog(context, 'REMINDER NOTE', 'Bring the receipt', initial: note);
+                if (v == null) return;
+                store.update(c, (x) {
+                  if (v.trim().isEmpty) {
+                    x.data.remove('remindNote');
+                  } else {
+                    x.data['remindNote'] = v.trim();
+                  }
+                });
+              },
+              child: Text(note.isEmpty ? '+ Add a note to the reminder' : '“$note”',
+                  style: ui(15, color: note.isEmpty ? store.tint : Colors.white)),
+            ),
+          ],
+        ]),
+      ),
+    ];
+  }
+
   /// The flip's own turn. At rest (either face up) it's no transform at all,
   /// so it never adds a second perspective on top of the tilt's, which made a
   /// tilted card swell off the screen.
@@ -509,6 +585,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         title: 'NOTE',
                         child: Text(c.note, style: ui(16, height: 1.4))),
                   ],
+                  ..._remindPanel(c),
                   const SizedBox(height: 12),
                   FilesPanel(store: store, card: c),
                   if (store.flag('raw')) ...[
