@@ -552,39 +552,46 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       ]);
     }
 
-    // cards: COUNTER and your name pressed into the plastic, like the
-    // cardholder name on a real card: no ink, just light and shadow
-    Widget engraved() {
-      final face = alpha(Colors.white, 0.16);
-      const shadows = [
-        Shadow(color: Color(0x99000000), offset: Offset(0, -0.9)),
-        Shadow(color: Color(0x40FFFFFF), offset: Offset(0, 0.9)),
-      ];
+    // cards: your name embossed like the cardholder name on a real card,
+    // raised out of the plastic: lit along the top, shadowed underneath
+    Widget embossed() {
       final who = store.memberName.trim().toUpperCase();
-      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          const CustomPaint(size: Size(11, 11), painter: _EngravedC()),
-          const SizedBox(width: 5),
-          Text('COUNTER', style: pixel(8, color: face).copyWith(shadows: shadows, letterSpacing: 2)),
-        ]),
-        if (who.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(who, maxLines: 1, style: mono(19, color: face).copyWith(shadows: shadows, letterSpacing: 1.5)),
-        ],
+      if (who.isEmpty) return const SizedBox.shrink();
+      return Text(who,
+          maxLines: 1,
+          overflow: TextOverflow.fade,
+          softWrap: false,
+          style: mono(20, color: alpha(Colors.white, 0.82)).copyWith(letterSpacing: 2.6, shadows: const [
+            Shadow(color: Color(0xB3000000), offset: Offset(0.6, 1.3)),
+            Shadow(color: Color(0x66FFFFFF), offset: Offset(-0.4, -0.7)),
+          ]));
+    }
+
+    // COUNTER's mark, small in the corner like an issuer's, pressed in
+    Widget wordmark() {
+      final face = alpha(Colors.white, 0.3);
+      const shadows = [
+        Shadow(color: Color(0x99000000), offset: Offset(0, -0.8)),
+        Shadow(color: Color(0x33FFFFFF), offset: Offset(0, 0.8)),
+      ];
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        const CustomPaint(size: Size(9, 9), painter: _EngravedC()),
+        const SizedBox(width: 4),
+        Text('COUNTER', style: pixel(6, color: face).copyWith(shadows: shadows, letterSpacing: 1.6)),
       ]);
     }
 
     // cards: the last few times it came out, like the bottom of a receipt
     Widget visits() {
       final last = c.log.reversed.take(3).map(DateTime.fromMillisecondsSinceEpoch).toList();
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
         Text(last.isEmpty ? 'NOT SHOWN YET' : 'LAST SHOWN', style: pixel(6, color: white)),
         const SizedBox(height: 3),
         for (final d in last)
-          Text('${daysShort[d.weekday - 1].toUpperCase()} ${d.day} ${monthsShort[d.month - 1].toUpperCase()}  ${clockLabel(d)}',
-              maxLines: 1, style: mono(14, color: Colors.white, height: 1.05)),
+          Text('${d.day} ${monthsShort[d.month - 1].toUpperCase()}  ${clockLabel(d)}',
+              maxLines: 1, style: mono(13, color: Colors.white, height: 1.1)),
         if (last.isEmpty)
-          Text('SINCE ${monthsShort[made.month - 1].toUpperCase()} ${made.year}', style: mono(14, color: Colors.white)),
+          Text('SINCE ${monthsShort[made.month - 1].toUpperCase()} ${made.year}', style: mono(13, color: Colors.white)),
       ]);
     }
 
@@ -878,9 +885,10 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             ),
           ),
           // the small print, in COUNTER's voice
+          if (!ticket) Positioned(right: 16, top: 46, child: wordmark()),
           Positioned(
             left: 16,
-            right: 16,
+            right: ticket ? 16 : 100,
             top: 48,
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -925,8 +933,11 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 const Spacer(),
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Transform.translate(offset: const Offset(-6, 0), child: punches()),
-                  const Spacer(),
-                  engraved(),
+                  const SizedBox(width: 8),
+                  // beside the sticker, so it shrinks rather than overflow on narrow phones
+                  Expanded(
+                    child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomRight, child: visits()),
+                  ),
                 ]),
               ],
               const Spacer(),
@@ -936,7 +947,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 ])
               else
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: visits()),
+                  Expanded(
+                    child: Padding(padding: const EdgeInsets.only(bottom: 8), child: embossed()),
+                  ),
                   const SizedBox(width: 10),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text('AUTHORISED SIGNATURE', style: pixel(5, color: alpha(Colors.white, 0.6))),
