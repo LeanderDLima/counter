@@ -139,60 +139,134 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   bool _big = false;
   bool _flipped = false;
   /// R-01: this card's own reminders, just above its files. Only on cards
-  /// that have a date to be reminded about.
+  /// that have a date to be reminded about. Pick the timing from chips, see
+  /// on a little timeline when you'll hear about it, and keep a note in pen.
   List<Widget> _remindPanel(CardItem c) {
-    final dated = switch (c.type) {
-      'ticket' => c.date('when') != null,
-      'points' || 'gift' => c.date('expiry') != null,
-      'member' => c.date('renews') != null,
-      'id' => c.date('due') != null || c.date('idExpiry') != null,
-      _ => false,
+    // the date this card's reminders are about, and what it's called
+    final (DateTime? target, String what) = switch (c.type) {
+      'ticket' => (c.date('when'), 'STARTS'),
+      'points' || 'gift' => (c.date('expiry'), 'EXPIRES'),
+      'member' => (c.date('renews'), 'RENEWS'),
+      'id' => c.date('due') != null ? (c.date('due'), 'DUE') : (c.date('idExpiry'), 'EXPIRES'),
+      _ => (null, ''),
     };
-    if (!dated) return const [];
+    if (target == null) return const [];
+    final ticket = c.type == 'ticket';
     final mode = c.data['remind']; // null = usual, 'off', or its own days
+    final off = mode == 'off';
     final usual = store.number('remindDays');
-    final label = mode == 'off'
-        ? 'OFF'
-        : mode is int
-            ? (mode == 1 ? '1 DAY BEFORE' : '$mode DAYS BEFORE')
-            : c.type == 'ticket'
-                ? 'ON'
-                : 'USUAL · $usual ${usual == 1 ? 'DAY' : 'DAYS'}';
-    // tap to step through: usual, off, then its own lead times (tickets: on or off)
-    void next() {
+    final hour = store.number('remindHour');
+    final on = store.flag('reminders');
+
+    // when the first reminder about it arrives, worked out the same way the
+    // scheduler does
+    DateTime remindAt;
+    if (ticket) {
+      remindAt = store.flag('ticketEve')
+          ? DateTime(target.year, target.month, target.day - 1, 19)
+          : target.subtract(Duration(minutes: c.n('doors', 30).toInt() + 30));
+    } else {
+      final days = mode is int ? mode : usual;
+      remindAt = DateTime(target.year, target.month, target.day - days, hour);
+    }
+    final now = DateTime.now();
+    final missed = remindAt.isBefore(now);
+
+    void pick(Object? v) {
       buzz('tick');
-      const steps = <Object?>[null, 'off', 1, 3, 7, 14, 30];
-      final cur = steps.indexWhere((x) => x == mode);
-      final nx = c.type == 'ticket' ? (mode == 'off' ? null : 'off') : steps[(cur + 1) % steps.length];
       store.update(c, (x) {
-        if (nx == null) {
+        if (v == null) {
           x.data.remove('remind');
         } else {
-          x.data['remind'] = nx;
+          x.data['remind'] = v;
         }
       });
     }
 
-    final soon = Reminders.i.upcoming.where((r) => r.card == c.id).firstOrNull;
+    Widget chip(String label, Object? v) {
+      final sel = mode == v;
+      return GestureDetector(
+        onTap: () => pick(v),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: sel ? store.tint : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: sel ? store.tint : Pal.line),
+          ),
+          child: Text(label, style: pixel(8, color: sel ? onColor(store.tint) : Pal.ink)),
+        ),
+      );
+    }
+
+    String day(DateTime d) => '${daysShort[d.weekday - 1]} ${d.day} ${monthsShort[d.month - 1]}'.toUpperCase();
     final note = c.s('remindNote');
-    final line = !store.flag('reminders')
-        ? '> REMINDERS ARE OFF IN SETTINGS > NOTIFICATIONS.'
-        : mode == 'off'
-            ? '> NOTHING ABOUT THIS CARD.'
-            : soon != null
-                ? '> NEXT: ${dateLabel(soon.when).toUpperCase()} · ${clockLabel(soon.when)}'
-                : '> NOTHING SCHEDULED YET.';
+    final faded = off || !on || missed;
+
     return [
       const SizedBox(height: 12),
       Panel(
         tag: 'R-01',
         title: 'REMINDERS',
-        trailing: GestureDetector(onTap: next, child: Tag(label, color: store.tint)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(line, style: mono(17, color: Pal.muted)),
-          if (mode != 'off') ...[
-            const SizedBox(height: 10),
-            // your own words, added to this card's reminders
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // the timing, picked directly
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            chip('OFF', 'off'),
+            chip(ticket ? 'ON' : 'USUAL · ${usual}D', null),
+            if (!ticket) ...[
+              for (final d in const [1, 3, 7, 14, 30]) chip('${d}D', d),
+            ],
+          ]),
+          const SizedBox(height: 16),
+          // when you'll hear about it, and the date it's about
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            opacity: faded ? 0.4 : 1,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: off ? Colors.transparent : c.main,
+                    border: Border.all(color: c.main, width: 2),
+                  ),
+                ),
+                Expanded(
+                  child: LayoutBuilder(builder: (context, box) {
+                    // the line fills as the time between them passes
+                    final span = target.difference(remindAt).inMinutes;
+                    final gone = span <= 0 ? 1.0 : (now.difference(remindAt).inMinutes / span).clamp(0.0, 1.0);
+                    return Stack(children: [
+                      Container(height: 2, color: Pal.line),
+                      Container(height: 2, width: box.maxWidth * gone, color: alpha(c.main, 0.8)),
+                    ]);
+                  }),
+                ),
+                Container(width: 10, height: 10, color: Colors.white),
+              ]),
+              const SizedBox(height: 8),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Text(
+                      off
+                          ? 'NO REMINDER'
+                          : missed
+                              ? 'ALREADY PASSED'
+                              : 'REMIND\n${day(remindAt)} · ${clockLabel(remindAt)}',
+                      style: pixel(7, color: Pal.muted, height: 1.6)),
+                ),
+                Text('$what\n${day(target)}',
+                    textAlign: TextAlign.right, style: pixel(7, color: Colors.white, height: 1.6)),
+              ]),
+            ]),
+          ),
+          if (!off) ...[
+            const SizedBox(height: 14),
+            // your own words on the reminder, written in pen like a ticket stub
             GestureDetector(
               onTap: () async {
                 final v = await textDialog(context, 'REMINDER NOTE', 'Bring the receipt', initial: note);
@@ -205,10 +279,32 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   }
                 });
               },
-              child: Text(note.isEmpty ? '+ Add a note to the reminder' : '“$note”',
-                  style: ui(15, color: note.isEmpty ? store.tint : Colors.white)),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF4F1EA),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('ON THE REMINDER', style: pixel(6, color: const Color(0xFF8A8478))),
+                  const SizedBox(height: 4),
+                  Text(note.isEmpty ? 'tap to add a note' : note,
+                      style: mono(20, color: note.isEmpty ? const Color(0xFFB5AE9F) : const Color(0xFF2B4C9B))),
+                  Container(height: 1, color: const Color(0xFFCFC8B8)),
+                ]),
+              ),
             ),
           ],
+          const SizedBox(height: 12),
+          Text(
+              !on
+                  ? '> REMINDERS ARE OFF IN SETTINGS > NOTIFICATIONS.'
+                  : [
+                      if (!ticket) 'ARRIVES AT ${clockLabel(DateTime(2000, 1, 1, hour))}',
+                      if (store.flag('quietNights')) 'QUIET NIGHTS ON',
+                      ticket ? 'TICKETS CHANNEL' : 'DATES CHANNEL',
+                    ].join(' · '),
+              style: (on ? pixel(7, color: Pal.faint) : mono(16, color: Pal.muted))),
         ]),
       ),
     ];

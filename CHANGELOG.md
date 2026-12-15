@@ -17,6 +17,10 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## Next release
+
+- A card's REMINDERS panel is clearer: pick the timing straight from chips (off, usual, or 1 to 30 days), a little timeline shows when you'll be reminded and the date it's about, filling as the time passes, and your note sits on a paper strip in pen, like a ticket stub. Underneath: the hour it arrives, quiet nights and which channel it uses.
+
 ## 2.5.0 — 15 Dec 2026
 
 - Notifications are quieter and clearer: three channels you can also tune in Android's settings (Tickets pop up, Dates arrive normally, Gentle ones such as the statement and sleeping cards land quietly), reminders at the same minute gather under one heading, each wears its card's colour, and Doors open in 30 min arrives on the minute (Android asks once, when you add a ticket).
