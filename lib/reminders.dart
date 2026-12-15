@@ -357,4 +357,3 @@ void counterNotificationAction(NotificationResponse r) {
   final a = r.actionId;
   if (a == 'snooze' || a == 'done') _act(a!, r.payload);
 }
-}
