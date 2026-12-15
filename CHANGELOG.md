@@ -19,7 +19,6 @@ building anything big.
 
 ## Next release
 
-- Fixed: pinning did nothing when Card order was set to your own order. Pinned cards now stay on top in both orders.
 - Your member card turns over as one object too, its side and shine with it, instead of the face spinning on a flat base.
 - Fixed: since the flip update a tilted card could swell off the side of the screen; tilt is back exactly as it was.
 - Your very first card opens its own page when you save it, instead of dropping you back in the wallet. On that page only, two quiet lines: TAP THE CODE FOR THE CASHIER and IT HAS A BACK · DOUBLE-TAP. Each fades once you've done it, and both stop after a few visits.
