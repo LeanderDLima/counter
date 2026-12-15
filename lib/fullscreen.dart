@@ -72,18 +72,42 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
     setCounterScreen(bright: true, awake: true, level: _level);
   }
 
+  // the back swipe starts at the same edges, so brightness only takes over
+  // once the finger has clearly gone up or down, not sideways
+  Offset _pull = Offset.zero;
+  bool _ignore = false;
+
   Widget _edge(double h, {required bool left}) => GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onVerticalDragStart: (d) => setState(() {
-          _sliding = true;
-          _leftEdge = left;
-          // the dial appears level with where your finger went down
+        onPanStart: (d) {
+          _pull = Offset.zero;
+          _ignore = false;
           _dialY = d.globalPosition.dy;
-        }),
-        onVerticalDragUpdate: (d) => _setLevel(_level - d.delta.dy / (h * 0.55)),
-        onVerticalDragEnd: (_) => setState(() => _sliding = false),
-        onVerticalDragCancel: () => setState(() => _sliding = false),
-        child: const SizedBox(width: 44),
+        },
+        onPanUpdate: (d) {
+          if (_ignore) return;
+          if (!_sliding) {
+            _pull += d.delta;
+            // sideways first: that's the back gesture, leave it alone
+            if (_pull.dx.abs() > 8 && _pull.dx.abs() > _pull.dy.abs() * 0.6) {
+              _ignore = true;
+              return;
+            }
+            if (_pull.dy.abs() < 24 || _pull.dy.abs() < _pull.dx.abs() * 2) return;
+            setState(() {
+              _sliding = true;
+              _leftEdge = left;
+            });
+          }
+          _setLevel(_level - d.delta.dy / (h * 0.55));
+        },
+        onPanEnd: (_) {
+          if (_sliding) setState(() => _sliding = false);
+        },
+        onPanCancel: () {
+          if (_sliding) setState(() => _sliding = false);
+        },
+        child: const SizedBox(width: 36),
       );
 
   @override
