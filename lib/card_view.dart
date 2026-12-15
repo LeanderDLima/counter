@@ -436,15 +436,23 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   ],
                   if (alert != null) ...[
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: alpha(Pal.warn, 0.1),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: alpha(Pal.warn, 0.4)),
+                    // the most useful line on the page (renews soon, expiring, due),
+                    // so it reads first after the code: a solid strip, bigger type
+                    // (rounded by clipping: a one-sided border can't carry a radius itself)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        decoration: BoxDecoration(
+                          color: alpha(Pal.warn, 0.16),
+                          border: const Border(left: BorderSide(color: Pal.warn, width: 4)),
+                        ),
+                        child: Row(children: [
+                          Container(width: 8, height: 8, color: Pal.warn),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(alert, style: pixel(14, color: Pal.warn))),
+                        ]),
                       ),
-                      child: Text('⚠ $alert', style: pixel(11, color: Pal.warn)),
                     ),
                   ],
                   const SizedBox(height: 12),

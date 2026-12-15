@@ -19,6 +19,12 @@ building anything big.
 
 ## Next release
 
+- Intro: a new choice before your colour, Normal or 1-bit. 1-bit skips the colour and the app opens in black and white; either can be switched any time in Settings > Look.
+- Intro: HAVE A BACKUP? RESTORE IT on the first screen, which brings everything back and goes straight into the app.
+- Intro: tap anywhere to finish the typing and show the buttons at once.
+- Intro: the line pointing you to Settings for your picture and birthday is gone.
+- Intro: at the end the printed card fades into the real one in the same place, the welcome slides in above it, and the colour behind and the dissolve into the app are slower and softer.
+- The alert on a card's page (renews soon, expiring, due) is a solid strip in bigger type, so it reads first after the code.
 - In your own card order, pins don't move anything: the card menu now says so under Pin, and so does the Card order setting.
 - Stamp card options: a Stamp card switch. Off hides the whole stamp card (stamps, +1, reward, the line on the card face); your stamps are kept for when you turn it back on.
 - Your member card turns over as one object too, its side and shine with it, instead of the face spinning on a flat base.

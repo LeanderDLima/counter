@@ -80,7 +80,7 @@ class Root extends StatefulWidget {
 
 class _RootState extends State<Root> with SingleTickerProviderStateMixin {
   late final AnimationController _out = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900));
+      vsync: this, duration: const Duration(milliseconds: 1300));
   bool _leaving = false;
 
   Store get store => widget.store;
@@ -120,17 +120,18 @@ class _RootState extends State<Root> with SingleTickerProviderStateMixin {
                 child: AnimatedBuilder(
                   animation: _out,
                   builder: (context, child) {
-                    final v = Curves.easeInCubic.transform(_out.value);
+                    // a slow, even dissolve into the app: no sudden blur or jump
+                    final v = Curves.easeInOutCubic.transform(_out.value);
                     return IgnorePointer(
                       ignoring: _leaving,
                       child: Opacity(
                         opacity: (1 - v).clamp(0.0, 1.0),
                         child: Transform.scale(
-                          scale: 1 + 0.12 * v,
+                          scale: 1 + 0.05 * v,
                           child: ImageFiltered(
                             enabled: v > 0.01,
                             imageFilter: dui.ImageFilter.blur(
-                                sigmaX: 24 * v, sigmaY: 24 * v),
+                                sigmaX: 12 * v, sigmaY: 12 * v),
                             child: child,
                           ),
                         ),
