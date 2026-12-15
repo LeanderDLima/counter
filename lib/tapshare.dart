@@ -62,7 +62,7 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
   late final AnimationController _lean =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
   late final AnimationController _away =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
 
   @override
   void initState() {
@@ -152,10 +152,12 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
                 animation: Listenable.merge([_lean, _away]),
                 builder: (context, child) {
                   final lean = Curves.easeInOut.transform(_lean.value);
+                  // once it's sent it slides straight up and out of the top of
+                  // the phone, the edge the other phone is touching
                   final away = Curves.easeInCubic.transform(_away.value);
                   return Transform.translate(
-                    offset: Offset(0, 46 - 14 * lean - 260 * away),
-                    child: Opacity(opacity: (1 - away).clamp(0.0, 1.0), child: child),
+                    offset: Offset(0, 46 - 14 * lean * (1 - _away.value) - 1100 * away),
+                    child: child,
                   );
                 },
                 child: SizedBox(
@@ -278,14 +280,15 @@ Future<List<CardItem>> showReceived(BuildContext context, Store store, List<Card
           SizedBox(
             height: 170,
             child: Center(
-              // they drop in from the top edge, where the phones touched
+              // they slide down in from the top edge, where the phones touched,
+              // the way they left the other one
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 620),
-                curve: Curves.easeOutBack,
+                duration: const Duration(milliseconds: 800),
+                curve: Curves.easeOutCubic,
                 builder: (context, v, child) => Transform.translate(
-                  offset: Offset(0, -140 * (1 - v)),
-                  child: Opacity(opacity: v.clamp(0.0, 1.0), child: child),
+                  offset: Offset(0, -1100 * (1 - v)),
+                  child: child,
                 ),
                 child: SizedBox(
                   width: 220,
