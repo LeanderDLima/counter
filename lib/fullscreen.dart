@@ -62,6 +62,8 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   bool _sliding = false;
   bool _leftEdge = false;
   bool get _dialLeft => !_leftEdge;
+  double _dialY = 0;
+  static const _dialH = 170.0;
 
   void _setLevel(double v) {
     final l = v.clamp(0.05, 1.0);
@@ -72,9 +74,11 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
 
   Widget _edge(double h, {required bool left}) => GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onVerticalDragStart: (_) => setState(() {
+        onVerticalDragStart: (d) => setState(() {
           _sliding = true;
           _leftEdge = left;
+          // the dial appears level with where your finger went down
+          _dialY = d.globalPosition.dy;
         }),
         onVerticalDragUpdate: (d) => _setLevel(_level - d.delta.dy / (h * 0.55)),
         onVerticalDragEnd: (_) => setState(() => _sliding = false),
@@ -341,7 +345,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
           Positioned(
             left: _dialLeft ? 0 : null,
             right: _dialLeft ? null : 0,
-            top: size.height / 2 - 140,
+            top: (_dialY - _dialH / 2).clamp(40.0, size.height - _dialH - 40),
             child: IgnorePointer(
               // slides out from behind the screen edge, and tucks back in
               child: AnimatedSlide(
@@ -352,7 +356,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                   if (!_dialLeft) Text('${(_level * 100).round()}%', style: pixel(13, color: fg)),
                   if (!_dialLeft) const SizedBox(width: 10),
                   CustomPaint(
-                    size: const Size(34, 280),
+                    size: const Size(30, _dialH),
                     painter: _Dial(level: _level, left: _dialLeft, accent: _plain ? Colors.black : readable(c.main)),
                   ),
                   if (_dialLeft) const SizedBox(width: 10),
@@ -550,25 +554,22 @@ class _Dial extends CustomPainter {
     // the pill grows out of the screen edge: round on the inside, and where it
     // meets the edge it flares into it, like the camera dial under the island.
     // Drawn for the right edge, mirrored for the left.
-    const r = 17.0, f = 12.0;
+    const r = 15.0, f = 8.0;
+    // e is the screen edge, i the inside; the pill flares into the edge at
+    // both ends and is round on the inside
+    final e = left ? 0.0 : w, i = left ? w : 0.0, dir = left ? 1.0 : -1.0;
     final pill = Path()
-      ..moveTo(w, -f)
-      ..quadraticBezierTo(w, 0, w - f, 0)
-      ..lineTo(r, 0)
-      ..arcToPoint(const Offset(0, r), radius: const Radius.circular(r), clockwise: false)
-      ..lineTo(0, h - r)
-      ..arcToPoint(Offset(r, h), radius: const Radius.circular(r), clockwise: false)
-      ..lineTo(w - f, h)
-      ..quadraticBezierTo(w, h, w, h + f)
+      ..moveTo(e, -f)
+      ..quadraticBezierTo(e, 0, e + dir * f, 0)
+      ..lineTo(i - dir * r, 0)
+      ..quadraticBezierTo(i, 0, i, r)
+      ..lineTo(i, h - r)
+      ..quadraticBezierTo(i, h, i - dir * r, h)
+      ..lineTo(e + dir * f, h)
+      ..quadraticBezierTo(e, h, e, h + f)
       ..close();
-    canvas.save();
-    if (left) {
-      canvas.translate(w, 0);
-      canvas.scale(-1, 1);
-    }
     canvas.drawPath(pill, Paint()..color = const Color(0xF2000000));
-    canvas.restore();
-    const gap = 7.0; // one tick per 2%
+    const gap = 6.0; // one tick per 2%
     final mid = h / 2;
     final tick = Paint()..strokeWidth = 2;
     for (var v = 0; v <= 100; v += 2) {
