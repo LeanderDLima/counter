@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- Quiet nights at your hours: choose when they start (20:00 to midnight) and end (06:00 to 10:00) under Settings > Notifications.
+- The REMINDERS timeline now shows everything ahead on one line: now, each reminder you added (filled squares in the card's colour), the card's own reminder (outlined) and the date it's about (white), with the next one named underneath.
 - Credits: Himanish joins the testers.
 - The REMINDERS panel folds to a single line (what's next, and how many of your own) until you tap it, so it never turns into a long settings section at the bottom of a card.
 - Repeating reminders stay put: a monthly one on the 31st falls on the last day of shorter months and returns to the 31st, one on 29 February falls on the 28th in other years, and weekly ones keep their time across daylight saving.

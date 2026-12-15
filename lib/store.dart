@@ -219,7 +219,9 @@ const defaultSettings = <String, Object>{
   'reminders': false, // local notifications, scheduled on the phone
   'remindDays': 7, // how many days ahead expiries, renewals and due dates warn you
   'remindHour': 10, // the hour date reminders arrive
-  'quietNights': true, // nothing between 22:00 and 08:00; it waits for the morning
+  'quietNights': true, // nothing in the quiet hours; it waits for the morning
+  'quietFrom': 22, // quiet hours start
+  'quietTo': 8, // and end
   'ticketEve': true, // the evening-before note for a ticket
   'notifyStatement': false, // a note on the 1st when last month's statement is printed
   'notifySleeping': false, // once a month: a card you haven't shown in 60 days

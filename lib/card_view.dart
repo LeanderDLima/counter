@@ -206,12 +206,64 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
     String day(DateTime d) => '${daysShort[d.weekday - 1]} ${d.day} ${monthsShort[d.month - 1]}'.toUpperCase();
     final note = c.s('remindNote');
-    final faded = off || !on || missed;
+
+    final ownNext = mine.map((r) => nextOccurrence(r, now)).whereType<DateTime>().toList()..sort();
+
+    // one line from now to the furthest thing ahead, with a mark for each
+    // reminder (yours in the card's colour, the card's own one outlined) and
+    // the date itself in white at the end
+    Widget timeline() {
+      final built = has && !off && !missed ? remindAt : null;
+      final marks = <DateTime>[...ownNext, if (built != null) built, if (target != null) target]..sort();
+      if (marks.isEmpty) return const SizedBox.shrink();
+      final end = marks.last;
+      final total = end.difference(now).inMinutes;
+      double at(DateTime t) => total <= 0 ? 1 : (t.difference(now).inMinutes / total).clamp(0.0, 1.0);
+      Widget dot(double x, double w, Widget box) => Positioned(left: x * (w - 12), top: 0, child: box);
+      final next = marks.first;
+      return AnimatedOpacity(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        opacity: !on ? 0.4 : 1,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 12,
+            child: LayoutBuilder(builder: (context, box) {
+              final w = box.maxWidth;
+              return Stack(clipBehavior: Clip.none, children: [
+                Positioned(left: 0, right: 0, top: 5, child: Container(height: 2, color: Pal.line)),
+                // now, where the line starts
+                Positioned(left: 0, top: 2, child: Container(width: 2, height: 8, color: Pal.muted)),
+                for (final t in ownNext) dot(at(t), w, Container(width: 12, height: 12, color: c.main)),
+                if (built != null)
+                  dot(at(built), w,
+                      Container(width: 12, height: 12, decoration: BoxDecoration(border: Border.all(color: c.main, width: 2)))),
+                if (target != null) dot(at(target), w, Container(width: 12, height: 12, color: Colors.white)),
+              ]);
+            }),
+          ),
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Text(
+                  'NEXT\n${day(next)} · ${clockLabel(next)}',
+                  style: pixel(7, color: Pal.muted, height: 1.6)),
+            ),
+            Text(target != null ? '$what\n${day(target)}' : 'LAST\n${day(end)}',
+                textAlign: TextAlign.right, style: pixel(7, color: Colors.white, height: 1.6)),
+          ]),
+          if (has && (off || missed)) ...[
+            const SizedBox(height: 4),
+            Text(off ? 'THE CARD\'S OWN REMINDER IS OFF' : 'THE CARD\'S OWN REMINDER HAS PASSED',
+                style: pixel(7, color: Pal.faint)),
+          ],
+        ]),
+      );
+    }
 
     // folded by default: one line, so the panel never becomes a wall of
     // settings at the bottom of the card. Tap to open it
     if (!_remindOpen) {
-      final ownNext = mine.map((r) => nextOccurrence(r, now)).whereType<DateTime>().toList()..sort();
       final parts = <String>[
         if (!on)
           'OFF IN SETTINGS'
@@ -262,50 +314,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             ],
           ]),
           const SizedBox(height: 16),
-          // when you'll hear about it, and the date it's about
-          AnimatedOpacity(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-            opacity: faded ? 0.4 : 1,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: off ? Colors.transparent : c.main,
-                    border: Border.all(color: c.main, width: 2),
-                  ),
-                ),
-                Expanded(
-                  child: LayoutBuilder(builder: (context, box) {
-                    // the line fills as the time between them passes
-                    final span = target!.difference(remindAt).inMinutes;
-                    final gone = span <= 0 ? 1.0 : (now.difference(remindAt).inMinutes / span).clamp(0.0, 1.0);
-                    return Stack(children: [
-                      Container(height: 2, color: Pal.line),
-                      Container(height: 2, width: box.maxWidth * gone, color: alpha(c.main, 0.8)),
-                    ]);
-                  }),
-                ),
-                Container(width: 10, height: 10, color: Colors.white),
-              ]),
-              const SizedBox(height: 8),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Text(
-                      off
-                          ? 'NO REMINDER'
-                          : missed
-                              ? 'ALREADY PASSED'
-                              : 'REMIND\n${day(remindAt)} · ${clockLabel(remindAt)}',
-                      style: pixel(7, color: Pal.muted, height: 1.6)),
-                ),
-                Text('$what\n${day(target!)}',
-                    textAlign: TextAlign.right, style: pixel(7, color: Colors.white, height: 1.6)),
-              ]),
-            ]),
-          ),
+          // everything ahead on one line: now, your reminders, the card's own
+          // reminder and the date it's about
+          timeline(),
           if (!off) ...[
             const SizedBox(height: 14),
             // your own words on the reminder, written in pen like a ticket stub
@@ -338,6 +349,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             ),
           ],
           ],
+          if (!has && ownNext.isNotEmpty) ...[timeline(), const SizedBox(height: 4)],
           // reminders you add yourself, on any card: a date and time, once or
           // repeating, with your own words
           if (mine.isNotEmpty) ...[
@@ -380,7 +392,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   ? '> REMINDERS ARE OFF IN SETTINGS > NOTIFICATIONS.'
                   : [
                       if (!ticket && has) 'ARRIVES AT ${clockLabel(DateTime(2000, 1, 1, hour))}',
-                      if (store.flag('quietNights')) 'QUIET NIGHTS ON',
+                      if (store.flag('quietNights'))
+                        'QUIET ${clockLabel(DateTime(2000, 1, 1, store.number('quietFrom')))}–${clockLabel(DateTime(2000, 1, 1, store.number('quietTo')))}',
                       ticket ? 'TICKETS CHANNEL' : 'DATES CHANNEL',
                     ].join(' · '),
               style: (on ? pixel(7, color: Pal.faint) : mono(16, color: Pal.muted))),

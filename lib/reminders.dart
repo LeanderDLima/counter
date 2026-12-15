@@ -176,11 +176,14 @@ class Reminders {
         final aboutDay = about == null ? 0 : DateTime(about.year, about.month, about.day).millisecondsSinceEpoch;
         // Done on an earlier reminder for this same date: nothing more about it
         if (aboutDay != 0 && done.contains('$cardId|$aboutDay')) return;
-        // quiet nights: a note due between 22:00 and 08:00 waits for 08:00.
+        // quiet nights: a note due in your quiet hours waits for them to end.
         // Not the ones tied to a set time, like doors opening
-        if (!timed && s.flag('quietNights') && (when.hour >= 22 || when.hour < 8)) {
-          final morning = DateTime(when.year, when.month, when.day, 8);
-          when = when.hour >= 22 ? morning.add(const Duration(days: 1)) : morning;
+        final qf = s.number('quietFrom'), qt = s.number('quietTo');
+        final spansMidnight = qf > qt;
+        final inQuiet = spansMidnight ? (when.hour >= qf || when.hour < qt) : (when.hour >= qf && when.hour < qt);
+        if (!timed && s.flag('quietNights') && qf != qt && inQuiet) {
+          final morning = DateTime(when.year, when.month, when.day, qt);
+          when = (spansMidnight && when.hour >= qf) ? morning.add(const Duration(days: 1)) : morning;
         }
         if (when.isBefore(now.add(const Duration(minutes: 1)))) return;
         plan.add((when: when, title: title, body: body, id: cardId, about: aboutDay, kind: kind, exact: timed));
