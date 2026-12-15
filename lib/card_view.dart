@@ -754,8 +754,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         ticketFinePrint(store, c),
         if (c.date('when') != null) 'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
       ].where((x) => x.isNotEmpty).join(' · ');
-      return Column(children: [
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
+          width: double.infinity,
           height: 170,
           child: _backSurface(c,
               radius: 0,
