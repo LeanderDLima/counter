@@ -17,6 +17,10 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## Next release
+
+- Card tilt is calmer in the hand without losing any feel: the sensor is lightly smoothed, and a soft threshold of about 1° lets hand shake fade out while a real tilt (even a slow one) still carries the card. No hard cut-off, so there's nothing to feel.
+
 ## 2.3.0 — 15 Dec 2026
 
 - Smooth wallet scrolling: each card in the stack is drawn once as a picture and then just moved, so detailed cards (carbon, dots, grids, stickers) no longer slow it down. A new picture is taken whenever a card changes; opening a card shows the live one. Ticket stubs work the same way: each whole stub is one picture, retaken only when its countdown changes, and the scrapbook paper is drawn once.

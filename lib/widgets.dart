@@ -1715,6 +1715,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
   // where the sensor says the card should be; a ticker glides _x/_y there
   // every frame while it moves, then stops so a still phone costs nothing
   double _tx = 0, _ty = 0;
+  double _fx = 0, _fy = 0; // the sensor, smoothed
   Duration _last = Duration.zero;
   late final Ticker _glide = createTicker(_frame);
 
@@ -1818,15 +1819,25 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
         _bx ??= e.x;
         _by ??= e.y;
         // a little more gain, so small turns of the wrist show
-        final tx = ((e.x - _bx!) / 9.8 * 1.35).clamp(-1.0, 1.0);
-        final ty = ((e.y - _by!) / 9.8 * 1.35).clamp(-1.0, 1.0);
-        if ((tx - _x).abs() > 0.08 || (ty - _y).abs() > 0.08) Perf.touch();
+        final rx = ((e.x - _bx!) / 9.8 * 1.35).clamp(-1.0, 1.0);
+        final ry = ((e.y - _by!) / 9.8 * 1.35).clamp(-1.0, 1.0);
+        if ((rx - _x).abs() > 0.08 || (ry - _y).abs() > 0.08) Perf.touch();
         if (Perf.saver.value || _dragging) return;
-        // ignore sensor noise; a real move starts the glide
-        final dead = Perf.idle.value ? 0.02 : 0.006;
-        if ((tx - _tx).abs() > dead || (ty - _ty).abs() > dead) {
-          _tx = tx;
-          _ty = ty;
+        // 1. a light low-pass: sensor noise averages out
+        _fx += (rx - _fx) * 0.25;
+        _fy += (ry - _fy) * 0.25;
+        // 2. a soft threshold of about 1 degree: the card follows the gap
+        // between where the phone is and where the card is, but a tiny gap
+        // moves it only a tiny fraction, rising smoothly to full speed by a
+        // couple of degrees. Nothing is thrown away: a slow drift keeps
+        // widening the gap until it carries the card, so there's no wall to
+        // feel, just hand shake that never shows.
+        final soft = Perf.idle.value ? 0.045 : 0.024; // ~1 deg (2 when idle)
+        double follow(double d) => d * (d * d) / (d * d + soft * soft);
+        final sx = follow(_fx - _tx), sy = follow(_fy - _ty);
+        if (sx.abs() > 0.0004 || sy.abs() > 0.0004) {
+          _tx += sx;
+          _ty += sy;
           if (!_glide.isActive) _glide.start();
         }
       }, onError: (_) {});
