@@ -49,10 +49,33 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   // the background drifts slowly, like lyrics in a music app; it rests in
   // battery saver and when Animations are off
   late final AnimationController _drift =
-      AnimationController(vsync: this, duration: const Duration(seconds: 16));
+      AnimationController(vsync: this, duration: const Duration(seconds: 12));
   // and swells once, behind the code, as it opens
   late final AnimationController _swell =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  // tap the code: the whole screen goes white with a black code, which any
+  // scanner reads; tap it again for the colours
+  bool _plain = false;
+  // slide up or down along either edge to set the brightness
+  double _level = 1;
+  bool _sliding = false;
+
+  void _setLevel(double v) {
+    final l = v.clamp(0.05, 1.0);
+    if ((l * 20).round() != (_level * 20).round()) buzz('tick');
+    setState(() => _level = l);
+    setCounterScreen(bright: true, awake: true, level: _level);
+  }
+
+  Widget _edge(double h) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragStart: (_) => setState(() => _sliding = true),
+        onVerticalDragUpdate: (d) => _setLevel(_level - d.delta.dy / (h * 0.55)),
+        onVerticalDragEnd: (_) => setState(() => _sliding = false),
+        onVerticalDragCancel: () => setState(() => _sliding = false),
+        child: const SizedBox(width: 44),
+      );
 
   @override
   void initState() {
@@ -137,7 +160,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
 
   void _sync() {
     if (!mounted) return;
-    final run = widget.store.flag('motion') && !Perf.saver.value && !_resting;
+    final run = widget.store.flag('motion') && !Perf.saver.value && !_resting && !_plain;
     if (run && !_drift.isAnimating) _drift.repeat();
     if (!run && _drift.isAnimating) _drift.stop();
   }
@@ -160,16 +183,18 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
     final square = isSquare(c.format);
     final w = c.date('when');
     final seats = c.type == 'ticket' ? seatListOf(c) : const <String>[];
-    final paper = codePaperOf(c);
-    final ink = codeInkOf(c);
+    final paper = _plain ? Colors.white : codePaperOf(c);
+    final ink = _plain ? Colors.black : codeInkOf(c);
+    final fg = _plain ? Colors.black : Colors.white;
     final size = MediaQuery.of(context).size;
     return Listener(
       onPointerDown: (_) => _poke(),
       child: GestureDetector(
       onTap: () => Navigator.of(context).pop(),
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: _plain ? Colors.white : Colors.black,
         body: Stack(children: [
+          if (!_plain) ...[
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -201,25 +226,26 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
               ),
             ),
           ),
+          ],
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  Text('COUNTER', style: pixel(14, color: Colors.white)),
+                  Text('COUNTER', style: pixel(14, color: fg)),
                   const Spacer(),
                   Tag(c.type == 'ticket' ? ticketKindOf(c).label : typeOf(c.type).label,
-                      color: alpha(Colors.white, 0.12), fg: Colors.white),
+                      color: alpha(fg, 0.12), fg: fg),
                 ]),
                 const Spacer(),
                 Text(c.name,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: nameStyle(c, 34, Colors.white)),
+                    style: nameStyle(c, 34, fg)),
                 const SizedBox(height: 6),
                 Text(summaryOf(c),
-                    textAlign: TextAlign.center, style: pixel(9, color: alpha(Colors.white, 0.7))),
+                    textAlign: TextAlign.center, style: pixel(9, color: alpha(fg, 0.7))),
                 const SizedBox(height: 22),
                 // shrinks to fit, so seats and times below are never pushed off
                 Flexible(
@@ -228,12 +254,21 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                     fit: BoxFit.scaleDown,
                     child: SizedBox(
                       width: size.width - 44,
-                      child: Container(
+                      child: GestureDetector(
+                  // tapping the code switches colours instead of closing
+                  onTap: c.code.isEmpty
+                      ? null
+                      : () {
+                          buzz('click');
+                          setState(() => _plain = !_plain);
+                          _sync();
+                        },
+                  child: Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: paper,
                     borderRadius: BorderRadius.circular(28),
-                    boxShadow: [BoxShadow(color: alpha(c.main, 0.5), blurRadius: 60)],
+                    boxShadow: _plain ? null : [BoxShadow(color: alpha(c.main, 0.5), blurRadius: 60)],
                   ),
                   child: c.code.isEmpty
                       ? SizedBox(
@@ -255,13 +290,15 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                           onNumberTap: () => showCashierNumber(context, c.code, ink, paper),
                         ),
                       ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
                 if (c.code.isNotEmpty)
-                  Text('SCANNER NOT WORKING? TAP THE NUMBER', textAlign: TextAlign.center,
-                      style: pixel(7, color: alpha(Colors.white, 0.55))),
+                  Text(_plain ? 'TAP THE CODE FOR COLOUR · TAP THE NUMBER FOR THE CASHIER' : 'SCANNER NOT WORKING? TAP THE CODE FOR BLACK ON WHITE',
+                      textAlign: TextAlign.center,
+                      style: pixel(7, color: alpha(fg, 0.55))),
                 const SizedBox(height: 12),
                 if (seats.isNotEmpty)
                   // every seat on one line, made smaller if there are a lot
@@ -270,7 +307,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                     child: Text(seats.join('  ·  '),
                         textAlign: TextAlign.center,
                         maxLines: 1,
-                        style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
+                        style: ui(34, weight: FontWeight.w800, color: fg, spacing: -1)),
                   ),
                 if (w != null)
                   Text(
@@ -280,17 +317,46 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                         if (c.s('gate').isNotEmpty) 'Gate ${c.s('gate')}',
                       ].join('  ·  '),
                       textAlign: TextAlign.center,
-                      style: ui(16, weight: FontWeight.w600, color: alpha(Colors.white, 0.75))),
+                      style: ui(16, weight: FontWeight.w600, color: alpha(fg, 0.75))),
                 if (c.s('venue').isNotEmpty)
                   Text(c.s('venue'),
                       textAlign: TextAlign.center,
-                      style: ui(15, color: alpha(Colors.white, 0.55))),
+                      style: ui(15, color: alpha(fg, 0.55))),
                 const Spacer(),
-                Text('TAP ANYWHERE TO CLOSE · BRIGHTNESS MAX',
-                    textAlign: TextAlign.center, style: pixel(7, color: alpha(Colors.white, 0.4))),
+                Text('SLIDE AN EDGE FOR BRIGHTNESS · TAP ANYWHERE ELSE TO CLOSE',
+                    textAlign: TextAlign.center, style: pixel(7, color: alpha(fg, 0.4))),
               ]),
             ),
           ),
+          // the brightness edges, one each side
+          Positioned(left: 0, top: 0, bottom: 0, child: _edge(size.height)),
+          Positioned(right: 0, top: 0, bottom: 0, child: _edge(size.height)),
+          // a pixel meter while sliding
+          if (_sliding)
+            Positioned(
+              right: 54,
+              top: size.height * 0.3,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: _plain ? alpha(Colors.black, 0.85) : alpha(Colors.black, 0.6),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('${(_level * 100).round()}%', style: pixel(8, color: Colors.white)),
+                    const SizedBox(height: 6),
+                    for (var i = 9; i >= 0; i--)
+                      Container(
+                        width: 18,
+                        height: 8,
+                        margin: const EdgeInsets.only(bottom: 3),
+                        color: _level * 10 > i ? Colors.white : alpha(Colors.white, 0.15),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
         ]),
       ),
       ),
@@ -436,8 +502,8 @@ class _Drift extends CustomPainter {
     var k = 0;
     for (final (c, rad, col, op) in blobs) {
       // each blob also breathes a little, on its own beat
-      final radius = r * rad * (1 + 0.07 * math.sin(p * (2 + k) + k));
-      final o = op * 0.9 * (0.85 + 0.15 * math.sin(p * 3 + k * 1.7));
+      final radius = r * rad * (1 + 0.14 * math.sin(p * (2 + k) + k));
+      final o = op * 0.9 * (0.72 + 0.28 * math.sin(p * 3 + k * 1.7));
       k++;
       canvas.drawCircle(
         c,
@@ -446,6 +512,33 @@ class _Drift extends CustomPainter {
           ..shader = RadialGradient(colors: [col.withValues(alpha: o), col.withValues(alpha: 0)])
               .createShader(Rect.fromCircle(center: c, radius: radius)),
       );
+    }
+    // a slow ring of the card's colour widening out from behind the code,
+    // twice a loop
+    for (var i = 0; i < 2; i++) {
+      final q = (t * 2 + i * 0.5) % 1.0;
+      final c = Offset(w / 2, h * 0.36);
+      canvas.drawCircle(
+        c,
+        r * (0.2 + 0.7 * q),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 26 * (1 - q) + 2
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18)
+          ..color = pal[0].withValues(alpha: 0.22 * (1 - q) * (1 - q)),
+      );
+    }
+    // pixel motes floating up, a few at a time: COUNTER's dust in the light
+    final rnd = math.Random(7);
+    final mote = Paint();
+    for (var i = 0; i < 22; i++) {
+      final x0 = rnd.nextDouble(), speed = 1 + rnd.nextInt(2), phase = rnd.nextDouble();
+      final q = (t * speed + phase) % 1.0;
+      final x = w * x0 + 14 * math.sin(p * 2 + i);
+      final y = h * (1.05 - 1.1 * q);
+      final sz = (2 + rnd.nextInt(3)) * 2.0;
+      mote.color = Color.lerp(pal[i % 3], Colors.white, 0.55)!.withValues(alpha: 0.32 * math.sin(q * math.pi));
+      canvas.drawRect(Rect.fromLTWH(x.roundToDouble(), y.roundToDouble(), sz, sz), mote);
     }
     // the swell as the code opens, centred behind it
     if (swell > 0.001) {

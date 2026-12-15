@@ -35,10 +35,14 @@ import 'widgets.dart';
 const _screen = MethodChannel('counter/screen');
 
 Future<void> setCounterScreen(
-    {required bool bright, required bool awake, bool dim = false}) async {
+    {required bool bright, required bool awake, bool dim = false, double? level}) async {
   try {
-    await _screen.invokeMethod<void>('counterMode',
-        <String, bool>{'bright': bright, 'awake': awake, 'dim': dim});
+    await _screen.invokeMethod<void>('counterMode', <String, Object>{
+      'bright': bright,
+      'awake': awake,
+      'dim': dim,
+      if (level != null) 'level': level,
+    });
   } catch (_) {}
 }
 

@@ -409,8 +409,10 @@ class MainActivity : FlutterFragmentActivity() {{
                         val bright = call.argument<Boolean>("bright") ?: false
                         val awake = call.argument<Boolean>("awake") ?: false
                         val dim = call.argument<Boolean>("dim") ?: false
+                        val level = call.argument<Double>("level")
                         val lp = window.attributes
                         lp.screenBrightness = when {{
+                            level != null -> level.toFloat().coerceIn(0.01f, 1f)
                             dim -> 0.02f
                             bright -> 1f
                             else -> WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
