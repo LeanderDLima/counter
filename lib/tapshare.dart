@@ -36,7 +36,7 @@ Future<void> showNfcShare(BuildContext context, Store store, CardItem first) asy
   }
   await showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Pal.surface,
+    backgroundColor: Colors.black,
     isScrollControlled: true,
     builder: (_) => _TapShare(store: store, first: first),
   );
@@ -60,7 +60,7 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
   // the card leans towards the top edge, and flies off it once it's gone
   late final AnimationController _lean =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
   late final AnimationController _away =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
 
@@ -138,25 +138,54 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
               style: pixel(12, color: _sent ? Pal.good : Pal.ink)),
           const SizedBox(height: 14),
           SizedBox(
-            height: 210,
+            height: 230,
             child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
-              // rings from the top edge, where the other phone goes
+              // the card's own colour glowing under it
+              Positioned(
+                top: 20,
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _rings,
+                    builder: (context, _) => Container(
+                      width: 340,
+                      height: 220,
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(colors: [
+                          readable(c.main).withValues(alpha: 0.30 + 0.12 * math.sin(_rings.value * 2 * math.pi)),
+                          Colors.transparent,
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // pulses going up off the top of the phone, where the other one goes
               Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _rings,
-                  builder: (context, _) => CustomPaint(painter: _Rings(_rings.value, readable(c.main), _sent)),
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _rings,
+                    builder: (context, _) => CustomPaint(painter: _Rings(_rings.value, readable(c.main), _sent)),
+                  ),
                 ),
               ),
               // the cards, a little stack if there are several
               AnimatedBuilder(
                 animation: Listenable.merge([_lean, _away]),
                 builder: (context, child) {
-                  final lean = Curves.easeInOut.transform(_lean.value);
+                  // it wants out: every few seconds it pushes up against the top
+                  // edge, knocks, and sinks back
+                  final push = _push(_lean.value) * (1 - _away.value);
+                  final knock = _knock(_lean.value) * (1 - _away.value);
                   // once it's sent it slides straight up and out of the top of
                   // the phone, the edge the other phone is touching
                   final away = Curves.easeInCubic.transform(_away.value);
-                  return Transform.translate(
-                    offset: Offset(0, 46 - 14 * lean * (1 - _away.value) - 1100 * away),
+                  return Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0012)
+                      ..translate(0.0, 56 - 40 * push - 1100 * away)
+                      ..rotateX(0.32 * (1 - push) * (1 - _away.value))
+                      ..rotateZ(knock),
                     child: child,
                   );
                 },
@@ -228,6 +257,19 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
   }
 }
 
+/// How far up the card is pushing, 0 resting to 1 against the top.
+double _push(double t) {
+  double s(double a, double b) => Curves.easeInOut.transform(((t - a) / (b - a)).clamp(0.0, 1.0));
+  return 0.25 * s(0.0, 0.3) + 0.75 * s(0.3, 0.46) - s(0.58, 0.74);
+}
+
+/// The little knock-knock wobble while it's up there.
+double _knock(double t) {
+  if (t < 0.46 || t > 0.6) return 0;
+  final q = (t - 0.46) / 0.14;
+  return 0.03 * math.sin(q * math.pi * 3) * (1 - q);
+}
+
 class _Rings extends CustomPainter {
   _Rings(this.t, this.color, this.done);
   final double t;
@@ -237,16 +279,25 @@ class _Rings extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (done) return;
-    final c = Offset(size.width / 2, 0);
+    // arcs rising from the top of the card, widening as they go up and out
+    final x = size.width / 2;
+    const from = 50.0, to = -170.0;
     for (var i = 0; i < 3; i++) {
       final q = (t + i / 3) % 1.0;
-      canvas.drawCircle(
-        c,
-        30 + q * size.height * 0.9,
+      final e = Curves.easeOut.transform(q);
+      final y = from + (to - from) * e;
+      final w = 120 + 260 * e;
+      final fade = q < 0.12 ? q / 0.12 : 1 - q;
+      canvas.drawArc(
+        Rect.fromCenter(center: Offset(x, y + w * 0.16), width: w, height: w * 0.32),
+        math.pi * 1.08,
+        math.pi * 0.84,
+        false,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
-          ..color = color.withValues(alpha: 0.5 * (1 - q)),
+          ..strokeCap = StrokeCap.square
+          ..color = color.withValues(alpha: 0.6 * fade),
       );
     }
   }
@@ -269,7 +320,7 @@ Future<List<CardItem>> showReceived(BuildContext context, Store store, List<Card
   final updates = dupes.where((d) => d != null).length;
   final ok = await showModalBottomSheet<bool>(
     context: context,
-    backgroundColor: Pal.surface,
+    backgroundColor: Colors.black,
     isScrollControlled: true,
     builder: (s) => SafeArea(
       child: Padding(
