@@ -164,12 +164,15 @@ class Reminders {
       // kind picks the Android channel: 'ticket' pops up, 'date' arrives
       // normally, 'gentle' lands quietly in the shade
       Future<void> at(DateTime when, String title, String body, String cardId,
-          {bool timed = false, DateTime? about, String kind = 'date'}) async {
+          {bool timed = false, DateTime? about, String kind = 'date', bool own = false}) async {
         final card = s.byId(cardId);
-        // this card's own choice: off, or its own words added to the reminder
-        if (card != null && card.data['remind'] == 'off') return;
-        final note = card?.s('remindNote') ?? '';
-        if (note.isNotEmpty) body = '$body · $note';
+        // this card's own choice: off, or its own words added to the reminder.
+        // Reminders you added yourself keep their own note and aren't switched off
+        if (!own) {
+          if (card != null && card.data['remind'] == 'off') return;
+          final note = card?.s('remindNote') ?? '';
+          if (note.isNotEmpty) body = '$body · $note';
+        }
         final aboutDay = about == null ? 0 : DateTime(about.year, about.month, about.day).millisecondsSinceEpoch;
         // Done on an earlier reminder for this same date: nothing more about it
         if (aboutDay != 0 && done.contains('$cardId|$aboutDay')) return;
@@ -224,6 +227,18 @@ class Reminders {
               await at(ahead(ie, cardLead < 30 ? 30 : cardLead), '${c.name} expires soon', 'Time to renew it', c.id, about: ie);
             }
             break;
+        }
+      }
+
+      // reminders you added to a card yourself: once, or every week, month or
+      // year, at the time you chose (quiet nights don't move them)
+      for (final c in s.all) {
+        for (final r in customRemindersOf(c)) {
+          final when = nextOccurrence(r, now);
+          if (when == null) continue;
+          final note = '${r['note'] ?? ''}'.trim();
+          await at(when, note.isEmpty ? c.name : note, note.isEmpty ? 'Your reminder' : c.name, c.id,
+              timed: true, about: when, own: true);
         }
       }
 
@@ -361,6 +376,36 @@ class Reminders {
               ]
             : null,
       );
+}
+
+/// Reminders you added to a card yourself: {id, at (ms), repeat, note}.
+List<Map<String, dynamic>> customRemindersOf(CardItem c) {
+  final v = c.data['reminders'];
+  if (v is! List) return [];
+  return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+}
+
+/// The next time a reminder you added goes off, from [now]; null when a
+/// one-off has already passed.
+DateTime? nextOccurrence(Map<String, dynamic> r, DateTime now) {
+  var t = DateTime.fromMillisecondsSinceEpoch((r['at'] as num?)?.toInt() ?? 0);
+  final rep = '${r['repeat'] ?? 'once'}';
+  for (var i = 0; i < 1000 && t.isBefore(now); i++) {
+    switch (rep) {
+      case 'week':
+        t = t.add(const Duration(days: 7));
+        break;
+      case 'month':
+        t = DateTime(t.year, t.month + 1, t.day, t.hour, t.minute);
+        break;
+      case 'year':
+        t = DateTime(t.year + 1, t.month, t.day, t.hour, t.minute);
+        break;
+      default:
+        return null;
+    }
+  }
+  return t.isBefore(now) ? null : t;
 }
 
 const _doneKey = 'remindDone';

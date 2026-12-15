@@ -150,8 +150,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       'id' => c.date('due') != null ? (c.date('due'), 'DUE') : (c.date('idExpiry'), 'EXPIRES'),
       _ => (null, ''),
     };
-    if (target == null) return const [];
     final ticket = c.type == 'ticket';
+    final has = target != null;
     final mode = c.data['remind']; // null = usual, 'off', or its own days
     final off = mode == 'off';
     final usual = store.number('remindDays');
@@ -160,17 +160,20 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
     // when the first reminder about it arrives, worked out the same way the
     // scheduler does
-    DateTime remindAt;
-    if (ticket) {
-      remindAt = store.flag('ticketEve')
-          ? DateTime(target.year, target.month, target.day - 1, 19)
-          : target.subtract(Duration(minutes: c.n('doors', 30).toInt() + 30));
-    } else {
-      final days = mode is int ? mode : usual;
-      remindAt = DateTime(target.year, target.month, target.day - days, hour);
-    }
     final now = DateTime.now();
+    var remindAt = now;
+    if (target != null) {
+      if (ticket) {
+        remindAt = store.flag('ticketEve')
+            ? DateTime(target.year, target.month, target.day - 1, 19)
+            : target.subtract(Duration(minutes: c.n('doors', 30).toInt() + 30));
+      } else {
+        final days = mode is int ? mode : usual;
+        remindAt = DateTime(target.year, target.month, target.day - days, hour);
+      }
+    }
     final missed = remindAt.isBefore(now);
+    final mine = customRemindersOf(c);
 
     void pick(Object? v) {
       buzz('tick');
@@ -211,6 +214,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         tag: 'R-01',
         title: 'REMINDERS',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (has) ...[
           // the timing, picked directly
           Wrap(spacing: 6, runSpacing: 6, children: [
             chip('OFF', 'off'),
@@ -238,7 +242,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 Expanded(
                   child: LayoutBuilder(builder: (context, box) {
                     // the line fills as the time between them passes
-                    final span = target.difference(remindAt).inMinutes;
+                    final span = target!.difference(remindAt).inMinutes;
                     final gone = span <= 0 ? 1.0 : (now.difference(remindAt).inMinutes / span).clamp(0.0, 1.0);
                     return Stack(children: [
                       Container(height: 2, color: Pal.line),
@@ -259,7 +263,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                               : 'REMIND\n${day(remindAt)} · ${clockLabel(remindAt)}',
                       style: pixel(7, color: Pal.muted, height: 1.6)),
                 ),
-                Text('$what\n${day(target)}',
+                Text('$what\n${day(target!)}',
                     textAlign: TextAlign.right, style: pixel(7, color: Colors.white, height: 1.6)),
               ]),
             ]),
@@ -295,12 +299,49 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               ),
             ),
           ],
+          ],
+          // reminders you add yourself, on any card: a date and time, once or
+          // repeating, with your own words
+          if (mine.isNotEmpty) ...[
+            SizedBox(height: has ? 18 : 0),
+            Text('ALSO REMIND ME', style: pixel(7, color: Pal.muted)),
+            const SizedBox(height: 6),
+            for (final r in mine)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _editReminder(c, r),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(children: [
+                    Container(width: 8, height: 8, color: c.main),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('${r['note'] ?? ''}'.trim().isEmpty ? 'Reminder' : '${r['note']}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+                        Text(_reminderWhen(r), style: pixel(7, color: Pal.muted, height: 1.6)),
+                      ]),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: Pal.faint, size: 18),
+                  ]),
+                ),
+              ),
+          ],
+          SizedBox(height: has || mine.isNotEmpty ? 10 : 0),
+          GestureDetector(
+            onTap: () => _editReminder(c, null),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('+ ADD A REMINDER', style: pixel(8, color: store.tint)),
+            ),
+          ),
           const SizedBox(height: 12),
           Text(
               !on
                   ? '> REMINDERS ARE OFF IN SETTINGS > NOTIFICATIONS.'
                   : [
-                      if (!ticket) 'ARRIVES AT ${clockLabel(DateTime(2000, 1, 1, hour))}',
+                      if (!ticket && has) 'ARRIVES AT ${clockLabel(DateTime(2000, 1, 1, hour))}',
                       if (store.flag('quietNights')) 'QUIET NIGHTS ON',
                       ticket ? 'TICKETS CHANNEL' : 'DATES CHANNEL',
                     ].join(' · '),
@@ -308,6 +349,127 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         ]),
       ),
     ];
+  }
+
+  /// '2 JAN · 09:00 · EVERY MONTH', with the next time it goes off.
+  String _reminderWhen(Map<String, dynamic> r) {
+    final next = nextOccurrence(r, DateTime.now());
+    final rep = const {'week': 'EVERY WEEK', 'month': 'EVERY MONTH', 'year': 'EVERY YEAR'}['${r['repeat']}'] ?? 'ONCE';
+    if (next == null) return 'PASSED · $rep';
+    return '${daysShort[next.weekday - 1]} ${next.day} ${monthsShort[next.month - 1].toUpperCase()} · ${clockLabel(next)} · $rep';
+  }
+
+  /// Add or change a reminder of your own: a date, a time, how often, a note.
+  Future<void> _editReminder(CardItem c, Map<String, dynamic>? r) async {
+    final now = DateTime.now();
+    var at = r == null
+        ? DateTime(now.year, now.month, now.day + 1, 9)
+        : DateTime.fromMillisecondsSinceEpoch((r['at'] as num?)?.toInt() ?? now.millisecondsSinceEpoch);
+    var repeat = '${r?['repeat'] ?? 'once'}';
+    final note = TextEditingController(text: '${r?['note'] ?? ''}');
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Pal.surface,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        Widget opt(String label, String v) => GestureDetector(
+              onTap: () => set(() => repeat = v),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: repeat == v ? store.tint : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: repeat == v ? store.tint : Pal.line),
+                ),
+                child: Text(label, style: pixel(8, color: repeat == v ? onColor(store.tint) : Pal.ink)),
+              ),
+            );
+        return Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(r == null ? 'NEW REMINDER · ${c.name.toUpperCase()}' : 'REMINDER · ${c.name.toUpperCase()}',
+                style: pixel(9, color: Pal.muted)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: note,
+              autofocus: r == null,
+              textCapitalization: TextCapitalization.sentences,
+              style: ui(17, color: Colors.white),
+              decoration: const InputDecoration(hintText: 'What for? e.g. Use the voucher before Friday'),
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final d = await showDatePicker(
+                        context: ctx,
+                        initialDate: at,
+                        firstDate: DateTime(now.year - 1),
+                        lastDate: DateTime(now.year + 10));
+                    if (d != null) set(() => at = DateTime(d.year, d.month, d.day, at.hour, at.minute));
+                  },
+                  child: Text(dateLabel(at)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () async {
+                    final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(at));
+                    if (t != null) set(() => at = DateTime(at.year, at.month, at.day, t.hour, t.minute));
+                  },
+                  child: Text(clockLabel(at)),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              opt('ONCE', 'once'),
+              opt('EVERY WEEK', 'week'),
+              opt('EVERY MONTH', 'month'),
+              opt('EVERY YEAR', 'year'),
+            ]),
+            const SizedBox(height: 18),
+            Row(children: [
+              if (r != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'delete'),
+                  child: Text('DELETE', style: pixel(10, color: Pal.warn)),
+                ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'save'),
+                child: Text('SAVE', style: pixel(10, color: store.tint)),
+              ),
+            ]),
+          ]),
+        );
+      }),
+    );
+    if (result == null) return;
+    buzz('tick');
+    store.update(c, (x) {
+      final l = customRemindersOf(x);
+      final id = '${r?['id'] ?? now.microsecondsSinceEpoch}';
+      l.removeWhere((e) => '${e['id']}' == id);
+      if (result == 'save') {
+        l.add({'id': id, 'at': at.millisecondsSinceEpoch, 'repeat': repeat, 'note': note.text.trim()});
+        l.sort((a, b) => ((a['at'] as num?) ?? 0).compareTo((b['at'] as num?) ?? 0));
+      }
+      if (l.isEmpty) {
+        x.data.remove('reminders');
+      } else {
+        x.data['reminders'] = l;
+      }
+    });
+    // switching reminders on is part of adding one, if they were off
+    if (result == 'save' && !store.flag('reminders')) {
+      await store.put('reminders', true);
+      await Reminders.i.askPermission();
+    }
   }
 
   /// The flip's own turn. At rest (either face up) it's no transform at all,
