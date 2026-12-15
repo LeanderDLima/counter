@@ -102,8 +102,15 @@ class _TicketsPageState extends State<TicketsPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(18),
                       child: Stack(children: [
-                        const Positioned.fill(child: ColoredBox(color: Color(0xFF2A2520))),
-                        const Positioned.fill(child: TextureLayer('grain')),
+                        // the paper never changes, so it's one picture too
+                        const Positioned.fill(
+                          child: StillPicture(
+                            child: Stack(fit: StackFit.expand, children: [
+                              ColoredBox(color: Color(0xFF2A2520)),
+                              TextureLayer('grain'),
+                            ]),
+                          ),
+                        ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -203,16 +210,18 @@ class _Stub extends StatelessWidget {
                 : countdown(d);
     return Pressable(
       onTap: () => openCard(context, store, c),
+      // the whole stub, cut-outs and all, is drawn once as a picture; a new one
+      // is taken only when the countdown's words change, so the list scrolls
+      // without redrawing any of it
+      child: StillPicture(
+      key: ValueKey('${c.id}|${cardSig(c)}|$big|${d != null && d.isNegative}'),
       child: ClipPath(
       clipper: TicketClipper(notchY: 157, radius: cornerOf(c, 24), notch: 9),
       child: Column(children: [
         SizedBox(
           height: 150,
-          // the card's own face: picture, finish, edition and stickers, same as everywhere else.
-          // Drawn once as a picture so the list scrolls smoothly; the countdown below stays live.
-          child: StillPicture(
-            key: ValueKey('${c.id}|${cardSig(c)}'),
-            child: CardSurface(
+          // the card's own face: picture, finish, edition and stickers, same as everywhere else
+          child: CardSurface(
             card: c,
             store: store,
             radius: 0,
@@ -247,7 +256,6 @@ class _Stub extends StatelessWidget {
                 if (showsLogo(c)) ticketIcon(c, 64, fg),
               ]),
             ),
-          ),
           ),
         ),
         // perforation (the holes are cut out by the clipper)
@@ -291,6 +299,7 @@ class _Stub extends StatelessWidget {
           ]),
         ),
       ]),
+      ),
       ),
     );
   }
