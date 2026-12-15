@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- Mini golf on the back of your member card: tipping the phone right rolls the ball right (it was the wrong way round).
+- Motion tidied: button presses, the tab bar and the share picker settle smoothly instead of bouncing; the small highlights across the app (selected tiles, switches, chips, rows) all ease the same way at one of two speeds, quick or normal. The flip, share, stamp, intro and full-screen moments are unchanged.
 - Tickets tab is smoother: stubs are drawn just before they scroll in rather than all at once when the tab opens, and the scrapbook is built a row at a time, so a long scrapbook no longer weighs the tab down.
 - A card that fades from a light colour into a dark one picks its name colour for the middle of the fade, so the name reads across both.
 - The suggestion's small line (SUGGESTED · YOU USUALLY SHOW IT AROUND NOW) is readable on dark cards.

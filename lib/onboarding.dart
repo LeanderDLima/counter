@@ -235,6 +235,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                     AnimatedOpacity(
                       opacity: _morph ? 0 : 1,
                       duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
                       child: _progress(),
                     ),
                 ],
@@ -286,6 +287,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               (i) => Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
                   height: 8,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   color: i < _idx ? _c : _edge,
@@ -557,7 +559,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                     setState(() => _avatar = i);
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: _avatar == i ? _c : Colors.black,
@@ -595,7 +598,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                     setState(() => _pattern = p);
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     decoration: BoxDecoration(
                       color: _pattern == p ? _c : alpha(_c, 0.14),
                       border: Border.all(color: _c, width: _pattern == p ? 3 : 1),
@@ -639,7 +643,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           setState(() => _oneBit = oneBit);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1063,7 +1068,8 @@ class _BlinkState extends State<_Blink> {
   Widget build(BuildContext context) {
     return AnimatedOpacity(
       opacity: _o,
-      duration: const Duration(milliseconds: 120),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
       child: IgnorePointer(ignoring: _o == 0, child: widget.child),
     );
   }

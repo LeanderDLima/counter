@@ -477,8 +477,8 @@ class _TabBar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           AnimatedContainer(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutBack,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
                             width: i == index ? 58 : 34,
                             height: 30,
                             decoration: BoxDecoration(
@@ -564,6 +564,7 @@ class _StatusStripState extends State<StatusStrip> {
       AnimatedOpacity(
         opacity: _blink ? 1 : 0.2,
         duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
         child: Container(width: 7, height: 7, color: Pal.good),
       ),
       const SizedBox(width: 6),
@@ -921,7 +922,8 @@ class _CardsPageState extends State<CardsPage> {
           });
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -953,7 +955,7 @@ class _CardsPageState extends State<CardsPage> {
           });
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
@@ -1133,7 +1135,8 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
                   style: mono(20, color: Pal.muted)),
             ),
           AnimatedRotation(
-            duration: const Duration(milliseconds: 260),
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
             turns: open ? 0.5 : 0,
             child: Icon(Icons.expand_more_rounded, color: open ? fg : Pal.faint),
           ),

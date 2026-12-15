@@ -214,7 +214,7 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: 1),
                     duration: const Duration(milliseconds: 380),
-                    curve: Curves.easeOutBack,
+                    curve: Curves.easeOutCubic,
                     builder: (context, v, _) => Transform.scale(
                       scale: v,
                       child: Container(

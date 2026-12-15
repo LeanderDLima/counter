@@ -372,7 +372,8 @@ class _SearchPageState extends State<SearchPage>
       child: GestureDetector(
         onTap: () => setState(() => _type = id),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(

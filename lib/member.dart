@@ -459,7 +459,9 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
     final dt = _last == Duration.zero ? 0.016 : ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = now;
     if (!mounted || !Perf.visible(context) || _sink.isAnimating) return;
-    var v = (_v + Offset(_tilt.dx, _tilt.dy) * 2.4 * dt) * 0.985;
+    // tip the phone right and the ball rolls right: the card's tilt reading
+    // runs the other way round on the x axis, so it's flipped here
+    var v = (_v + Offset(-_tilt.dx, _tilt.dy) * 2.4 * dt) * 0.985;
     var b = _ball + v * dt * 3;
     var bumped = false;
     if (b.dx < 0.04 || b.dx > 0.96) {

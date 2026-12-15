@@ -716,7 +716,8 @@ class _ProfilePageState extends State<ProfilePage> {
               Pressable(
                 onTap: () => setState(() => _avatar = i),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   width: 64,
                   height: 64,
                   padding: const EdgeInsets.all(12),
@@ -1104,7 +1105,8 @@ class SignatureControls extends StatelessWidget {
     Widget chip(String label, bool on, VoidCallback tap) => GestureDetector(
           onTap: tap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: retro ? 4 : 8),
             decoration: BoxDecoration(
               color: on ? (retro ? accent : Pal.ink) : Colors.transparent,
@@ -1126,7 +1128,8 @@ class SignatureControls extends StatelessWidget {
           GestureDetector(
             onTap: () => onColor(c),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               width: 34,
               height: 34,
               decoration: BoxDecoration(

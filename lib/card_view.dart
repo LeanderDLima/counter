@@ -1466,6 +1466,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 child: Column(children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
                     height: 22,
                     margin: const EdgeInsets.symmetric(horizontal: 1.5),
                     color: e.value ? c.main : Pal.line,
@@ -2053,6 +2054,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         Row(children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: alpha(chipCol, 0.16),

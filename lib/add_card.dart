@@ -838,7 +838,8 @@ class _AddCardPageState extends State<AddCardPage> {
                         ? () => _go(i)
                         : null,
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       margin: const EdgeInsets.only(left: 4),
                       width: i == _step ? 26 : 10,
                       height: 10,
@@ -856,7 +857,8 @@ class _AddCardPageState extends State<AddCardPage> {
                       child: GestureDetector(
                         onTap: () => _go(i),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
                           height: 38,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           alignment: Alignment.center,
@@ -1511,7 +1513,8 @@ class _AddCardPageState extends State<AddCardPage> {
                   setState(() => _stampDesign = i);
                 },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
                     color: _stampDesign == i ? alpha(Pal.ink, 0.1) : Colors.transparent,
@@ -1572,7 +1575,8 @@ class _AddCardPageState extends State<AddCardPage> {
                   setState(() => _kind = k.id);
                 },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     color: _kind == k.id ? _main : Pal.surface,
@@ -1879,6 +1883,7 @@ class _AddCardPageState extends State<AddCardPage> {
             }),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
               decoration: BoxDecoration(
                 color: Pal.surface,
@@ -2009,7 +2014,8 @@ class _AddCardPageState extends State<AddCardPage> {
               Pressable(
                 onTap: () => setState(() => _pattern = p),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
@@ -2110,7 +2116,8 @@ class _AddCardPageState extends State<AddCardPage> {
               GestureDetector(
                 onTap: () => setState(() => _sealEmblem = em),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: Pal.surface,
@@ -2140,6 +2147,7 @@ class _AddCardPageState extends State<AddCardPage> {
               },
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 opacity: _stickers.isEmpty || _stickers.contains(i) ? 1 : 0.45,
                 child: Container(
                   padding: const EdgeInsets.all(3),
@@ -2318,6 +2326,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: _chipPx == n ? _main : Pal.surface,
@@ -2446,6 +2455,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: _bgPx == n ? _main : Pal.surface,
@@ -2496,6 +2506,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(13),
@@ -2562,6 +2573,7 @@ class _AddCardPageState extends State<AddCardPage> {
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: v == current ? _main : Pal.surface,
@@ -2596,6 +2608,7 @@ class _AddCardPageState extends State<AddCardPage> {
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
             decoration: BoxDecoration(
               color: Pal.surface,
@@ -2650,7 +2663,7 @@ class _AddCardPageState extends State<AddCardPage> {
             () => setState(() => _wheel = _wheel == 'paper' ? null : 'paper')),
       ]),
       AnimatedSize(
-        duration: const Duration(milliseconds: 260),
+        duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
         child: _wheel == null
             ? const SizedBox(width: double.infinity)
@@ -2799,7 +2812,7 @@ class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
               child: Transform.scale(
                 scale: 0.92 + 0.08 * v,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 240),
+                  duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
                   decoration: BoxDecoration(
