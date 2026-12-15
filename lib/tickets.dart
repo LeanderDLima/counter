@@ -322,7 +322,7 @@ class _MiniStub extends StatelessWidget {
     const paper = Color(0xFFFBF3E4);
     const ink = Color(0xFF2B4C9B); // biro blue
     const red = Color(0xFFC8423A);
-    final note = c.note.trim().split('\n').first;
+    final note = c.s('memory').isNotEmpty ? c.s('memory') : c.note.trim().split('\n').first;
     final seats = seatListOf(c).isEmpty ? c.s('venue') : seatListOf(c).join(' ');
     return Transform.rotate(
       angle: tilt,

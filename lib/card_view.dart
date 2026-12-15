@@ -433,8 +433,97 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   /// The back of the card: magnetic stripe, your notes, stats, signature.
   Widget _back(CardItem c) {
     final made = DateTime.fromMillisecondsSinceEpoch(c.created);
-    final last = c.lastUsed == null ? null : DateTime.fromMillisecondsSinceEpoch(c.lastUsed!);
-    final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note;
+    final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note.trim().split('\n').first;
+    final ticket = c.type == 'ticket';
+    final white = alpha(Colors.white, 0.75);
+    // the code, big, for a cashier to type; masked if you hide numbers
+    final raw = ticket && c.s('ref').isNotEmpty ? c.s('ref') : c.code;
+    final shown = raw.isEmpty
+        ? '----'
+        : store.flag('hideNumbers') && raw.length > 4
+            ? '•••• ${raw.substring(raw.length - 4)}'
+            : groupedCode(raw);
+    void copy() {
+      if (raw.isEmpty) return;
+      buzz('tick');
+      Clipboard.setData(ClipboardData(text: raw));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ticket && c.s('ref').isNotEmpty ? 'BOOKING REF COPIED' : 'NUMBER COPIED')));
+    }
+
+    final number = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: copy,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(ticket && c.s('ref').isNotEmpty ? 'BOOKING REF · TAP TO COPY' : 'CARD NO. · TAP TO COPY',
+            style: pixel(6, color: white)),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(shown, maxLines: 1, style: mono(26, color: Colors.white, spacing: 1.5)),
+        ),
+      ]),
+    );
+
+    // cards: the last few times it came out, like the bottom of a receipt
+    Widget visits() {
+      final last = c.log.reversed.take(3).map(DateTime.fromMillisecondsSinceEpoch).toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(last.isEmpty ? 'NOT SHOWN YET' : 'LAST SHOWN', style: pixel(6, color: white)),
+        const SizedBox(height: 3),
+        for (final d in last)
+          Text('${daysShort[d.weekday - 1].toUpperCase()} ${d.day} ${monthsShort[d.month - 1].toUpperCase()}  ${clockLabel(d)}',
+              maxLines: 1, style: mono(14, color: Colors.white, height: 1.05)),
+        if (last.isEmpty)
+          Text('SINCE ${monthsShort[made.month - 1].toUpperCase()} ${made.year}', style: mono(14, color: Colors.white)),
+      ]);
+    }
+
+    // tickets: how to get in, in one line
+    final st = ShowTimes(c);
+    final getIn = [
+      if (c.s('gate').isNotEmpty) 'GATE ${c.s('gate')}',
+      if (c.s('screen').isNotEmpty) c.s('screen'),
+      if (st.doors != null) 'DOORS ${clockLabel(st.doors!)}',
+      if (c.s('parking').isNotEmpty) c.s('parking'),
+    ].join(' · ').toUpperCase();
+
+    // tickets: one line to remember it by, written in pen, so once
+    final memory = c.s('memory');
+    Widget pen() => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: memory.isNotEmpty
+              ? null
+              : () async {
+                  final v = await textDialog(context, 'ONE LINE TO REMEMBER IT BY', 'Best night of the year');
+                  if (v == null || v.isEmpty) return;
+                  buzz('click');
+                  store.update(c, (x) => x.data['memory'] = v);
+                },
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(memory.isEmpty ? 'TO REMEMBER IT BY · IN PEN, SO ONCE' : 'TO REMEMBER IT BY',
+                style: pixel(5, color: alpha(Colors.white, 0.6))),
+            const SizedBox(height: 3),
+            Container(
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
+              child: CustomPaint(
+                painter: _SigStripes(alpha(c.main, 0.22)),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(memory.isEmpty ? 'tap to write' : memory,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: mono(17, color: memory.isEmpty ? const Color(0x661B2A6B) : const Color(0xFF2B4C9B))),
+                ),
+              ),
+            ),
+          ]),
+        );
+
     return AspectRatio(
       aspectRatio: 1.586,
       child: CardSurface(
@@ -462,24 +551,23 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 50, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 52, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(text.isEmpty ? 'DOUBLE-TAP TO FLIP BACK · ADD BACK TEXT IN EDIT' : text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui(14, weight: FontWeight.w600, color: Colors.white, height: 1.25)),
+              number,
+              const SizedBox(height: 4),
+              if (ticket && getIn.isNotEmpty)
+                Text(getIn, maxLines: 2, overflow: TextOverflow.ellipsis, style: pixel(7, color: white, height: 1.5))
+              else if (!ticket && text.isNotEmpty)
+                Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, weight: FontWeight.w600, color: white)),
               const Spacer(),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(
-                  child: Text(
-                      'SHOWN ${c.uses}× · SINCE ${monthsShort[made.month - 1]} ${made.year}'
-                      '${last == null ? '' : ' · LAST ${dateLabel(last).toUpperCase()}'}',
-                      maxLines: 2,
-                      style: pixel(7, color: alpha(Colors.white, 0.75), height: 1.5)),
-                ),
-                const SizedBox(width: 10),
-                // the signature strip from the back of a real card, with its
-                // fine guilloche lines and a little hologram beside it
+              if (ticket)
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: pen()),
+                ])
+              else
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: visits()),
+                  const SizedBox(width: 10),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                   Text('AUTHORISED SIGNATURE', style: pixel(5, color: alpha(Colors.white, 0.6))),
                   const SizedBox(height: 3),
@@ -515,7 +603,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                     ),
                   ]),
                 ]),
-              ]),
+                ]),
             ]),
           ),
         ]),
