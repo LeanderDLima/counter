@@ -61,6 +61,10 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
   // the card leans towards the top edge, and flies off it once it's gone
   late final AnimationController _lean =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
+  late final Animation<double> _glow = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0.7, end: 1.0).chain(CurveTween(curve: Curves.easeInOut)), weight: 1),
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.7).chain(CurveTween(curve: Curves.easeInOut)), weight: 1),
+  ]).animate(_rings);
   late final AnimationController _away =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
 
@@ -144,16 +148,16 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
               Positioned(
                 top: 20,
                 child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _rings,
-                    builder: (context, _) => Container(
-                      width: 340,
-                      height: 220,
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(colors: [
-                          readable(c.main).withValues(alpha: 0.30 + 0.12 * math.sin(_rings.value * 2 * math.pi)),
-                          Colors.transparent,
-                        ]),
+                  // drawn once; only its opacity breathes, so nothing is rebuilt per frame
+                  child: FadeTransition(
+                    opacity: _glow,
+                    child: RepaintBoundary(
+                      child: Container(
+                        width: 340,
+                        height: 220,
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(colors: [alpha(readable(c.main), 0.42), Colors.transparent]),
+                        ),
                       ),
                     ),
                   ),
@@ -162,9 +166,8 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
               // pulses going up off the top of the phone, where the other one goes
               Positioned.fill(
                 child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _rings,
-                    builder: (context, _) => CustomPaint(painter: _Rings(_rings.value, readable(c.main), _sent)),
+                  child: RepaintBoundary(
+                    child: CustomPaint(painter: _Rings(_rings, readable(c.main), _sent)),
                   ),
                 ),
               ),
@@ -189,7 +192,8 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
                     child: child,
                   );
                 },
-                child: SizedBox(
+                child: RepaintBoundary(
+                  child: SizedBox(
                   width: 230,
                   child: Stack(clipBehavior: Clip.none, children: [
                     for (var i = math.min(n, 3) - 1; i >= 0; i--)
@@ -201,6 +205,7 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
                         ),
                       ),
                   ]),
+                  ),
                 ),
               ),
               if (_sent)
@@ -271,14 +276,16 @@ double _knock(double t) {
 }
 
 class _Rings extends CustomPainter {
-  _Rings(this.t, this.color, this.done);
-  final double t;
+  // repaints straight from the controller, no widget rebuilds
+  _Rings(this.anim, this.color, this.done) : super(repaint: anim);
+  final Animation<double> anim;
   final Color color;
   final bool done;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (done) return;
+    final t = anim.value;
     // arcs rising from the top of the card, widening as they go up and out
     final x = size.width / 2;
     const from = 50.0, to = -170.0;
@@ -303,7 +310,7 @@ class _Rings extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _Rings old) => old.t != t || old.done != done;
+  bool shouldRepaint(covariant _Rings old) => old.done != done || old.color != color;
 }
 
 /// What the other phone shows: the cards drop in, one sheet, Add or Not now.
