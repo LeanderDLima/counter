@@ -226,8 +226,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     Launch.i.initial().then((l) {
       if (l != null) _link(l);
     });
-    // opening straight into search: cover the tabs until search is up, so
-    // nothing is seen loading or switching behind it
+    // opening straight into search: the tabs stay covered in black for as long
+    // as search is open, so nothing loads, switches or shifts behind the blur
     _cover = !_locked &&
         !store.pendingAdd &&
         (store.flag('openSearch') || store.opt('startTab') == 'search') &&
@@ -241,14 +241,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         search(instant: true).then((_) {
           // the usual prompts wait until you're done searching
           if (!mounted) return;
+          setState(() => _cover = false);
           if (store.number('seenWhatsNew') < whatsNewVersion) {
             maybeShowWhatsNew(context, store);
           } else {
             maybeNudgeBackup(context, store);
           }
-        });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _cover = false);
         });
       } else if (store.pendingAdd) {
         store.pendingAdd = false;
