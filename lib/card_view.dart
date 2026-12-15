@@ -515,7 +515,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       ]);
     }
 
-    // cards: this month as a punch card, a hole for every day it came out
+    // cards: this month on a little paper sticker stuck to the back, a box
+    // inked in for every day the card came out (printed, not punched, so
+    // nothing goes through to the front)
     Widget punches() {
       final now = DateTime.now();
       final days = DateTime(now.year, now.month + 1, 0).day;
@@ -525,33 +527,45 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               DateTime.fromMillisecondsSinceEpoch(t).month == now.month)
             DateTime.fromMillisecondsSinceEpoch(t).day
       };
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text('${monthsShort[now.month - 1].toUpperCase()} · ${shown.length} ${shown.length == 1 ? 'DAY' : 'DAYS'} PUNCHED',
-            style: pixel(6, color: white)),
-        const SizedBox(height: 4),
-        LayoutBuilder(builder: (context, box) {
-          const gap = 2.5;
-          final sz = ((box.maxWidth - gap * (days - 1)) / days).clamp(4.0, 10.0);
-          return Row(children: [
-            for (var d = 1; d <= days; d++) ...[
-              if (d > 1) const SizedBox(width: gap),
-              Container(
-                width: sz,
-                height: sz * 1.6,
-                decoration: BoxDecoration(
-                  // punched: a hole you can see through; not yet: a faint box
-                  color: shown.contains(d) ? alpha(Colors.black, 0.75) : null,
-                  border: shown.contains(d)
-                      ? null
-                      : Border.all(
-                          color: d == now.day ? alpha(Colors.white, 0.6) : alpha(Colors.white, 0.18), width: 1),
-                  borderRadius: BorderRadius.circular(1.5),
-                ),
-              ),
-            ],
-          ]);
-        }),
-      ]);
+      const paper = Color(0xFFF4F1EA), ink = Color(0xFF26222B);
+      return Transform.rotate(
+        angle: -0.012,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
+          decoration: BoxDecoration(
+            color: paper,
+            borderRadius: BorderRadius.circular(3),
+            boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1.5))],
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Text('${monthsShort[now.month - 1].toUpperCase()} ${now.year}', style: pixel(6, color: ink)),
+              const Spacer(),
+              Text('${shown.length} ${shown.length == 1 ? 'DAY' : 'DAYS'}', style: pixel(6, color: alpha(ink, 0.6))),
+            ]),
+            const SizedBox(height: 4),
+            LayoutBuilder(builder: (context, box) {
+              const gap = 2.0;
+              final sz = ((box.maxWidth - gap * (days - 1)) / days).clamp(4.0, 9.0);
+              return Row(children: [
+                for (var d = 1; d <= days; d++) ...[
+                  if (d > 1) const SizedBox(width: gap),
+                  Container(
+                    width: sz,
+                    height: sz * 1.5,
+                    decoration: BoxDecoration(
+                      // inked in, in the card's colour; otherwise a printed box
+                      color: shown.contains(d) ? c.main : null,
+                      border: Border.all(
+                          color: d == now.day ? ink : alpha(ink, 0.28), width: d == now.day ? 1.2 : 0.8),
+                    ),
+                  ),
+                ],
+              ]);
+            }),
+          ]),
+        ),
+      );
     }
 
     // tickets: how to get in, in one line
