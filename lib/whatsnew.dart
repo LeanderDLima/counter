@@ -17,12 +17,11 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
-  (Icons.layers_rounded, 'Cards made of something', 'Nine finishes, textures, light and thickness. Tilt your phone and they catch the light.'),
-  (Icons.badge_outlined, 'Your member card', 'Dress it like any card. Double-tap it for the back.'),
-  (Icons.view_day_rounded, 'A wallet like a deck', 'Cards lift and tuck as you scroll, and it stays smooth however many you have.'),
-  (Icons.qr_code_2_rounded, 'A better code screen', 'Tap the code for black on white. Slide an edge to set the brightness.'),
-  (Icons.bar_chart_rounded, 'Stats you can read at a glance', 'Bigger numbers and a little chart in every tile.'),
-  (Icons.battery_charging_full_rounded, 'Cooler and calmer', 'Less work for your phone, and a steadier tilt in your hand.'),
+  (Icons.nfc_rounded, 'Tap phones to share', 'Hold the backs together and the card slides out of your phone and into theirs. No COUNTER on theirs? It opens a page to get it.'),
+  (Icons.flip_rounded, 'Flip it over', 'Double-tap any card or ticket and the whole thing turns over, shape, texture and all.'),
+  (Icons.style_rounded, 'Backs worth flipping to', 'A sticker for the month, your name pressed into the plastic, a hologram and a few quiet numbers.'),
+  (Icons.edit_rounded, 'Tickets to remember', 'Write or draw on the stub in pen, once. It goes into your scrapbook with a real punched hole.'),
+  (Icons.document_scanner_rounded, 'A calmer scanner', 'Dressed as COUNTER, nothing in the way, and a cooler phone.'),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {
