@@ -1134,6 +1134,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           ActivityGrid(card: c),
         ];
       case 'stamps':
+        // the stamp card switched off: just the favourite, if there is one
+        if (c.data['stampsOff'] == true) return [UsualOrder(card: c)];
         return [UsualOrder(card: c), const SizedBox(height: 12), _stamps(c), StampPace(card: c), WeekdayHeat(card: c)];
       case 'member':
         return [

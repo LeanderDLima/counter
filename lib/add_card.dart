@@ -117,6 +117,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String _usualKind = 'drink';
   bool _usualHide = false;
   bool _bookHide = false;
+  bool _stampsOff = false;
   bool _stampMore = false;
   int? _subColor; // the other writing on the card
   bool _subWheel = false;
@@ -247,6 +248,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _usualKind = e.s('usualKind', 'drink');
       _usualHide = e.data['usualHide'] == true;
       _bookHide = e.data['bookHide'] == true;
+      _stampsOff = e.data['stampsOff'] == true;
       for (final k in ['expiry', 'renews', 'due', 'when', 'idExpiry', 'stampsExpire']) {
         _dates[k] = e.date(k);
       }
@@ -517,6 +519,11 @@ class _AddCardPageState extends State<AddCardPage> {
           data['bookHide'] = true;
         } else {
           data.remove('bookHide');
+        }
+        if (_stampsOff) {
+          data['stampsOff'] = true;
+        } else {
+          data.remove('stampsOff');
         }
         data['stampDesign'] = _stampDesign;
         break;
@@ -1430,8 +1437,8 @@ class _AddCardPageState extends State<AddCardPage> {
                     Text(
                         _stampMore
                             ? 'Tap to close'
-                            : 'Free reward, the stamp book, the favourite, expiry, small print. Now: ${[
-                                _rewardOn ? 'reward on' : 'no reward',
+                            : 'The stamp card itself, free reward, the stamp book, the favourite, expiry, small print. Now: ${[
+                                if (_stampsOff) 'stamp card off' else _rewardOn ? 'reward on' : 'no reward',
                                 _usualHide ? 'favourite hidden' : 'favourite shown',
                                 if (_bookHide) 'book hidden',
                               ].join(' · ')}',
@@ -1443,7 +1450,16 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           ),
           if (_stampMore) ...[
+            // for a card you only show, never collect on: no stamps anywhere
             SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: !_stampsOff,
+              onChanged: (v) => setState(() => _stampsOff = !v),
+              title: Text('Stamp card', style: ui(15, weight: FontWeight.w700)),
+              subtitle: Text('Off hides the whole stamp card: no stamps, no +1, no reward, nothing on the card face. Your stamps are kept if you turn it back on',
+                  style: ui(13, color: Pal.muted)),
+            ),
+            if (!_stampsOff) SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _rewardOn,
               onChanged: (v) => setState(() => _rewardOn = v),
@@ -1451,7 +1467,7 @@ class _AddCardPageState extends State<AddCardPage> {
               subtitle: Text('Off for a card that just counts stamps. No chest, no countdown',
                   style: ui(13, color: Pal.muted)),
             ),
-            SwitchListTile(
+            if (!_stampsOff) SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: !_bookHide,
               onChanged: (v) => setState(() => _bookHide = !v),

@@ -412,7 +412,7 @@ class SettingsPage extends StatelessWidget {
                 _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
                 _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
                 _cycle('cardOrder', Icons.swap_vert_rounded, Pal.ink, 'Card order',
-                    'Automatic: pinned, then most used. Yours: the order you arrange', const ['auto', 'manual'],
+                    'Automatic: pinned, then most used. Yours: the order you arrange, pins don\'t apply', const ['auto', 'manual'],
                     (v) => v == 'manual' ? 'YOURS' : 'AUTO'),
                 _row(Icons.drag_indicator_rounded, Pal.ink, 'Arrange cards', 'Drag your cards into any order',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
