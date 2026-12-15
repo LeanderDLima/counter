@@ -565,41 +565,28 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       ]),
     );
 
-    // cards: a few numbers printed small on the right, like the issuer's
-    // lines on the back of a real card
-    Widget cardStats() {
-      final times = c.log.map(DateTime.fromMillisecondsSinceEpoch).toList()..sort();
-      String? every;
-      if (times.length >= 3) {
-        final days = times.last.difference(times.first).inHours / 24 / (times.length - 1);
-        every = days < 1.5 ? 'MOST DAYS' : 'EVERY ~${days.round()} DAYS';
-      }
-      String? busiest;
-      if (times.length >= 4) {
-        final byDay = List<int>.filled(7, 0);
-        for (final t in times) {
-          byDay[t.weekday - 1]++;
-        }
-        var top = 0;
-        for (var i = 1; i < 7; i++) {
-          if (byDay[i] > byDay[top]) top = i;
-        }
-        busiest = 'MOSTLY ${daysShort[top]}S';
-      }
-      final wallet = store.cards.where((x) => x.type != 'ticket').toList()..sort((a, b) => b.uses.compareTo(a.uses));
-      final rank = wallet.indexWhere((x) => x.id == c.id) + 1;
-      final lines = [
-        'SHOWN ${c.uses}×',
-        if (every != null) every,
-        if (busiest != null) busiest,
-        if (rank > 0 && wallet.length > 1 && c.uses > 0) 'Nº $rank OF ${wallet.length} CARDS',
-        'ISSUED ${monthsShort[made.month - 1].toUpperCase()} ${made.year}',
-      ];
-      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        for (final l in lines)
-          Text(l, maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
-      ]);
+    // cards: the issuer's line under the number, in small print: how often
+    // it comes out and when it last did
+    final times = c.log.map(DateTime.fromMillisecondsSinceEpoch).toList()..sort();
+    String? every;
+    if (times.length >= 3) {
+      final days = times.last.difference(times.first).inHours / 24 / (times.length - 1);
+      every = days < 1.5 ? 'MOST DAYS' : 'EVERY ~${days.round()} DAYS';
     }
+    final statsLine = [
+      'SHOWN ${c.uses}×',
+      if (every != null) every,
+      if (times.isNotEmpty) 'LAST ${times.last.day} ${monthsShort[times.last.month - 1].toUpperCase()}',
+    ].join(' · ');
+
+    // VALID THRU, only when the card really has a date it runs out
+    final thru = c.date('renews') ?? c.date('expiry') ?? c.date('idExpiry') ?? c.date('stampsExpire');
+
+    // the box beside the signature where a real card prints its CVV: here,
+    // how many times it's come out this month, as three digits
+    final now = DateTime.now();
+    final monthUses = times.where((t) => t.year == now.year && t.month == now.month).length;
+    final cvv = monthUses.clamp(0, 999).toString().padLeft(3, '0');
 
     // cards: your name embossed like the cardholder name on a real card,
     // raised out of the plastic: lit along the top, shadowed underneath
@@ -627,20 +614,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         const CustomPaint(size: Size(9, 9), painter: _EngravedC()),
         const SizedBox(width: 4),
         Text('COUNTER', style: pixel(6, color: face).copyWith(shadows: shadows, letterSpacing: 1.6)),
-      ]);
-    }
-
-    // cards: the last few times it came out, like the bottom of a receipt
-    Widget visits() {
-      final last = c.log.reversed.take(3).map(DateTime.fromMillisecondsSinceEpoch).toList();
-      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        Text(last.isEmpty ? 'NOT SHOWN YET' : 'LAST SHOWN', style: pixel(6, color: white)),
-        const SizedBox(height: 3),
-        for (final d in last)
-          Text('${d.day} ${monthsShort[d.month - 1].toUpperCase()}  ${clockLabel(d)}',
-              maxLines: 1, style: mono(13, color: Colors.white, height: 1.1)),
-        if (last.isEmpty)
-          Text('SINCE ${monthsShort[made.month - 1].toUpperCase()} ${made.year}', style: mono(13, color: Colors.white)),
       ]);
     }
 
@@ -933,17 +906,136 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               ),
             ),
           ),
+          // a card's back, laid out like a real one: stripe, signature strip with
+          // its little code box and hologram, the number and the code, the
+          // sticker and your name, the fine print last
+          if (!ticket)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 50, 16, 9),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Container(
+                      height: 28,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
+                      child: CustomPaint(
+                        painter: _SigStripes(alpha(c.main, 0.22)),
+                        child: Stack(children: [
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            child: Text('AUTHORISED SIGNATURE', style: pixel(4, color: alpha(const Color(0xFF1B2A6B), 0.45))),
+                          ),
+                          if (store.signature.isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: CustomPaint(
+                                size: const Size(84, 24),
+                                painter: SignaturePainter(store.signature,
+                                    color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
+                                    style: store.sigStyle),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 34,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFFFFF),
+                      borderRadius: BorderRadius.horizontal(right: Radius.circular(3)),
+                    ),
+                    child: Text(cvv, style: mono(14, color: const Color(0xFF1B2A6B))),
+                  ),
+                  const SizedBox(width: 8),
+                  // COUNTER's own hologram: the pixel C, shifting colour as you tilt
+                  Builder(builder: (context) {
+                    final t = TiltScope.of(context);
+                    return CustomPaint(size: const Size(22, 22), painter: _HoloC(t.dx * 2.2 + t.dy * 1.4));
+                  }),
+                ]),
+                const SizedBox(height: 9),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      number,
+                      const SizedBox(height: 3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(statsLine, maxLines: 1, style: pixel(6, color: alpha(Colors.white, 0.6))),
+                      ),
+                    ]),
+                  ),
+                  if (c.code.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    // the code itself, small, like the barcode on the back of a real
+                    // loyalty card; tap it for the full screen
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                      GestureDetector(
+                        onTap: () {
+                          buzz('tick');
+                          openFullCode(context, store, c);
+                        },
+                        child: SizedBox(
+                          width: isSquare(c.format) ? 42 : 104,
+                          height: 42,
+                          child: MiniCode(code: c.code, format: c.format, ink: codeInkOf(c), paper: codePaperOf(c)),
+                        ),
+                      ),
+                      if (thru != null) ...[
+                        const SizedBox(height: 4),
+                        Text('VALID THRU ${two(thru.month)}/${two(thru.year % 100)}',
+                            style: pixel(6, color: alpha(Colors.white, 0.75))),
+                      ],
+                    ]),
+                  ],
+                ]),
+                const Spacer(),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Transform.translate(offset: const Offset(-6, 0), child: punches()),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomRight,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                        wordmark(),
+                        const SizedBox(height: 6),
+                        embossed(),
+                      ]),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 7),
+                // the fine print, last, as on a real card; your own back text takes its place
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                      text.isNotEmpty
+                          ? text.toUpperCase()
+                          : 'IF FOUND, IT\'S ALREADY BACK ON YOUR PHONE · NO SERVERS WERE HARMED · ISSUED ${monthsShort[made.month - 1].toUpperCase()} ${made.year}',
+                      maxLines: 1,
+                      style: pixel(5, color: alpha(Colors.white, 0.45))),
+                ),
+              ]),
+            )
+          else ...[
           // the small print, in COUNTER's voice
-          if (!ticket) Positioned(right: 16, top: 46, child: wordmark()),
           Positioned(
             left: 16,
-            right: ticket ? 16 : 100,
+            right: 16,
             top: 48,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                  'THIS CARD HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED · VALID WHEREVER IT SCANS',
+                  'THIS TICKET HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED',
                   maxLines: 1,
                   style: pixel(5, color: alpha(Colors.white, 0.4))),
             ),
@@ -951,87 +1043,28 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 62, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (ticket)
-                number
-              else
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: number),
-                  const SizedBox(width: 10),
-                  cardStats(),
-                ]),
+              number,
               const SizedBox(height: 4),
-              if (ticket && getIn.isNotEmpty)
+              if (getIn.isNotEmpty)
                 Text(getIn, maxLines: 2, overflow: TextOverflow.ellipsis, style: pixel(7, color: white, height: 1.5)),
-              if (ticket) ...[
-                const SizedBox(height: 8),
-                // the small print of a real ticket: its number of the year, how
-                // early you booked, how often you looked at it
-                Text(
-                    [
-                      ticketFinePrint(store, c),
-                      if (c.date('when') != null)
-                        'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
-                    ].where((x) => x.isNotEmpty).join(' · '),
-                    maxLines: 2,
-                    style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
-              ]
-
-              else if (!ticket && text.isNotEmpty)
-                Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, weight: FontWeight.w600, color: white)),
-              if (!ticket) ...[
-                const Spacer(),
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Transform.translate(offset: const Offset(-6, 0), child: punches()),
-                  const SizedBox(width: 8),
-                  // beside the sticker, so it shrinks rather than overflow on narrow phones
-                  Expanded(
-                    child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomRight, child: visits()),
-                  ),
-                ]),
-              ],
+              const SizedBox(height: 8),
+              // the small print of a real ticket: its number of the year, how
+              // early you booked, how often you looked at it
+              Text(
+                  [
+                    ticketFinePrint(store, c),
+                    if (c.date('when') != null)
+                      'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
+                  ].where((x) => x.isNotEmpty).join(' · '),
+                  maxLines: 2,
+                  style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
               const Spacer(),
-              if (ticket)
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: pen()),
-                ])
-              else
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(
-                    child: Padding(padding: const EdgeInsets.only(bottom: 8), child: embossed()),
-                  ),
-                  const SizedBox(width: 10),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('AUTHORISED SIGNATURE', style: pixel(5, color: alpha(Colors.white, 0.6))),
-                  const SizedBox(height: 3),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      width: 104,
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
-                      child: CustomPaint(
-                        painter: _SigStripes(alpha(c.main, 0.22)),
-                        child: store.signature.isEmpty
-                            ? const SizedBox.expand()
-                            : CustomPaint(
-                                size: const Size(92, 28),
-                                painter: SignaturePainter(store.signature,
-                                    color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
-                                    style: store.sigStyle),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    // COUNTER's own hologram: the pixel C, shifting colour as you tilt
-                    Builder(builder: (context) {
-                      final t = TiltScope.of(context);
-                      return CustomPaint(size: const Size(20, 20), painter: _HoloC(t.dx * 2.2 + t.dy * 1.4));
-                    }),
-                  ]),
-                ]),
-                ]),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: pen()),
+              ]),
             ]),
           ),
+          ],
         ]),
       );
     return fill ? back : AspectRatio(aspectRatio: 1.586, child: back);

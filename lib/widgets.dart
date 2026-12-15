@@ -120,6 +120,30 @@ class BarcodeView extends StatefulWidget {
   State<BarcodeView> createState() => _BarcodeViewState();
 }
 
+/// The code drawn small with no number, like the barcode printed on the back
+/// of a real loyalty card. Fills the box it's given.
+class MiniCode extends StatelessWidget {
+  const MiniCode({super.key, required this.code, required this.format, required this.ink, required this.paper});
+  final String code;
+  final String format;
+  final Color ink;
+  final Color paper;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: paper, borderRadius: BorderRadius.circular(4)),
+        child: BarcodeWidget(
+          barcode: barcodeFor(format),
+          data: code,
+          drawText: false,
+          color: ink,
+          backgroundColor: paper,
+          errorBuilder: (context, error) => const SizedBox.shrink(),
+        ),
+      );
+}
+
 class _BarcodeViewState extends State<BarcodeView> {
   bool _reveal = false;
 

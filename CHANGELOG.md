@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Card backs laid out like a real card: the magnetic stripe, then the signature strip with a little code box beside it (how many times the card's come out this month, as three digits, where a real card prints its CVV) and the hologram; then the card number with one small line of how often it's shown and when it last was, and the card's own code printed small on the right (tap it for full screen); VALID THRU under it when the card really has a renewal or expiry date; the month sticker bottom left, COUNTER and your embossed name bottom right; the fine print last (IF FOUND, IT'S ALREADY BACK ON YOUR PHONE), or your own back text in its place. Fewer stats than before, so it reads calmly.
 - Intro: a new choice before your colour, Normal or 1-bit. 1-bit skips the colour, prints your card in plain ink, ends with its own short terminal welcome, and the app opens in black and white; either can be switched any time in Settings > Look.
 - Intro: HAVE A BACKUP? RESTORE IT on the first screen, which brings everything back and goes straight into the app.
 - Intro: tap anywhere to finish the typing and show the buttons at once.
