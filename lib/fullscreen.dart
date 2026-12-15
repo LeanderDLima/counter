@@ -340,27 +340,40 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
           // the brightness edges, one each side
           Positioned(left: 0, top: 0, bottom: 0, child: _edge(size.height, left: true)),
           Positioned(right: 0, top: 0, bottom: 0, child: _edge(size.height, left: false)),
-          // the level while sliding: a dial of ticks on the edge opposite your
-          // finger (so you can see it), like a camera's control, with the % beside it
+          // the level while sliding: a terminal block meter on the edge opposite your
+          // finger (so you can see it), with BRT and the % beside it
           Positioned(
             left: _dialLeft ? 0 : null,
             right: _dialLeft ? null : 0,
             top: (_dialY - _dialH / 2).clamp(40.0, size.height - _dialH - 40),
             child: IgnorePointer(
               // slides out from behind the screen edge, and tucks back in
-              child: AnimatedSlide(
-                offset: _sliding ? Offset.zero : Offset(_dialLeft ? -1.05 : 1.05, 0),
-                duration: Duration(milliseconds: _sliding ? 220 : 260),
-                curve: _sliding ? Curves.easeOutCubic : Curves.easeInCubic,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: _sliding ? 1 : 0),
+                duration: Duration(milliseconds: _sliding ? 360 : 240),
+                curve: _sliding ? Curves.easeOutBack : Curves.easeInCubic,
+                builder: (context, v, child) {
+                  final gone = (1 - v).clamp(0.0, 1.0);
+                  return FractionalTranslation(
+                    translation: Offset((_dialLeft ? -1.05 : 1.05) * (1 - v), 0),
+                    child: Transform.scale(
+                      scaleY: 0.8 + 0.2 * v,
+                      child: ImageFiltered(
+                        imageFilter: dui.ImageFilter.blur(sigmaX: 10 * gone, sigmaY: 10 * gone),
+                        child: Opacity(opacity: (v * 1.4).clamp(0.0, 1.0), child: child),
+                      ),
+                    ),
+                  );
+                },
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (!_dialLeft) Text('${(_level * 100).round()}%', style: pixel(13, color: fg)),
+                  if (!_dialLeft) Text('BRT\n${(_level * 100).round().toString().padLeft(3, ' ')}%', style: mono(22, color: fg, height: 0.95)),
                   if (!_dialLeft) const SizedBox(width: 10),
                   CustomPaint(
                     size: const Size(30, _dialH),
                     painter: _Dial(level: _level, left: _dialLeft, accent: _plain ? Colors.black : readable(c.main)),
                   ),
                   if (_dialLeft) const SizedBox(width: 10),
-                  if (_dialLeft) Text('${(_level * 100).round()}%', style: pixel(13, color: fg)),
+                  if (_dialLeft) Text('BRT\n${(_level * 100).round().toString().padLeft(3, ' ')}%', style: mono(22, color: fg, height: 0.95)),
                 ]),
               ),
             ),
@@ -553,7 +566,6 @@ class _Dial extends CustomPainter {
     final w = size.width, h = size.height;
     // the pill grows out of the screen edge: round on the inside, and where it
     // meets the edge it flares into it, like the camera dial under the island.
-    // Drawn for the right edge, mirrored for the left.
     const r = 15.0, f = 8.0;
     // e is the screen edge, i the inside; the pill flares into the edge at
     // both ends and is round on the inside
@@ -569,25 +581,30 @@ class _Dial extends CustomPainter {
       ..quadraticBezierTo(e, h, e, h + f)
       ..close();
     canvas.drawPath(pill, Paint()..color = const Color(0xF2000000));
-    const gap = 6.0; // one tick per 2%
-    final mid = h / 2;
-    final tick = Paint()..strokeWidth = 2;
-    for (var v = 0; v <= 100; v += 2) {
-      // higher brightness sits higher up the dial
-      final y = mid - (v / 100 - level) * 50 * gap;
-      if (y < 10 || y > h - 10) continue;
-      final fade = (1 - ((y - mid).abs() / (mid - 10))).clamp(0.0, 1.0);
-      final major = v % 10 == 0;
-      final len = major ? 12.0 : 7.0;
-      final x0 = left ? w - 8 - len : 8.0;
-      tick.color = Colors.white.withValues(alpha: (major ? 0.85 : 0.45) * fade);
-      canvas.drawLine(Offset(x0, y), Offset(x0 + len, y), tick);
+    // a terminal level meter: 20 blocks, one per 5%, lit from the bottom in
+    // your colour, the top lit one white like a cursor
+    const n = 20, pad = 12.0, gap = 2.0;
+    final bh = (h - pad * 2 - gap * (n - 1)) / n;
+    final bw = 12.0;
+    final x = left ? w - 7 - bw : 7.0;
+    final lit = (level * n).round().clamp(1, n);
+    final col = accent == Colors.black ? const Color(0xFF6FF0A8) : accent;
+    final paint = Paint();
+    for (var k = 0; k < n; k++) {
+      final y = h - pad - (k + 1) * bh - k * gap;
+      final r = Rect.fromLTWH(x, y.roundToDouble(), bw, bh.floorToDouble());
+      if (k < lit) {
+        paint
+          ..style = PaintingStyle.fill
+          ..color = k == lit - 1 ? Colors.white : col;
+      } else {
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = Colors.white.withValues(alpha: 0.18);
+      }
+      canvas.drawRect(k < lit ? r : r.deflate(0.5), paint);
     }
-    // the fixed mark: the level you're on
-    final x0 = left ? w - 8 - 18 : 8.0;
-    canvas.drawLine(Offset(x0, mid), Offset(x0 + 18, mid), Paint()
-      ..strokeWidth = 3
-      ..color = accent == Colors.black ? const Color(0xFFFFD60A) : accent);
   }
 
   @override
