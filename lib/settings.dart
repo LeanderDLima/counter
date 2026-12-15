@@ -188,8 +188,6 @@ class SettingsPage extends StatelessWidget {
               ]),
               _section('HOME & TABS'),
               _group([
-                _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
-                _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
                 _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
                     'The little clock and OFFLINE line at the top'),
                 _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
@@ -218,8 +216,9 @@ class SettingsPage extends StatelessWidget {
               ]),
               _section('AT THE COUNTER'),
               _group([
-                _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
-                    'Until you leave the card'),
+                _cycle('codeNumber', Icons.pin_outlined, amber, 'Number under the code',
+                    'BIG: easy for a cashier to read and type. SMALL: the code gets the room. Tap it for full screen either way',
+                    const ['big', 'small'], (v) => v.toString().toUpperCase()),
                 _cycle('rotate', Icons.screen_rotation_alt_rounded, amber, 'Rotate barcode',
                     'Turns long barcodes sideways so they are bigger', const ['off', 'on'],
                     (v) => v.toString().toUpperCase()),
@@ -229,16 +228,6 @@ class SettingsPage extends StatelessWidget {
               ]),
               _section('PRIVACY'),
               _group([
-                _cycle('panic', Icons.visibility_off_rounded, Pal.warn, 'Panic hide',
-                    'Instantly shut the vault and lock COUNTER',
-                    const ['off', 'triple_any', 'triple_top', 'facedown'],
-                    (v) => const {
-                          'off': 'OFF',
-                          'triple_any': '3 TAPS',
-                          'triple_top': '3 TAPS TOP',
-                          'facedown': 'FACE DOWN',
-                        }[v.toString()] ??
-                        v.toString()),
                 _cycle('shake', Icons.vibration_rounded, blue, 'Shake to open',
                     'Shake the phone to jump straight to something',
                     const ['off', 'today', 'search', 'ticket', 'top', 'panic'],
@@ -251,8 +240,6 @@ class SettingsPage extends StatelessWidget {
                           'panic': 'PANIC',
                         }[v.toString()] ??
                         v.toString()),
-                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
-                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
                 _cycle('autoLockMin', Icons.lock_clock_outlined, blue, 'Lock again after',
                     'With app lock on: how long you can be away', const [0, 1, 5, 15],
                     (v) => v == 0 ? 'RIGHT AWAY' : '$v MIN'),
@@ -402,9 +389,8 @@ class SettingsPage extends StatelessWidget {
               _group([
                 _toggle('brightness', Icons.light_mode_outlined, amber, 'Max brightness',
                     'When a card is open full screen'),
-                _cycle('codeNumber', Icons.pin_outlined, amber, 'Number under the code',
-                    'BIG: easy for a cashier to read and type. SMALL: the code gets the room. Tap it for full screen either way',
-                    const ['big', 'small'], (v) => v.toString().toUpperCase()),
+                _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
+                    'Until you leave the card'),
                 _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
                     'A tap you feel on every action'),
               ]),
@@ -416,6 +402,8 @@ class SettingsPage extends StatelessWidget {
                     const ['today', 'cards', 'tickets'], (v) => v.toString().toUpperCase()),
                 _toggle('openSearch', Icons.search_rounded, Pal.ink, 'Open in search',
                     'A fresh launch opens straight into search, keyboard up. Switching apps never does'),
+                _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
+                _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
                 _cycle('cardOrder', Icons.swap_vert_rounded, Pal.ink, 'Card order',
                     'Automatic: pinned, then most used. Yours: the order you arrange', const ['auto', 'manual'],
                     (v) => v == 'manual' ? 'YOURS' : 'AUTO'),
@@ -465,6 +453,18 @@ class SettingsPage extends StatelessWidget {
                   if (v) await Reminders.i.askPermission();
                   return true;
                 }),
+                _cycle('panic', Icons.visibility_off_rounded, Pal.warn, 'Panic hide',
+                    'Instantly shut the vault and lock COUNTER',
+                    const ['off', 'triple_any', 'triple_top', 'facedown'],
+                    (v) => const {
+                          'off': 'OFF',
+                          'triple_any': '3 TAPS',
+                          'triple_top': '3 TAPS TOP',
+                          'facedown': 'FACE DOWN',
+                        }[v.toString()] ??
+                        v.toString()),
+                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
+                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
               ]),
               _section('BACKUP'),
               _group([

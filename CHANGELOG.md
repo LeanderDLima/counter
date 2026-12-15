@@ -19,7 +19,7 @@ building anything big.
 
 ## Next release
 
-- Settings: the ones people reach for are out of Power user. A new Everyday group (opens on, open in search, card order, arrange cards, tilt, sounds and volume, bigger text, battery saver), Region (currency, 24-hour clock), and Haptic tick under At the counter.
+- Settings: the ones people reach for are out of Power user. A new Everyday group (opens on, open in search, card order, arrange cards, tilt, sounds and volume, bigger text, battery saver), Region (currency, 24-hour clock), Keep screen awake and Haptic tick under At the counter, the Today and Stats tab switches under Everyday, and Panic hide and Hide numbers under Privacy. Number under the code moved into Power user.
 - What's new shows again after an update. It follows the app's version now, so it can't be forgotten, and lists what came in 2.0 to 2.3.
 - Credits end with a thank-you.
 - Something small happens if you tap the heart at the bottom of Settings seven times.
