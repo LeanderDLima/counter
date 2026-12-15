@@ -341,7 +341,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
           Positioned(left: 0, top: 0, bottom: 0, child: _edge(size.height, left: true)),
           Positioned(right: 0, top: 0, bottom: 0, child: _edge(size.height, left: false)),
           // the level while sliding: a terminal block meter on the edge opposite your
-          // finger (so you can see it), with BRT and the % beside it
+          // finger (so you can see it), with the % beside it
           Positioned(
             left: _dialLeft ? 0 : null,
             right: _dialLeft ? null : 0,
