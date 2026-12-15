@@ -745,6 +745,108 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           ]),
         );
 
+    // a ticket's back is laid out like its front: the printed top (its
+    // colours, no picture, no card stripe), the same perforation, then the
+    // paper stub, where you write in pen on a ruled line
+    if (ticket && fill) {
+      final ink2 = codeInkOf(c), paper2 = codePaperOf(c);
+      final fine = [
+        ticketFinePrint(store, c),
+        if (c.date('when') != null) 'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
+      ].where((x) => x.isNotEmpty).join(' · ');
+      return Column(children: [
+        SizedBox(
+          height: 170,
+          child: _backSurface(c,
+              radius: 0,
+              child: Stack(children: [
+                Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.45))),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    number,
+                    if (getIn.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(getIn, maxLines: 2, overflow: TextOverflow.ellipsis, style: pixel(7, color: white, height: 1.5)),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(fine, maxLines: 2, style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
+                    const Spacer(),
+                    Text('THIS TICKET HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED',
+                        maxLines: 1, overflow: TextOverflow.clip, style: pixel(5, color: alpha(Colors.white, 0.4))),
+                  ]),
+                ),
+              ])),
+        ),
+        // the perforation, where it is on the front
+        SizedBox(
+          height: 18,
+          child: ColoredBox(
+            color: paper2,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate((box.maxWidth / 10).floor(),
+                      (_) => Container(width: 5, height: 2, color: alpha(ink2, 0.25))),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // the back of the stub: plain paper, one ruled line for your pen
+        Expanded(
+          child: ColoredBox(
+            color: paper2,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: written ? null : () => _writeInPen(c),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(written ? 'TO REMEMBER IT BY' : 'TO REMEMBER IT BY · IN PEN, SO ONCE',
+                        style: pixel(6, color: alpha(ink2, 0.55))),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      height: 40,
+                      child: Stack(children: [
+                        Positioned(left: 0, right: 0, bottom: 4, child: Container(height: 1, color: alpha(ink2, 0.22))),
+                        Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: drawn.isNotEmpty
+                                ? Transform.rotate(
+                                    angle: -0.03,
+                                    child: CustomPaint(
+                                        size: const Size(110, 32),
+                                        painter: SignaturePainter(drawn, color: const Color(0xFF2B4C9B))))
+                                : Text(memory.isEmpty ? 'tap to draw or write' : memory,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: mono(20,
+                                        color: memory.isEmpty ? alpha(ink2, 0.3) : const Color(0xFF2B4C9B))),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ]),
+                ),
+                const Spacer(),
+                Row(children: [
+                  Text('KEEP THIS STUB', style: pixel(6, color: alpha(ink2, 0.45))),
+                  const Spacer(),
+                  Text('COUNTER', style: pixel(6, color: alpha(ink2, 0.35)).copyWith(letterSpacing: 2)),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ]);
+    }
+
     final back = _backSurface(c,
         child: Stack(children: [
           Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.55))),
@@ -867,8 +969,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   /// side, so its picture isn't on the back: just its colours and finish. A
   /// glass or frosted card is see-through, so the picture on the front shows
   /// through, mirrored and softened by the plastic.
-  Widget _backSurface(CardItem c, {required Widget child}) {
-    final r = cornerOf(c, 15);
+  Widget _backSurface(CardItem c, {required Widget child, double? radius}) {
+    final r = radius ?? cornerOf(c, 15);
     final f = finishOf(c);
     if (f == 'glass' || f == 'frost') {
       return ClipRRect(
