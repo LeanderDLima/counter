@@ -208,7 +208,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return ShownBuilder(
       listenable: store,
       builder: (context, _) {
         const blue = Color(0xFF5B8DEF);
@@ -493,7 +493,13 @@ class SettingsPage extends StatelessWidget {
                       'When date reminders arrive', const [8, 10, 12, 18, 20],
                       (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
                   _toggle('quietNights', Icons.bedtime_outlined, blue, 'Quiet nights',
-                      'Nothing between 22:00 and 08:00; it waits for the morning. Doors-open stays on time'),
+                      'Nothing between ${clockLabel(DateTime(2000, 1, 1, store.number('quietFrom')))} and ${clockLabel(DateTime(2000, 1, 1, store.number('quietTo')))}; it waits for the morning. Doors-open and your own reminders stay on time'),
+                  if (store.flag('quietNights')) ...[
+                    _cycle('quietFrom', Icons.nightlight_outlined, blue, 'Quiet from', 'When the quiet hours start',
+                        const [20, 21, 22, 23, 0], (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
+                    _cycle('quietTo', Icons.wb_sunny_outlined, blue, 'Quiet until', 'When reminders can arrive again',
+                        const [6, 7, 8, 9, 10], (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
+                  ],
                   _toggle('ticketEve', Icons.confirmation_number_outlined, blue, 'The evening before',
                       'A note at 19:00 the night before a ticket'),
                   _toggle('notifyStatement', Icons.receipt_long_outlined, blue, 'Statement is printed',
@@ -1490,7 +1496,7 @@ class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStat
 
   static const _sections = <(String, List<String>)>[
     ('MADE BY', ['Leander']),
-    ('TESTED BY', ['Aiden', 'Allen', 'Alwin', 'Arhaan', 'Bala', 'Dhrupath', 'Milan']),
+    ('TESTED BY', ['Aiden', 'Allen', 'Alwin', 'Arhaan', 'Bala', 'Dhrupath', 'Himanish', 'Milan']),
     ('BUILT WITH', ['Flutter and Dart']),
     ('BARCODES', ['ZXing, via flutter_zxing', 'barcode_widget']),
     ('TYPE', ['Inter Tight', 'Silkscreen', 'VT323', 'The dirham sign, drawn for COUNTER']),

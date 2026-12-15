@@ -33,36 +33,68 @@ Future<void> main() async {
   runApp(CounterApp(store: store));
 }
 
-class CounterApp extends StatelessWidget {
+class CounterApp extends StatefulWidget {
   const CounterApp({super.key, required this.store});
   final Store store;
 
   @override
+  State<CounterApp> createState() => _CounterAppState();
+}
+
+/// The app shell only depends on the accent colour, big text and language, so it
+/// rebuilds when one of those changes, not on every tap that saves something.
+/// Everything inside still listens to the store itself and updates as before.
+class _CounterAppState extends State<CounterApp> {
+  Store get store => widget.store;
+  late (int, bool, bool) _look = _now();
+  late ThemeData _theme = buildTheme(store.tint);
+
+  (int, bool, bool) _now() =>
+      (store.tint.toARGB32(), store.flag('bigText'), store.opt('lang') == 'ar');
+
+  @override
+  void initState() {
+    super.initState();
+    store.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    store.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    final n = _now();
+    if (n == _look) return;
+    setState(() {
+      if (n.$1 != _look.$1) _theme = buildTheme(store.tint);
+      _look = n;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => MaterialApp(
-        title: 'COUNTER',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(store.tint),
-        builder: (context, child) {
-          final mq = MediaQuery.of(context);
-          return MediaQuery(
-            data: mq.copyWith(
-                textScaler: store.flag('bigText') ? const TextScaler.linear(1.18) : mq.textScaler),
-            child: Directionality(
-              textDirection: store.opt('lang') == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-              child: Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: (_) => Perf.touch(),
-                onPointerMove: (_) => Perf.touch(),
-                child: child ?? const SizedBox.shrink(),
-              ),
+    return MaterialApp(
+      title: 'COUNTER',
+      debugShowCheckedModeBanner: false,
+      theme: _theme,
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: _look.$2 ? const TextScaler.linear(1.18) : mq.textScaler),
+          child: Directionality(
+            textDirection: _look.$3 ? TextDirection.rtl : TextDirection.ltr,
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => Perf.touch(),
+              onPointerMove: (_) => Perf.touch(),
+              child: child ?? const SizedBox.shrink(),
             ),
-          );
-        },
-        home: Root(store: store),
-      ),
+          ),
+        );
+      },
+      home: Root(store: store),
     );
   }
 }

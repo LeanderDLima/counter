@@ -347,7 +347,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 child: TickerMode(
                   enabled: i == _tab,
                   // same widget whether open or not, so a tab keeps its state
-                  child: _TabFade(active: i == _tab, motion: motion, blur: motion && store.flag('tabBlur') && store.flag('blur'), child: RepaintBoundary(child: pages[i])),
+                  child: _TabFade(active: i == _tab, motion: motion, blur: motion && store.flag('tabBlur') && store.flag('blur'), child: RepaintBoundary(child: HoldWhileHidden(child: pages[i]))),
                 ),
               ),
             ),
@@ -693,7 +693,7 @@ class _CardsPageState extends State<CardsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return ShownBuilder(
       listenable: store,
       builder: (context, _) {
         final cards = _visible();

@@ -17,6 +17,17 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## 2.6.0 — 15 Dec 2026
+
+- Faster with the same look: tabs you're not on stop redrawing in the background and catch up the instant you open them, and the app shell only rebuilds when the accent colour, big text or language change, not on every tap that saves.
+- Quiet nights at your hours: choose when they start (20:00 to midnight) and end (06:00 to 10:00) under Settings > Notifications.
+- The REMINDERS timeline now shows everything ahead on one line: now, each reminder you added (filled squares in the card's colour), the card's own reminder (outlined) and the date it's about (white), with the next one named underneath.
+- Credits: Himanish joins the testers.
+- The REMINDERS panel folds to a single line (what's next, and how many of your own) until you tap it, so it never turns into a long settings section at the bottom of a card.
+- Repeating reminders stay put: a monthly one on the 31st falls on the last day of shorter months and returns to the 31st, one on 29 February falls on the 28th in other years, and weekly ones keep their time across daylight saving.
+- Add your own reminders to any card, dated or not: a date and time, once or every week, month or year, with your own words ("Use the voucher before Friday"). They sit under ALSO REMIND ME in the card's REMINDERS panel, arrive at the time you chose (as closely as Android allows; if it won't allow on-time reminders, they still come, maybe a few minutes late), and have the same Open card, Tomorrow and Done buttons. The card's usual date reminder stays as it was. Your reminders and notes stay on your phone: they're not sent when you share a card.
+- A card's REMINDERS panel is clearer: pick the timing straight from chips (off, usual, or 1 to 30 days), a little timeline shows when you'll be reminded and the date it's about, filling as the time passes, and your note sits on a paper strip in pen, like a ticket stub. Underneath: the hour it arrives, quiet nights and which channel it uses.
+
 ## 2.5.0 — 15 Dec 2026
 
 - Notifications are quieter and clearer: three channels you can also tune in Android's settings (Tickets pop up, Dates arrive normally, Gentle ones such as the statement and sleeping cards land quietly), reminders at the same minute gather under one heading, each wears its card's colour, and Doors open in 30 min arrives on the minute (Android asks once, when you add a ticket).

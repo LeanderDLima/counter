@@ -164,20 +164,26 @@ class Reminders {
       // kind picks the Android channel: 'ticket' pops up, 'date' arrives
       // normally, 'gentle' lands quietly in the shade
       Future<void> at(DateTime when, String title, String body, String cardId,
-          {bool timed = false, DateTime? about, String kind = 'date'}) async {
+          {bool timed = false, DateTime? about, String kind = 'date', bool own = false}) async {
         final card = s.byId(cardId);
-        // this card's own choice: off, or its own words added to the reminder
-        if (card != null && card.data['remind'] == 'off') return;
-        final note = card?.s('remindNote') ?? '';
-        if (note.isNotEmpty) body = '$body · $note';
+        // this card's own choice: off, or its own words added to the reminder.
+        // Reminders you added yourself keep their own note and aren't switched off
+        if (!own) {
+          if (card != null && card.data['remind'] == 'off') return;
+          final note = card?.s('remindNote') ?? '';
+          if (note.isNotEmpty) body = '$body · $note';
+        }
         final aboutDay = about == null ? 0 : DateTime(about.year, about.month, about.day).millisecondsSinceEpoch;
         // Done on an earlier reminder for this same date: nothing more about it
         if (aboutDay != 0 && done.contains('$cardId|$aboutDay')) return;
-        // quiet nights: a note due between 22:00 and 08:00 waits for 08:00.
+        // quiet nights: a note due in your quiet hours waits for them to end.
         // Not the ones tied to a set time, like doors opening
-        if (!timed && s.flag('quietNights') && (when.hour >= 22 || when.hour < 8)) {
-          final morning = DateTime(when.year, when.month, when.day, 8);
-          when = when.hour >= 22 ? morning.add(const Duration(days: 1)) : morning;
+        final qf = s.number('quietFrom'), qt = s.number('quietTo');
+        final spansMidnight = qf > qt;
+        final inQuiet = spansMidnight ? (when.hour >= qf || when.hour < qt) : (when.hour >= qf && when.hour < qt);
+        if (!timed && s.flag('quietNights') && qf != qt && inQuiet) {
+          final morning = DateTime(when.year, when.month, when.day, qt);
+          when = (spansMidnight && when.hour >= qf) ? morning.add(const Duration(days: 1)) : morning;
         }
         if (when.isBefore(now.add(const Duration(minutes: 1)))) return;
         plan.add((when: when, title: title, body: body, id: cardId, about: aboutDay, kind: kind, exact: timed));
@@ -224,6 +230,18 @@ class Reminders {
               await at(ahead(ie, cardLead < 30 ? 30 : cardLead), '${c.name} expires soon', 'Time to renew it', c.id, about: ie);
             }
             break;
+        }
+      }
+
+      // reminders you added to a card yourself: once, or every week, month or
+      // year, at the time you chose (quiet nights don't move them)
+      for (final c in s.all) {
+        for (final r in customRemindersOf(c)) {
+          final when = nextOccurrence(r, now);
+          if (when == null) continue;
+          final note = '${r['note'] ?? ''}'.trim();
+          await at(when, note.isEmpty ? c.name : note, note.isEmpty ? 'Your reminder' : c.name, c.id,
+              timed: true, about: when, own: true);
         }
       }
 
@@ -361,6 +379,57 @@ class Reminders {
               ]
             : null,
       );
+}
+
+/// Reminders you added to a card yourself: {id, at (ms), repeat, note}.
+List<Map<String, dynamic>> customRemindersOf(CardItem c) {
+  final v = c.data['reminders'];
+  if (v is! List) return [];
+  return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+}
+
+/// The next time a reminder you added goes off, from [now]; null when a
+/// one-off has already passed.
+///
+/// Every occurrence is worked out from the first one by calendar date, never
+/// by adding hours: a weekly 9:00 stays 9:00 across daylight saving, a
+/// monthly reminder on the 31st lands on the last day of shorter months and
+/// comes back to the 31st, and 29 February falls on the 28th in other years.
+DateTime? nextOccurrence(Map<String, dynamic> r, DateTime now) {
+  final first = DateTime.fromMillisecondsSinceEpoch((r['at'] as num?)?.toInt() ?? 0);
+  final rep = '${r['repeat'] ?? 'once'}';
+  int lastDay(int y, int m) => DateTime(y, m + 1, 0).day;
+  DateTime nth(int n) {
+    switch (rep) {
+      case 'week':
+        return DateTime(first.year, first.month, first.day + 7 * n, first.hour, first.minute);
+      case 'month':
+        final m0 = DateTime(first.year, first.month + n);
+        final d = first.day.clamp(1, lastDay(m0.year, m0.month)).toInt();
+        return DateTime(m0.year, m0.month, d, first.hour, first.minute);
+      case 'year':
+        final y = first.year + n;
+        final d = first.day.clamp(1, lastDay(y, first.month)).toInt();
+        return DateTime(y, first.month, d, first.hour, first.minute);
+      default:
+        return first;
+    }
+  }
+
+  if (!first.isBefore(now)) return first;
+  if (rep != 'week' && rep != 'month' && rep != 'year') return null;
+  // jump close to now, then step forward to the first one still ahead
+  var n = switch (rep) {
+    'week' => now.difference(first).inDays ~/ 7,
+    'month' => (now.year - first.year) * 12 + now.month - first.month,
+    _ => now.year - first.year,
+  };
+  if (n < 0) n = 0;
+  for (var i = 0; i < 3; i++) {
+    final t = nth(n + i);
+    if (!t.isBefore(now)) return t;
+  }
+  return nth(n + 3);
 }
 
 const _doneKey = 'remindDone';

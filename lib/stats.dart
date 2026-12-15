@@ -1,3 +1,4 @@
+import 'perf.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -42,7 +43,7 @@ class _StatsPageState extends State<StatsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return ShownBuilder(
       listenable: store,
       builder: (context, _) {
         final now = DateTime.now();
