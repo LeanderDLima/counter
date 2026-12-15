@@ -369,7 +369,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
           Positioned(
             left: _dialLeft ? 0 : null,
             right: _dialLeft ? null : 0,
-            top: (_dialY - _dialH / 2).clamp(40.0, size.height - _dialH - 40),
+            top: (_dialY - (_dialH + 30) / 2).clamp(40.0, size.height - _dialH - 70),
             child: IgnorePointer(
               // slides out from behind the screen edge, and tucks back in
               child: TweenAnimationBuilder<double>(
@@ -386,16 +386,12 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                     ),
                   );
                 },
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (!_dialLeft) Text('${(_level * 100).round()}%', style: mono(24, color: fg)),
-                  if (!_dialLeft) const SizedBox(width: 10),
-                  CustomPaint(
-                    size: const Size(30, _dialH),
-                    painter: _Dial(level: _level, left: _dialLeft, accent: _plain ? Colors.black : readable(c.main)),
-                  ),
-                  if (_dialLeft) const SizedBox(width: 10),
-                  if (_dialLeft) Text('${(_level * 100).round()}%', style: mono(24, color: fg)),
-                ]),
+                // the % sits inside the pill, above the blocks, so it's
+                // white on black and readable over any card
+                child: CustomPaint(
+                  size: const Size(40, _dialH + 30),
+                  painter: _Dial(level: _level, left: _dialLeft, accent: _plain ? Colors.black : readable(c.main)),
+                ),
               ),
             ),
           ),
@@ -604,10 +600,16 @@ class _Dial extends CustomPainter {
     canvas.drawPath(pill, Paint()..color = const Color(0xF2000000));
     // a terminal level meter: 20 blocks, one per 5%, lit from the bottom in
     // your colour, the top lit one white like a cursor
-    const n = 20, pad = 12.0, gap = 2.0;
-    final bh = (h - pad * 2 - gap * (n - 1)) / n;
-    final bw = 12.0;
-    final x = left ? w - 7 - bw : 7.0;
+    // the level, in the receipt font, at the top of the pill
+    final label = TextPainter(
+      text: TextSpan(text: '${(level * 100).round()}%', style: mono(17, color: Colors.white)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    label.paint(canvas, Offset((w - label.width) / 2, 9));
+    const n = 20, pad = 12.0, gap = 2.0, top = 30.0;
+    final bh = (h - top - pad - gap * (n - 1)) / n;
+    final bw = 14.0;
+    final x = (w - bw) / 2;
     final lit = (level * n).round().clamp(1, n);
     final col = accent == Colors.black ? const Color(0xFF6FF0A8) : accent;
     final paint = Paint();

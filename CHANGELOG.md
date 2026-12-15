@@ -17,15 +17,15 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
-## 2.3.0
+## 2.3.0 — 15 Dec 2026
 
 - Smooth wallet scrolling: each card in the stack is drawn once as a picture and then just moved, so detailed cards (carbon, dots, grids, stickers) no longer slow it down. A new picture is taken whenever a card changes; opening a card shows the live one. Ticket stubs work the same way: each whole stub is one picture, retaken only when its countdown changes, and the scrapbook paper is drawn once.
 - Cooler phone: holo cards redraw their colour shift 30 times a second instead of up to 120 (looks the same), the member card in Settings stops tilting and animating when it's scrolled out of sight, and Real glass blur now starts off (turn it on in Settings if you want it).
-- Full-screen code: tap the code to turn the whole screen white with a black code (any scanner reads it), tap again for colour. Slide up or down along either edge to set the brightness: a terminal block meter (20 blocks, one per 5%) springs out of the opposite edge, level with your finger, so your finger doesn't cover it, with the %, and you feel a tick every 5%. It glides out of the edge as a blur clears.
+- Full-screen code: tap the code to turn the whole screen white with a black code (any scanner reads it), tap again for colour. Slide up or down along either edge to set the brightness: a terminal block meter (20 blocks, one per 5%) springs out of the opposite edge, level with your finger, so your finger doesn't cover it, with the % inside it, and you feel a tick every 5%. It glides out of the edge as a blur clears, and only takes over once you've clearly slid up or down, so the back swipe doesn't set it off.
 - The full-screen code background is livelier (faster drift, bigger breathing) and has no sweeping shine any more, and more contrast: a darker base with richer colour and deeper shadows.
 - Stats: bigger numbers, and each tile gets a little colourful pixel chart (shows per day, active days, the last 7 days of your streak, every wallet card). No more NEW label when there's nothing earlier to compare with.
 - The dirham sign in big numbers and on the Today receipt is drawn thin, on the same pixel grid as the digits, so it matches like AED does.
-- Open in search: search is simply there when the app opens, already blurred, with Cards behind it and the keyboard up. No tab loading or switching shows through, and the What's new and backup prompts wait until you close search.
+- Open in search: search is simply there when the app opens, already blurred, with the keyboard up and plain black behind it until you close it. No tab loading or switching shows through, and the What's new and backup prompts wait until you close search.
 - Credits: Alwin joins the testers, and it's Made by Leander.
 - Placeholders in forms are generic now (John Doe, City Library, Corner Grocer…).
 - New card: the six types are tidier panels, each with its icon, name and a few words that never get cut off. They rise in one after another, and the icons breathe gently, each slightly out of step. The one you pick lights up in your colour.
