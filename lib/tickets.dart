@@ -208,8 +208,11 @@ class _Stub extends StatelessWidget {
       child: Column(children: [
         SizedBox(
           height: 150,
-          // the card's own face: picture, finish, edition and stickers, same as everywhere else
-          child: CardSurface(
+          // the card's own face: picture, finish, edition and stickers, same as everywhere else.
+          // Drawn once as a picture so the list scrolls smoothly; the countdown below stays live.
+          child: StillPicture(
+            key: ValueKey('${c.id}|${cardSig(c)}'),
+            child: CardSurface(
             card: c,
             store: store,
             radius: 0,
@@ -244,6 +247,7 @@ class _Stub extends StatelessWidget {
                 if (showsLogo(c)) ticketIcon(c, 64, fg),
               ]),
             ),
+          ),
           ),
         ),
         // perforation (the holes are cut out by the clipper)
@@ -318,6 +322,9 @@ class _MiniStub extends StatelessWidget {
         child: SizedBox(
           width: (MediaQuery.of(context).size.width - 78) / 2,
           height: 168,
+          // a kept stub never changes, so it's one picture
+          child: StillPicture(
+          key: ValueKey('${c.id}|${cardSig(c)}'),
           child: ClipPath(
             clipper: TicketClipper(notchY: 104, radius: cornerOf(c, 16), notch: 7),
             child: Column(children: [
@@ -416,6 +423,7 @@ class _MiniStub extends StatelessWidget {
                 ]),
               ),
             ]),
+          ),
           ),
         ),
       ),
