@@ -463,7 +463,7 @@ class Store extends ChangeNotifier {
   }
 
   /// Pinned first, then most used, then newest. Or, if you've chosen your own
-  /// order (Power user), exactly the order you dragged them into; new cards go last.
+  /// order, pinned first and then the order you dragged them into; new cards go last.
   List<CardItem> sortedByUse(Iterable<CardItem> src) {
     final l = List<CardItem>.of(src);
     if (opt('cardOrder') == 'manual') {
@@ -475,6 +475,11 @@ class Store extends ChangeNotifier {
         }
       }
       l.sort((a, b) {
+        // a pinned card stays on top in your own order too; among the pinned,
+        // and among the rest, it's the order you arranged
+        final pa = a.data['pinned'] == true ? 0 : 1;
+        final pb = b.data['pinned'] == true ? 0 : 1;
+        if (pa != pb) return pa.compareTo(pb);
         final ia = order[a.id] ?? 1 << 30, ib = order[b.id] ?? 1 << 30;
         if (ia != ib) return ia.compareTo(ib);
         return a.created.compareTo(b.created);
