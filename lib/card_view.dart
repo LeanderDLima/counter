@@ -305,9 +305,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         enabled: store.flag('tilt') && store.flag('motion'),
                         card: c,
                         radius: cornerOf(c, 26),
-                        // the card's side matches the face you're looking at: the bright
-                          // colour behind the front, the darker back's own shade once flipped
-                          edge: _flipped ? Color.lerp(const Color(0xFF1A181E), c.main, 0.18)! : c.main,
+                        // the card's side is one colour whichever way up it is, like a
+                          // real card: a deep shade of its colour, between the front and back
+                          edge: Color.lerp(c.main, const Color(0xFF1A181E), 0.5)!,
                         depth: 6,
                         clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                         // flips like a card; the back keeps the stub's shape and size
@@ -352,9 +352,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                           enabled: store.flag('tilt') && store.flag('motion'),
                           card: c,
                           radius: cornerOf(c, 16),
-                          // the card's side matches the face you're looking at: the bright
-                          // colour behind the front, the darker back's own shade once flipped
-                          edge: _flipped ? Color.lerp(const Color(0xFF1A181E), c.main, 0.18)! : c.main,
+                          // the card's side is one colour whichever way up it is, like a
+                          // real card: a deep shade of its colour, between the front and back
+                          edge: Color.lerp(c.main, const Color(0xFF1A181E), 0.5)!,
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(end: _flipped ? math.pi : 0),
                             duration: const Duration(milliseconds: 520),
