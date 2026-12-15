@@ -307,7 +307,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         radius: cornerOf(c, 26),
                         // the card's side matches the face you're looking at: the bright
                           // colour behind the front, the darker back's own shade once flipped
-                          edge: _flipped ? Color.lerp(c.main, Colors.black, 0.6)! : c.main,
+                          edge: _flipped ? Color.lerp(const Color(0xFF1A181E), c.main, 0.18)! : c.main,
                         depth: 6,
                         clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                         // flips like a card; the back keeps the stub's shape and size
@@ -354,7 +354,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                           radius: cornerOf(c, 16),
                           // the card's side matches the face you're looking at: the bright
                           // colour behind the front, the darker back's own shade once flipped
-                          edge: _flipped ? Color.lerp(c.main, Colors.black, 0.6)! : c.main,
+                          edge: _flipped ? Color.lerp(const Color(0xFF1A181E), c.main, 0.18)! : c.main,
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(end: _flipped ? math.pi : 0),
                             duration: const Duration(milliseconds: 520),
