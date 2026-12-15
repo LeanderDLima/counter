@@ -60,6 +60,8 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   // slide up or down along either edge to set the brightness
   double _level = 1;
   bool _sliding = false;
+  bool _leftEdge = false;
+  bool get _dialLeft => !_leftEdge;
 
   void _setLevel(double v) {
     final l = v.clamp(0.05, 1.0);
@@ -68,9 +70,12 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
     setCounterScreen(bright: true, awake: true, level: _level);
   }
 
-  Widget _edge(double h) => GestureDetector(
+  Widget _edge(double h, {required bool left}) => GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onVerticalDragStart: (_) => setState(() => _sliding = true),
+        onVerticalDragStart: (_) => setState(() {
+          _sliding = true;
+          _leftEdge = left;
+        }),
         onVerticalDragUpdate: (d) => _setLevel(_level - d.delta.dy / (h * 0.55)),
         onVerticalDragEnd: (_) => setState(() => _sliding = false),
         onVerticalDragCancel: () => setState(() => _sliding = false),
@@ -329,19 +334,31 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
             ),
           ),
           // the brightness edges, one each side
-          Positioned(left: 0, top: 0, bottom: 0, child: _edge(size.height)),
-          Positioned(right: 0, top: 0, bottom: 0, child: _edge(size.height)),
-          // the level while sliding, in COUNTER's font, clear of the code
-          if (_sliding)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: size.height * 0.7,
-              child: IgnorePointer(
-                child: Text('${(_level * 100).round()}%',
-                    textAlign: TextAlign.center, style: pixel(28, color: fg)),
+          Positioned(left: 0, top: 0, bottom: 0, child: _edge(size.height, left: true)),
+          Positioned(right: 0, top: 0, bottom: 0, child: _edge(size.height, left: false)),
+          // the level while sliding: a dial of ticks on the edge opposite your
+          // finger (so you can see it), like a camera's control, with the % beside it
+          Positioned(
+            left: _dialLeft ? 0 : null,
+            right: _dialLeft ? null : 0,
+            top: size.height / 2 - 140,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _sliding ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (!_dialLeft) Text('${(_level * 100).round()}%', style: pixel(13, color: fg)),
+                  if (!_dialLeft) const SizedBox(width: 10),
+                  CustomPaint(
+                    size: const Size(34, 280),
+                    painter: _Dial(level: _level, left: _dialLeft, accent: _plain ? Colors.black : readable(c.main)),
+                  ),
+                  if (_dialLeft) const SizedBox(width: 10),
+                  if (_dialLeft) Text('${(_level * 100).round()}%', style: pixel(13, color: fg)),
+                ]),
               ),
             ),
+          ),
         ]),
                 ),
               ),
@@ -518,4 +535,46 @@ class _Drift extends CustomPainter {
   @override
   bool shouldRepaint(covariant _Drift old) =>
       old.t != t || old.swell != swell || old.a != a || old.b != b || old.pic != pic || old.palette != palette;
+}
+
+
+/// A vertical dial of ticks hugging the screen edge: the ticks slide past a
+/// fixed mark in the middle, every tenth one longer, fading out at the ends.
+class _Dial extends CustomPainter {
+  _Dial({required this.level, required this.left, required this.accent});
+  final double level;
+  final bool left;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    // the pill, flat against the edge, round on the inside
+    final pill = left
+        ? RRect.fromRectAndCorners(Offset.zero & size, topRight: const Radius.circular(17), bottomRight: const Radius.circular(17))
+        : RRect.fromRectAndCorners(Offset.zero & size, topLeft: const Radius.circular(17), bottomLeft: const Radius.circular(17));
+    canvas.drawRRect(pill, Paint()..color = const Color(0xD9000000));
+    const gap = 7.0; // one tick per 2%
+    final mid = h / 2;
+    final tick = Paint()..strokeWidth = 2;
+    for (var v = 0; v <= 100; v += 2) {
+      // higher brightness sits higher up the dial
+      final y = mid - (v / 100 - level) * 50 * gap;
+      if (y < 10 || y > h - 10) continue;
+      final fade = (1 - ((y - mid).abs() / (mid - 10))).clamp(0.0, 1.0);
+      final major = v % 10 == 0;
+      final len = major ? 12.0 : 7.0;
+      final x0 = left ? w - 8 - len : 8.0;
+      tick.color = Colors.white.withValues(alpha: (major ? 0.85 : 0.45) * fade);
+      canvas.drawLine(Offset(x0, y), Offset(x0 + len, y), tick);
+    }
+    // the fixed mark: the level you're on
+    final x0 = left ? w - 8 - 18 : 8.0;
+    canvas.drawLine(Offset(x0, mid), Offset(x0 + 18, mid), Paint()
+      ..strokeWidth = 3
+      ..color = accent == Colors.black ? const Color(0xFFFFD60A) : accent);
+  }
+
+  @override
+  bool shouldRepaint(covariant _Dial old) => old.level != level || old.left != left || old.accent != accent;
 }
