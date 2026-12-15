@@ -138,6 +138,17 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
+  // the strip along the card's side turns black for the back, at the
+  // moment the card is edge-on halfway through the turn, so it's never seen
+  // changing
+  bool _sideDark = false;
+  void _flip() {
+    setState(() => _flipped = !_flipped);
+    final now = _flipped;
+    Future<void>.delayed(const Duration(milliseconds: 260), () {
+      if (mounted && _flipped == now) setState(() => _sideDark = now);
+    });
+  }
   bool _dimmed = false;
   Timer? _tick;
 
@@ -297,7 +308,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                     GestureDetector(
                       onDoubleTap: () {
                         buzz('click');
-                        setState(() => _flipped = !_flipped);
+                        _flip();
                       },
                       child: TiltCard(
                         // a fresh card after an edit, not the old one's cached layers
@@ -305,9 +316,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         enabled: store.flag('tilt') && store.flag('motion'),
                         card: c,
                         radius: cornerOf(c, 26),
-                        // the card's side is one colour whichever way up it is, like a
-                          // real card: a deep shade of its colour, between the front and back
-                          edge: Color.lerp(c.main, const Color(0xFF1A181E), 0.5)!,
+                        edge: _sideDark ? const Color(0xFF0B0A0D) : c.main,
                         depth: 6,
                         clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                         // flips like a card; the back keeps the stub's shape and size
@@ -344,7 +353,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                     GestureDetector(
                       onDoubleTap: () {
                         buzz('click');
-                        setState(() => _flipped = !_flipped);
+                        _flip();
                       },
                       child: TiltCard(
                           // a fresh card after an edit, not the old one's cached layers
@@ -352,9 +361,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                           enabled: store.flag('tilt') && store.flag('motion'),
                           card: c,
                           radius: cornerOf(c, 16),
-                          // the card's side is one colour whichever way up it is, like a
-                          // real card: a deep shade of its colour, between the front and back
-                          edge: Color.lerp(c.main, const Color(0xFF1A181E), 0.5)!,
+                          edge: _sideDark ? const Color(0xFF0B0A0D) : c.main,
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(end: _flipped ? math.pi : 0),
                             duration: const Duration(milliseconds: 520),
@@ -409,7 +416,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                               label: 'Flip',
                               onPressed: () {
                                 buzz('click');
-                                setState(() => _flipped = !_flipped);
+                                _flip();
                               })),
                       const SizedBox(width: 8),
                     ],
