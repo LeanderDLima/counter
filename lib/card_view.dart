@@ -292,7 +292,12 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 padding: const EdgeInsets.fromLTRB(16, 40, 16, 40),
                 children: [
                   if (c.type == 'ticket')
-                    TiltCard(
+                    GestureDetector(
+                      onDoubleTap: () {
+                        buzz('click');
+                        setState(() => _flipped = !_flipped);
+                      },
+                      child: TiltCard(
                         // a fresh card after an edit, not the old one's cached layers
                         key: ValueKey('look-${_lookSig(c)}'),
                         enabled: store.flag('tilt') && store.flag('motion'),
@@ -301,7 +306,36 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         edge: c.main,
                         depth: 6,
                         clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
-                        child: _stub(c))
+                        // flips like a card; the back keeps the stub's shape and size
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(end: _flipped ? math.pi : 0),
+                          duration: const Duration(milliseconds: 520),
+                          curve: Curves.easeInOutBack,
+                          builder: (context, v, _) => Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.identity()
+                              ..setEntry(3, 2, 0.0014)
+                              ..rotateY(v),
+                            child: v > math.pi / 2
+                                ? Stack(children: [
+                                    Visibility(
+                                        visible: false,
+                                        maintainSize: true,
+                                        maintainAnimation: true,
+                                        maintainState: true,
+                                        child: _stub(c)),
+                                    Positioned.fill(
+                                      child: Transform(
+                                          alignment: Alignment.center,
+                                          transform: Matrix4.identity()..rotateY(math.pi),
+                                          child: _back(c, fill: true)),
+                                    ),
+                                  ])
+                                : _stub(c),
+                          ),
+                        ),
+                      ),
+                    )
                   else ...[
                     GestureDetector(
                       onDoubleTap: () {
@@ -363,7 +397,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   ],
                   const SizedBox(height: 12),
                   Row(children: [
-                    if (c.type != 'ticket') ...[
+                    ...[
                       Expanded(
                           child: SoftButton(
                               label: 'Flip',
@@ -431,7 +465,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   }
 
   /// The back of the card: magnetic stripe, your notes, stats, signature.
-  Widget _back(CardItem c) {
+  Widget _back(CardItem c, {bool fill = false}) {
     final made = DateTime.fromMillisecondsSinceEpoch(c.created);
     final text = c.s('backText').isNotEmpty ? c.s('backText') : c.note.trim().split('\n').first;
     final ticket = c.type == 'ticket';
@@ -524,9 +558,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           ]),
         );
 
-    return AspectRatio(
-      aspectRatio: 1.586,
-      child: CardSurface(
+    final back = CardSurface(
         card: c,
         store: store,
         radius: cornerOf(c, 15),
@@ -607,8 +639,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             ]),
           ),
         ]),
-      ),
-    );
+      );
+    return fill ? back : AspectRatio(aspectRatio: 1.586, child: back);
   }
 
   /// The front: the same face the Cards list draws, with the logo.
