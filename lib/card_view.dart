@@ -543,6 +543,28 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       ]);
     }
 
+    // cards: COUNTER and your name pressed into the plastic, like the
+    // cardholder name on a real card: no ink, just light and shadow
+    Widget engraved() {
+      final face = alpha(Colors.white, 0.16);
+      const shadows = [
+        Shadow(color: Color(0x99000000), offset: Offset(0, -0.9)),
+        Shadow(color: Color(0x40FFFFFF), offset: Offset(0, 0.9)),
+      ];
+      final who = store.memberName.trim().toUpperCase();
+      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          const CustomPaint(size: Size(11, 11), painter: _EngravedC()),
+          const SizedBox(width: 5),
+          Text('COUNTER', style: pixel(8, color: face).copyWith(shadows: shadows, letterSpacing: 2)),
+        ]),
+        if (who.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(who, maxLines: 1, style: mono(19, color: face).copyWith(shadows: shadows, letterSpacing: 1.5)),
+        ],
+      ]);
+    }
+
     // cards: the last few times it came out, like the bottom of a receipt
     Widget visits() {
       final last = c.log.reversed.take(3).map(DateTime.fromMillisecondsSinceEpoch).toList();
@@ -789,7 +811,11 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, weight: FontWeight.w600, color: white)),
               if (!ticket) ...[
                 const Spacer(),
-                Transform.translate(offset: const Offset(-6, 0), child: punches()),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Transform.translate(offset: const Offset(-6, 0), child: punches()),
+                  const Spacer(),
+                  engraved(),
+                ]),
               ],
               const Spacer(),
               if (ticket)
@@ -2828,4 +2854,32 @@ class _HoloC extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HoloC old) => old.turn != turn;
+}
+
+
+/// The COUNTER C pressed into the card: a shadow along the top of each pixel
+/// and light along the bottom, no ink.
+class _EngravedC extends CustomPainter {
+  const _EngravedC();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final px = size.width / 12;
+    final top = (size.height - px * _HoloC._c.length) / 2;
+    final dark = Paint()..color = const Color(0x80000000);
+    final light = Paint()..color = const Color(0x38FFFFFF);
+    final face = Paint()..color = const Color(0x29FFFFFF);
+    for (var y = 0; y < _HoloC._c.length; y++) {
+      for (var x = 0; x < 12; x++) {
+        if (_HoloC._c[y][x] != '#') continue;
+        final r = Rect.fromLTWH(x * px, top + y * px, px + 0.2, px + 0.2);
+        canvas.drawRect(r.shift(Offset(0, -px * 0.35)), dark);
+        canvas.drawRect(r.shift(Offset(0, px * 0.35)), light);
+        canvas.drawRect(r, face);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EngravedC old) => false;
 }
