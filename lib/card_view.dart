@@ -579,6 +579,14 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       if (times.isNotEmpty) 'LAST ${times.last.day} ${monthsShort[times.last.month - 1].toUpperCase()}',
     ].join(' · ');
 
+    // what this kind of card is for, said the way its back would say it:
+    // a points card's balance, a gift card's remaining, a membership's plan
+    final kindNow = summaryOf(c);
+    final kindLine = kindNow.isEmpty
+        ? ''
+        : '${const {'points': 'BALANCE', 'stamps': 'STAMPS', 'member': 'MEMBERSHIP', 'gift': 'REMAINING', 'id': 'ACCESS'}[c.type] ?? 'STATUS'} · $kindNow'
+            .toUpperCase();
+
     // VALID THRU, only when the card really has a date it runs out
     final thru = c.date('renews') ?? c.date('expiry') ?? c.date('idExpiry') ?? c.date('stampsExpire');
 
@@ -969,6 +977,14 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         alignment: Alignment.centerLeft,
                         child: Text(statsLine, maxLines: 1, style: pixel(6, color: alpha(Colors.white, 0.6))),
                       ),
+                      if (kindLine.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(kindLine, maxLines: 1, style: pixel(6, color: Colors.white)),
+                        ),
+                      ],
                     ]),
                   ),
                   if (c.code.isNotEmpty) ...[

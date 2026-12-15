@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'files.dart';
 import 'perf.dart';
 import 'theme.dart';
+import 'vault.dart';
 import 'sounds.dart';
 
 /// One card. `data` holds the fields of its type:
@@ -388,15 +389,23 @@ class Store extends ChangeNotifier {
     Sfx.i.enabled = s.flag('sounds');
     Sfx.i.configure(s.opt('soundSet'), s.number('volume'));
     s._applyGlobals();
+    await Vault.init();
     final raw = p.getString('cards');
     if (raw != null && raw.isNotEmpty) {
       try {
         final list = jsonDecode(raw) as List<dynamic>;
-        s.all = list
-            .map((e) => CardItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList();
+        s.all = list.map((e) {
+          final m = Map<String, dynamic>.from(e as Map);
+          if (m['data'] is Map) m['data'] = Vault.back(m['data']);
+          return CardItem.fromJson(m);
+        }).toList();
+        // tidy away pictures nothing points to any more, in the background
+        Vault.sweep(raw);
       } catch (_) {
+        // couldn't read the wallet: start empty, but keep a spare of exactly
+        // what was saved, so it can still be recovered later
         s.all = [];
+        await p.setString('cardsUnreadable', raw);
       }
     }
     return s;
@@ -444,8 +453,17 @@ class Store extends ChangeNotifier {
 
   // ---------- cards ----------
 
-  Future<void> _saveCards() =>
-      _p.setString('cards', jsonEncode(all.map((c) => c.toJson()).toList()));
+  // pictures go to their own files (Vault); the save holds just references,
+  // so a stamp or an edit doesn't rewrite every picture in the wallet
+  Future<void> _saveCards() {
+    return _p.setString(
+        'cards',
+        jsonEncode(all.map((c) {
+          final j = c.toJson();
+          j['data'] = Vault.out(j['data']);
+          return j;
+        }).toList()));
+  }
 
   List<CardItem> get activeCards =>
       cards.where((c) => c.type != 'ticket').toList();
@@ -785,6 +803,7 @@ class Store extends ChangeNotifier {
   Future<void> eraseEverything() async {
     await _p.clear();
     await deleteAllFiles();
+    await Vault.clear();
     sigColor = 0;
     sigStyle = 'pixel';
     all = [];

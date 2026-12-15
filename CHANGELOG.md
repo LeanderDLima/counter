@@ -19,6 +19,13 @@ building anything big.
 
 ## Next release
 
+- Big wallets stay light: card pictures, logos, stickers and pen notes are kept in their own files, so a stamp or an edit no longer rewrites every picture in the wallet. Nothing looks different, and backups still carry everything. If the saved wallet ever can't be read, a spare copy is kept instead of being lost.
+- Adding a card whose number you already have (even typed with different spacing) asks: open the one you have, or save a second copy.
+- Search finds issuer, tier, folder and plan too, and a number however it's spaced (1785 1000 finds 17851000).
+- RECENT on the Cards tab: the cards you've shown in the last 30 days, most recent first. Your own order and pins don't change.
+- Archived cards: ARCHIVED · N at the bottom of the wallet takes you to them.
+- Empty places speak COUNTER: a search with no match says so in the terminal and what to try; an empty filter, an empty Tickets tab and a quiet stretch in Stats each get their own line.
+- Card backs say what the card is for: BALANCE on points cards, REMAINING on gift cards, MEMBERSHIP, STAMPS or ACCESS, under the number.
 - Mini golf on the back of your member card: tipping the phone right rolls the ball right (it was the wrong way round).
 - Motion tidied: button presses, the tab bar and the share picker settle smoothly instead of bouncing; the small highlights across the app (selected tiles, switches, chips, rows) all ease the same way at one of two speeds, quick or normal. The flip, share, stamp, intro and full-screen moments are unchanged.
 - Tickets tab is smoother: stubs are drawn just before they scroll in rather than all at once when the tab opens, and the scrapbook is built a row at a time, so a long scrapbook no longer weighs the tab down.

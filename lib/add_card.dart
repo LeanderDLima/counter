@@ -421,22 +421,33 @@ class _AddCardPageState extends State<AddCardPage> {
     // same barcode already on another card? Ask before making a twin.
     final code = _code.text.trim();
     if (code.isNotEmpty) {
-      final twin = store.all.where((c) => c.code.trim() == code && c.id != widget.editing?.id).firstOrNull;
+      // the same number typed with or without spaces or dashes is the same card
+      String bare(String x) => x.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+      final twin = store.all.where((c) => bare(c.code) == bare(code) && c.id != widget.editing?.id).firstOrNull;
       if (twin != null) {
-        final go = await showDialog<bool>(
+        final go = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: Pal.surface,
             title: Text('Already in your wallet', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
-            content: Text('${twin.name} has this exact barcode. Save a second copy anyway?',
+            content: Text('${twin.name} already has this number. Open that one, or save a second copy anyway?',
                 style: ui(15, color: Pal.muted)),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
-              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('SAVE ANYWAY', style: pixel(11, color: store.tint))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'open'), child: Text('OPEN IT', style: pixel(11, color: Colors.white))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text('SAVE ANYWAY', style: pixel(11, color: store.tint))),
             ],
           ),
         );
-        if (go != true || !mounted) return;
+        if (!mounted) return;
+        if (go == 'open') {
+          // straight to the card you already have, the half-made one dropped
+          final nav = Navigator.of(context);
+          nav.pop();
+          await openCard(nav.context, store, twin);
+          return;
+        }
+        if (go != 'save') return;
       }
     }
     final t = _type!;

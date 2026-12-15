@@ -132,7 +132,17 @@ class _SearchPageState extends State<SearchPage>
       c.s('reward'),
       c.s('seats'),
       c.s('dueLabel'),
+      c.s('issuer'),
+      c.s('tier'),
+      c.s('folder'),
+      c.s('plan'),
     ].join(' ').toLowerCase();
+    // a number matches however it's spaced: "1785 1000" finds 17851000
+    final digits = q.replaceAll(RegExp(r'[\s-]'), '');
+    if (digits.length >= 3 && RegExp(r'^[0-9a-z]+$').hasMatch(digits) &&
+        c.code.replaceAll(RegExp(r'[\s-]'), '').toLowerCase().contains(digits)) {
+      return true;
+    }
     return q.split(RegExp(r'\s+')).every(hay.contains);
   }
 
@@ -342,6 +352,16 @@ class _SearchPageState extends State<SearchPage>
                       _section(hits.isEmpty
                           ? (store.cards.isEmpty ? 'NO CARDS YET' : 'NO MATCH')
                           : '${hits.length.toString().padLeft(2, '0')} RESULTS'),
+                      // nothing found: a line from the terminal, and where to go next
+                      if (hits.isEmpty && q.trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+                          child: Text(
+                              store.cards.isEmpty
+                                  ? '> WALLET EMPTY.\n> TYPE /NEW TO ADD YOUR FIRST CARD.'
+                                  : '> NOTHING MATCHES "${q.trim().toUpperCase()}".\n> TRY PART OF THE NUMBER, OR /NEW TO ADD IT.',
+                              style: mono(17, color: Pal.muted, height: 1.4)),
+                        ),
                       for (var i = 0; i < hits.length; i++)
                         _Stagger(
                           key: ValueKey('h$q${_type ?? ''}${hits[i].id}'),
