@@ -17,6 +17,7 @@ import 'sounds.dart';
 import 'stamps.dart';
 import 'pixel.dart';
 import 'seats.dart';
+import 'editions.dart' show TiltScope;
 import 'extras.dart';
 import 'faces.dart';
 import 'fields.dart';
@@ -514,6 +515,45 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       ]);
     }
 
+    // cards: this month as a punch card, a hole for every day it came out
+    Widget punches() {
+      final now = DateTime.now();
+      final days = DateTime(now.year, now.month + 1, 0).day;
+      final shown = {
+        for (final t in c.log)
+          if (DateTime.fromMillisecondsSinceEpoch(t).year == now.year &&
+              DateTime.fromMillisecondsSinceEpoch(t).month == now.month)
+            DateTime.fromMillisecondsSinceEpoch(t).day
+      };
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text('${monthsShort[now.month - 1].toUpperCase()} · ${shown.length} ${shown.length == 1 ? 'DAY' : 'DAYS'} PUNCHED',
+            style: pixel(6, color: white)),
+        const SizedBox(height: 4),
+        LayoutBuilder(builder: (context, box) {
+          const gap = 2.5;
+          final sz = ((box.maxWidth - gap * (days - 1)) / days).clamp(4.0, 10.0);
+          return Row(children: [
+            for (var d = 1; d <= days; d++) ...[
+              if (d > 1) const SizedBox(width: gap),
+              Container(
+                width: sz,
+                height: sz * 1.6,
+                decoration: BoxDecoration(
+                  // punched: a hole you can see through; not yet: a faint box
+                  color: shown.contains(d) ? alpha(Colors.black, 0.75) : null,
+                  border: shown.contains(d)
+                      ? null
+                      : Border.all(
+                          color: d == now.day ? alpha(Colors.white, 0.6) : alpha(Colors.white, 0.18), width: 1),
+                  borderRadius: BorderRadius.circular(1.5),
+                ),
+              ),
+            ],
+          ]);
+        }),
+      ]);
+    }
+
     // tickets: how to get in, in one line
     final st = ShowTimes(c);
     final getIn = [
@@ -582,8 +622,22 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               ),
             ),
           ),
+          // the small print, in COUNTER's voice
+          Positioned(
+            left: 16,
+            right: 16,
+            top: 48,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                  'THIS CARD HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED · VALID WHEREVER IT SCANS',
+                  maxLines: 1,
+                  style: pixel(5, color: alpha(Colors.white, 0.4))),
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 52, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 62, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               number,
               const SizedBox(height: 4),
@@ -591,6 +645,10 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 Text(getIn, maxLines: 2, overflow: TextOverflow.ellipsis, style: pixel(7, color: white, height: 1.5))
               else if (!ticket && text.isNotEmpty)
                 Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, weight: FontWeight.w600, color: white)),
+              if (!ticket) ...[
+                const Spacer(),
+                punches(),
+              ],
               const Spacer(),
               if (ticket)
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -622,17 +680,11 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        gradient: const SweepGradient(colors: [
-                          Color(0xFFB8E0FF), Color(0xFFF7C8F0), Color(0xFFFFF1B8), Color(0xFFC8FFD9), Color(0xFFB8E0FF),
-                        ]),
-                      ),
-                      child: Center(child: Text('C', style: pixel(9, color: alpha(Colors.black, 0.35)))),
-                    ),
+                    // COUNTER's own hologram: the pixel C, shifting colour as you tilt
+                    Builder(builder: (context) {
+                      final t = TiltScope.of(context);
+                      return CustomPaint(size: const Size(24, 24), painter: _HoloC(t.dx * 2.2 + t.dy * 1.4));
+                    }),
                   ]),
                 ]),
                 ]),
@@ -2470,4 +2522,58 @@ class _LiveToggleState extends State<LiveToggle> {
       ]),
     );
   }
+}
+
+
+/// The COUNTER C as a hologram sticker: a rainbow foil that turns with the
+/// tilt, the pixel C pressed into it.
+class _HoloC extends CustomPainter {
+  _HoloC(this.turn);
+  final double turn;
+
+  static const _c = [
+    '....####....',
+    '..##....##..',
+    '..#......#..',
+    '.#..........',
+    '.#..........',
+    '.#..........',
+    '.#..........',
+    '..#......#..',
+    '..##....##..',
+    '....####....',
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(4));
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..shader = SweepGradient(
+          transform: GradientRotation(turn),
+          colors: const [
+            Color(0xFFB8E0FF), Color(0xFFF7C8F0), Color(0xFFFFF1B8), Color(0xFFC8FFD9), Color(0xFFB8E0FF),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    // fine diffraction lines across the foil
+    final line = Paint()
+      ..color = const Color(0x22FFFFFF)
+      ..strokeWidth = 0.6;
+    for (var i = -size.height; i < size.width; i += 2.5) {
+      canvas.drawLine(Offset(i, size.height), Offset(i + size.height, 0), line);
+    }
+    final px = size.width / 12;
+    final ink = Paint()..color = const Color(0x8C1B1830);
+    final top = (size.height - px * _c.length) / 2;
+    for (var y = 0; y < _c.length; y++) {
+      for (var x = 0; x < 12; x++) {
+        if (_c[y][x] == '#') canvas.drawRect(Rect.fromLTWH(x * px, top + y * px, px + 0.2, px + 0.2), ink);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HoloC old) => old.turn != turn;
 }
