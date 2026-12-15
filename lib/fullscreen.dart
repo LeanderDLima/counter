@@ -362,10 +362,6 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
             ),
           ),
         ]),
-                ),
-              ),
-            ),
-        ]),
       ),
       ),
     );
