@@ -217,6 +217,12 @@ const defaultSettings = <String, Object>{
   'autoLockMin': 0, // lock again after this many minutes away (0 = right away)
   'suggest': true, // suggest a card at the top based on habit
   'reminders': false, // local notifications, scheduled on the phone
+  'remindDays': 7, // how many days ahead expiries, renewals and due dates warn you
+  'remindHour': 10, // the hour date reminders arrive
+  'quietNights': true, // nothing between 22:00 and 08:00; it waits for the morning
+  'ticketEve': true, // the evening-before note for a ticket
+  'notifyStatement': false, // a note on the 1st when last month's statement is printed
+  'notifySleeping': false, // once a month: a card you haven't shown in 60 days
   'soundSet': 'square', // square | soft | blip
   'volume': 60,
   'bigText': false,

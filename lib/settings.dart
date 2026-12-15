@@ -120,6 +120,62 @@ class SettingsPage extends StatelessWidget {
         ));
   }
 
+  /// Every reminder that's scheduled, soonest first, whether Android lets them
+  /// through, and a test one.
+  Future<void> _comingUp(BuildContext context) async {
+    final ok = await Reminders.i.allowed();
+    if (!context.mounted) return;
+    final list = Reminders.i.upcoming;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Pal.surface,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 20), shrinkWrap: true, children: [
+            Text('COMING UP · ${list.length}', style: pixel(10, color: Pal.muted)),
+            const SizedBox(height: 6),
+            if (!ok)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text('> ANDROID IS BLOCKING COUNTER\'S NOTIFICATIONS.\n> TURN THEM ON IN THE PHONE\'S SETTINGS, APPS > COUNTER.',
+                    style: mono(17, color: Pal.warn, height: 1.4)),
+              ),
+            if (list.isEmpty)
+              Text('> NOTHING SCHEDULED.\n> ADD A DATE TO A CARD OR A TICKET AND IT LANDS HERE.',
+                  style: mono(17, color: Pal.muted, height: 1.4)),
+            for (final r in list)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(
+                    width: 92,
+                    child: Text('${dateLabel(r.when).toUpperCase()}\n${clockLabel(r.when)}',
+                        style: pixel(8, color: Pal.muted, height: 1.5)),
+                  ),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(r.title, style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+                      Text(r.body, style: ui(13, color: Pal.muted)),
+                    ]),
+                  ),
+                ]),
+              ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () {
+                buzz('tick');
+                Reminders.i.test();
+              },
+              child: const Text('Send a test notification'),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _cycle(String key, IconData icon, Color col, String title, String sub,
       List<Object> values, String Function(Object) label) {
     final cur = store.settings[key] ?? defaultSettings[key]!;
@@ -418,12 +474,39 @@ class SettingsPage extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: () => Navigator.of(context)
                         .push(MaterialPageRoute<void>(builder: (_) => ArrangeCardsPage(store: store)))),
+              ]),
+              // reminders: all scheduled on this phone, a few a month at most,
+              // at an hour you choose and never in the night
+              _section('NOTIFICATIONS'),
+              _group([
                 _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
-                    'Tickets, expiring points, renewals. Scheduled on this phone',
+                    'Tickets, expiring points, renewals, due dates. Scheduled on this phone, nothing sent anywhere',
                     guard: (v) async {
                   if (v) await Reminders.i.askPermission();
                   return true;
                 }),
+                if (store.flag('reminders')) ...[
+                  _cycle('remindDays', Icons.event_outlined, blue, 'How early',
+                      'Expiring points and gift cards, renewals and due dates', const [1, 3, 7, 14],
+                      (v) => v == 1 ? 'A DAY' : '$v DAYS'),
+                  _cycle('remindHour', Icons.schedule_rounded, blue, 'At what time',
+                      'When date reminders arrive', const [8, 10, 12, 18, 20],
+                      (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
+                  _toggle('quietNights', Icons.bedtime_outlined, blue, 'Quiet nights',
+                      'Nothing between 22:00 and 08:00; it waits for the morning. Doors-open stays on time'),
+                  _toggle('ticketEve', Icons.confirmation_number_outlined, blue, 'The evening before',
+                      'A note at 19:00 the night before a ticket'),
+                  _toggle('notifyStatement', Icons.receipt_long_outlined, blue, 'Statement is printed',
+                      'On the 1st: last month as a receipt, one tap to read it'),
+                  _toggle('notifySleeping', Icons.hotel_outlined, blue, 'Sleeping cards',
+                      'Once a month, a card you haven\'t shown in 60 days: keep it or archive it'),
+                  _row(Icons.list_alt_rounded, blue, 'Coming up',
+                      Reminders.i.upcoming.isEmpty
+                          ? 'Nothing scheduled right now'
+                          : 'Next: ${Reminders.i.upcoming.first.title} · ${dateLabel(Reminders.i.upcoming.first.when)}',
+                      trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                      onTap: () => _comingUp(context)),
+                ],
               ]),
               // how COUNTER moves, sounds and feels in the hand, and how to calm it down
               _section('FEEL'),

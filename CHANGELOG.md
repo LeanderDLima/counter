@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Settings has its own NOTIFICATIONS section. Reminders move there, and with them on: How early (1, 3, 7 or 14 days before an expiry, renewal or due date), At what time (the hour they arrive), Quiet nights (nothing between 22:00 and 08:00; it waits for the morning, but doors-open stays on time), The evening before (the night-before note for a ticket), Statement is printed (on the 1st, last month as a receipt), Sleeping cards (once a month, a card you haven't shown in 60 days), and Coming up: everything scheduled, soonest first, whether Android is letting them through, and a test notification.
 - Big wallets stay light: card pictures, logos, stickers and pen notes are kept in their own files, so a stamp or an edit no longer rewrites every picture in the wallet. Nothing looks different, and backups still carry everything. If the saved wallet ever can't be read, a spare copy is kept instead of being lost.
 - Adding a card whose number you already have (even typed with different spacing) asks: open the one you have, or save a second copy.
 - Search finds issuer, tier, folder and plan too, and a number however it's spaced (1785 1000 finds 17851000).
