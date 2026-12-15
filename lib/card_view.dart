@@ -527,13 +527,17 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               DateTime.fromMillisecondsSinceEpoch(t).month == now.month)
             DateTime.fromMillisecondsSinceEpoch(t).day
       };
-      const paper = Color(0xFFF4F1EA), ink = Color(0xFF26222B);
+      // the sticker is printed in the card's own colours: pale paper from its
+      // two colours, ink from a deep shade of its main one
+      final paper = Color.lerp(c.main, Colors.white, 0.84)!;
+      final paper2 = Color.lerp(c.second, Colors.white, 0.84)!;
+      final ink = Color.lerp(c.main, Colors.black, 0.72)!;
       return Transform.rotate(
         angle: -0.012,
         child: Container(
           padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
           decoration: BoxDecoration(
-            color: paper,
+            gradient: LinearGradient(colors: [paper, paper2]),
             borderRadius: BorderRadius.circular(3),
             boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1.5))],
           ),
