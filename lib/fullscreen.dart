@@ -343,9 +343,11 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
             right: _dialLeft ? null : 0,
             top: size.height / 2 - 140,
             child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: _sliding ? 1 : 0,
-                duration: const Duration(milliseconds: 180),
+              // slides out from behind the screen edge, and tucks back in
+              child: AnimatedSlide(
+                offset: _sliding ? Offset.zero : Offset(_dialLeft ? -1.05 : 1.05, 0),
+                duration: Duration(milliseconds: _sliding ? 220 : 260),
+                curve: _sliding ? Curves.easeOutCubic : Curves.easeInCubic,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (!_dialLeft) Text('${(_level * 100).round()}%', style: pixel(13, color: fg)),
                   if (!_dialLeft) const SizedBox(width: 10),
@@ -549,11 +551,27 @@ class _Dial extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    // the pill, flat against the edge, round on the inside
-    final pill = left
-        ? RRect.fromRectAndCorners(Offset.zero & size, topRight: const Radius.circular(17), bottomRight: const Radius.circular(17))
-        : RRect.fromRectAndCorners(Offset.zero & size, topLeft: const Radius.circular(17), bottomLeft: const Radius.circular(17));
-    canvas.drawRRect(pill, Paint()..color = const Color(0xD9000000));
+    // the pill grows out of the screen edge: round on the inside, and where it
+    // meets the edge it flares into it, like the camera dial under the island.
+    // Drawn for the right edge, mirrored for the left.
+    const r = 17.0, f = 12.0;
+    final pill = Path()
+      ..moveTo(w, -f)
+      ..quadraticBezierTo(w, 0, w - f, 0)
+      ..lineTo(r, 0)
+      ..arcToPoint(const Offset(0, r), radius: const Radius.circular(r), clockwise: false)
+      ..lineTo(0, h - r)
+      ..arcToPoint(Offset(r, h), radius: const Radius.circular(r), clockwise: false)
+      ..lineTo(w - f, h)
+      ..quadraticBezierTo(w, h, w, h + f)
+      ..close();
+    canvas.save();
+    if (left) {
+      canvas.translate(w, 0);
+      canvas.scale(-1, 1);
+    }
+    canvas.drawPath(pill, Paint()..color = const Color(0xF2000000));
+    canvas.restore();
     const gap = 7.0; // one tick per 2%
     final mid = h / 2;
     final tick = Paint()..strokeWidth = 2;
