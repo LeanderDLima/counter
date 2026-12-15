@@ -145,7 +145,25 @@ class _ScanPageState extends State<ScanPage> {
       body: Stack(children: [
         Positioned.fill(
           child: zx.BarcodeScanner(
-            template: const zx.ScannerTemplate.minimal(),
+            // the library's controls (close, torch, zoom, photo, flip),
+            // dressed as COUNTER: pixel type, terminal digits, squarer
+            // buttons and window in your colour, and no live blur behind the
+            // camera, which costs a lot every frame
+            template: zx.ScannerTemplate.minimal(
+              hint: 'POINT AT A CODE',
+              showResult: false,
+              theme: zx.ScannerTheme(
+                accent: Theme.of(context).colorScheme.primary,
+                brightness: Brightness.dark,
+                fontFamily: 'Silkscreen',
+                monoFontFamily: 'VT323',
+                buttonShape: zx.ScannerButtonShape.roundedSquare,
+                windowRadius: 10,
+                bracketWidth: 3,
+                blur: false,
+                scrimBlur: false,
+              ),
+            ),
             onDetect: _onDetect,
             errorBuilder: (context, error) => Center(
               child: Padding(
