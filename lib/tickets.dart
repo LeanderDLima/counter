@@ -23,6 +23,9 @@ class TicketsPage extends StatefulWidget {
   State<TicketsPage> createState() => _TicketsPageState();
 }
 
+/// Ticks once a second while a countdown is showing seconds.
+final _secondHand = ValueNotifier<int>(0);
+
 class _TicketsPageState extends State<TicketsPage> {
   Timer? _t;
 
@@ -32,7 +35,8 @@ class _TicketsPageState extends State<TicketsPage> {
     _t = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted || widget.store.upcomingTickets.isEmpty || !Perf.visible(context)) return;
       if (Perf.shouldTick(t.tick, widget.store.upcomingTickets.map((c) => c.date('when')))) {
-        setState(() {});
+        // only the countdown digits redraw; the page and its stubs stay put
+        _secondHand.value++;
       }
     });
   }
@@ -54,6 +58,9 @@ class _TicketsPageState extends State<TicketsPage> {
         return SafeArea(
           bottom: false,
           child: ListView(
+            // stubs are built (and drawn into their pictures) as the page
+            // opens, not one by one as they scroll in
+            cacheExtent: 6000,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
             children: [
               Row(children: [
@@ -201,20 +208,24 @@ class _Stub extends StatelessWidget {
     final w = c.date('when');
     final d = w?.difference(DateTime.now());
     final fg = subInk(c);
-    final big = d == null
-        ? '--:--:--'
-        : d.isNegative
-            ? 'ON NOW'
-            : d.inHours >= 48
-                ? '${d.inDays} DAYS'
-                : countdown(d);
+    String bigNow() {
+      final d = w?.difference(DateTime.now());
+      return d == null
+          ? '--:--:--'
+          : d.isNegative
+              ? 'ON NOW'
+              : d.inHours >= 48
+                  ? '${d.inDays} DAYS'
+                  : countdown(d);
+    }
+
     return Pressable(
       onTap: () => openCard(context, store, c),
-      // the whole stub, cut-outs and all, is drawn once as a picture; a new one
-      // is taken only when the countdown's words change, so the list scrolls
-      // without redrawing any of it
-      child: StillPicture(
-      key: ValueKey('${c.id}|${cardSig(c)}|$big|${d != null && d.isNegative}'),
+      // the whole stub, cut-outs and all, is drawn once as a picture and never
+      // retaken for the clock: the countdown digits are drawn live on top
+      child: Stack(children: [
+      StillPicture(
+      key: ValueKey('${c.id}|${cardSig(c)}|${d != null && d.isNegative}'),
       child: ClipPath(
       clipper: TicketClipper(notchY: 157, radius: cornerOf(c, 24), notch: 9),
       child: Column(children: [
@@ -289,7 +300,8 @@ class _Stub extends StatelessWidget {
                   Text(d != null && d.isNegative ? 'STARTED' : 'STARTS IN',
                       style: pixel(9, color: c.main)),
                   const SizedBox(height: 2),
-                  Text(big, style: mono(44, color: Colors.white)),
+                  // room for the live digits laid on top
+                  Text('0', style: mono(44, color: Colors.transparent)),
                 ],
               ),
             ),
@@ -301,6 +313,17 @@ class _Stub extends StatelessWidget {
       ]),
       ),
       ),
+      Positioned(
+        left: 16,
+        bottom: 14,
+        child: IgnorePointer(
+          child: ValueListenableBuilder<int>(
+            valueListenable: _secondHand,
+            builder: (context, _, __) => Text(bigNow(), style: mono(44, color: Colors.white)),
+          ),
+        ),
+      ),
+      ]),
     );
   }
 }
