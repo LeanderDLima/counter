@@ -387,25 +387,46 @@ List<Map<String, dynamic>> customRemindersOf(CardItem c) {
 
 /// The next time a reminder you added goes off, from [now]; null when a
 /// one-off has already passed.
+///
+/// Every occurrence is worked out from the first one by calendar date, never
+/// by adding hours: a weekly 9:00 stays 9:00 across daylight saving, a
+/// monthly reminder on the 31st lands on the last day of shorter months and
+/// comes back to the 31st, and 29 February falls on the 28th in other years.
 DateTime? nextOccurrence(Map<String, dynamic> r, DateTime now) {
-  var t = DateTime.fromMillisecondsSinceEpoch((r['at'] as num?)?.toInt() ?? 0);
+  final first = DateTime.fromMillisecondsSinceEpoch((r['at'] as num?)?.toInt() ?? 0);
   final rep = '${r['repeat'] ?? 'once'}';
-  for (var i = 0; i < 1000 && t.isBefore(now); i++) {
+  int lastDay(int y, int m) => DateTime(y, m + 1, 0).day;
+  DateTime nth(int n) {
     switch (rep) {
       case 'week':
-        t = t.add(const Duration(days: 7));
-        break;
+        return DateTime(first.year, first.month, first.day + 7 * n, first.hour, first.minute);
       case 'month':
-        t = DateTime(t.year, t.month + 1, t.day, t.hour, t.minute);
-        break;
+        final m0 = DateTime(first.year, first.month + n);
+        final d = first.day.clamp(1, lastDay(m0.year, m0.month)).toInt();
+        return DateTime(m0.year, m0.month, d, first.hour, first.minute);
       case 'year':
-        t = DateTime(t.year + 1, t.month, t.day, t.hour, t.minute);
-        break;
+        final y = first.year + n;
+        final d = first.day.clamp(1, lastDay(y, first.month)).toInt();
+        return DateTime(y, first.month, d, first.hour, first.minute);
       default:
-        return null;
+        return first;
     }
   }
-  return t.isBefore(now) ? null : t;
+
+  if (!first.isBefore(now)) return first;
+  if (rep != 'week' && rep != 'month' && rep != 'year') return null;
+  // jump close to now, then step forward to the first one still ahead
+  var n = switch (rep) {
+    'week' => now.difference(first).inDays ~/ 7,
+    'month' => (now.year - first.year) * 12 + now.month - first.month,
+    _ => now.year - first.year,
+  };
+  if (n < 0) n = 0;
+  for (var i = 0; i < 3; i++) {
+    final t = nth(n + i);
+    if (!t.isBefore(now)) return t;
+  }
+  return nth(n + 3);
 }
 
 const _doneKey = 'remindDone';

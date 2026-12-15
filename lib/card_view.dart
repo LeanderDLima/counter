@@ -208,11 +208,49 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final note = c.s('remindNote');
     final faded = off || !on || missed;
 
+    // folded by default: one line, so the panel never becomes a wall of
+    // settings at the bottom of the card. Tap to open it
+    if (!_remindOpen) {
+      final ownNext = mine.map((r) => nextOccurrence(r, now)).whereType<DateTime>().toList()..sort();
+      final parts = <String>[
+        if (!on)
+          'OFF IN SETTINGS'
+        else if (has && !off && !missed)
+          'NEXT ${day(remindAt)} · ${clockLabel(remindAt)}'
+        else if (ownNext.isNotEmpty)
+          'NEXT ${day(ownNext.first)} · ${clockLabel(ownNext.first)}'
+        else if (has && off)
+          'OFF FOR THIS CARD'
+        else
+          'NONE YET',
+        if (mine.isNotEmpty) '${mine.length} OF YOURS',
+      ];
+      return [
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: () {
+            buzz('tick');
+            setState(() => _remindOpen = true);
+          },
+          child: Panel(
+            tag: 'R-01',
+            title: 'REMINDERS',
+            trailing: const Icon(Icons.expand_more_rounded, color: Pal.faint, size: 20),
+            child: Text('> ${parts.join(' · ')}', style: mono(18, color: Pal.muted)),
+          ),
+        ),
+      ];
+    }
+
     return [
       const SizedBox(height: 12),
       Panel(
         tag: 'R-01',
         title: 'REMINDERS',
+        trailing: GestureDetector(
+          onTap: () => setState(() => _remindOpen = false),
+          child: const Icon(Icons.expand_less_rounded, color: Pal.faint, size: 20),
+        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (has) ...[
           // the timing, picked directly
@@ -491,6 +529,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   // your first card's page carries two quiet hints, guidance rather than
   // decoration; each fades once you've done it, and both stop after a few visits
   bool _hinting = false;
+  // the card's REMINDERS panel: folded to one line until you open it
+  bool _remindOpen = false;
   bool get _flipHint => _hinting && !store.flag('hintFlipDone');
   bool get _codeHint => _hinting && !store.flag('hintCodeDone');
 
