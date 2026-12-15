@@ -640,7 +640,7 @@ class SuggestBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('SUGGESTED · ${s.why}', style: pixel(7, color: c.main)),
+                Text('SUGGESTED · ${s.why}', style: pixel(7, color: alpha(Colors.white, 0.6))),
                 const SizedBox(height: 2),
                 Text(c.name,
                     maxLines: 1,

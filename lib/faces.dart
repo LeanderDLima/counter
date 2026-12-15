@@ -92,6 +92,11 @@ Color faceInk(CardItem c) {
     case 'frost':
       return onColor(Color.lerp(c.main, Colors.white, 0.45)!);
     default:
+      // a gradient from a light colour into a dark one (yellow into black):
+      // the name crosses both, so the ink is picked for the middle of it
+      if (onColor(c.main) != onColor(c.second)) {
+        return onColor(Color.lerp(c.main, c.second, 0.5)!);
+      }
       return onColor(c.main);
   }
 }
