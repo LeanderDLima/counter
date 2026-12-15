@@ -1490,7 +1490,7 @@ class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStat
 
   static const _sections = <(String, List<String>)>[
     ('MADE BY', ['Leander']),
-    ('TESTED BY', ['Aiden', 'Allen', 'Alwin', 'Arhaan', 'Bala', 'Dhrupath', 'Milan']),
+    ('TESTED BY', ['Aiden', 'Allen', 'Alwin', 'Arhaan', 'Bala', 'Dhrupath', 'Himanish', 'Milan']),
     ('BUILT WITH', ['Flutter and Dart']),
     ('BARCODES', ['ZXing, via flutter_zxing', 'barcode_widget']),
     ('TYPE', ['Inter Tight', 'Silkscreen', 'VT323', 'The dirham sign, drawn for COUNTER']),

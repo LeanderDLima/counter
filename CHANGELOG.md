@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Credits: Himanish joins the testers.
 - The REMINDERS panel folds to a single line (what's next, and how many of your own) until you tap it, so it never turns into a long settings section at the bottom of a card.
 - Repeating reminders stay put: a monthly one on the 31st falls on the last day of shorter months and returns to the 31st, one on 29 February falls on the 28th in other years, and weekly ones keep their time across daylight saving.
 - Add your own reminders to any card, dated or not: a date and time, once or every week, month or year, with your own words ("Use the voucher before Friday"). They sit under ALSO REMIND ME in the card's REMINDERS panel, arrive at the time you chose (as closely as Android allows; if it won't allow on-time reminders, they still come, maybe a few minutes late), and have the same Open card, Tomorrow and Done buttons. The card's usual date reminder stays as it was. Your reminders and notes stay on your phone: they're not sent when you share a card.
