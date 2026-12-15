@@ -17,8 +17,9 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
-## Next release
+## 2.6.0 — 15 Dec 2026
 
+- Faster with the same look: tabs you're not on stop redrawing in the background and catch up the instant you open them, and the app shell only rebuilds when the accent colour, big text or language change, not on every tap that saves.
 - Quiet nights at your hours: choose when they start (20:00 to midnight) and end (06:00 to 10:00) under Settings > Notifications.
 - The REMINDERS timeline now shows everything ahead on one line: now, each reminder you added (filled squares in the card's colour), the card's own reminder (outlined) and the date it's about (white), with the next one named underneath.
 - Credits: Himanish joins the testers.

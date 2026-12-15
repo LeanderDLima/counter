@@ -17,11 +17,10 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
-  (Icons.notifications_none_rounded, 'Reminders, your way', 'A Notifications section in Settings: how early, at what time, quiet nights. Every card with a date can have its own, with your note, and buttons to open the card, snooze or mark it done.'),
-  (Icons.credit_card_rounded, 'A back like a real card', "Signature strip, the card's own code printed small, VALID THRU and what the card is for. Flip any card to see."),
-  (Icons.history_rounded, 'Recent, and better search', "RECENT shows the cards you've used lately. Search finds numbers however they're spaced, and asks before you add a card twice."),
-  (Icons.contrast_rounded, 'Normal or 1-bit, from the start', 'The intro now lets you pick, restore a backup, or tap to skip the typing.'),
-  (Icons.speed_rounded, 'Lighter with lots of cards', "Pictures are kept in their own files, the Tickets tab draws only what's near the screen, and mini golf no longer warms your phone."),
+  (Icons.event_note_rounded, 'Your own reminders', "Add dated reminders to any card, once or every week, month or year, with your own note. They show on the card's timeline."),
+  (Icons.bedtime_outlined, 'Quiet nights, your hours', 'Pick when quiet nights start and end in Settings > Notifications.'),
+  (Icons.unfold_less_rounded, 'A tidier REMINDERS panel', "It folds to one line until you tap it, with chips for timing and a timeline of what's next."),
+  (Icons.speed_rounded, 'Quicker everywhere', "Tabs you're not looking at stop redrawing in the background, and the app shell only rebuilds when your colour, text size or language change."),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {

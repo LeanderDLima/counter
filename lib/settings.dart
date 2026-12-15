@@ -208,7 +208,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return ShownBuilder(
       listenable: store,
       builder: (context, _) {
         const blue = Color(0xFF5B8DEF);

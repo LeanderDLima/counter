@@ -185,7 +185,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return ShownBuilder(
       listenable: store,
       builder: (context, _) {
         final now = DateTime.now();

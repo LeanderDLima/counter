@@ -50,7 +50,7 @@ class _TicketsPageState extends State<TicketsPage> {
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
-    return ListenableBuilder(
+    return ShownBuilder(
       listenable: store,
       builder: (context, _) {
         final up = store.upcomingTickets;

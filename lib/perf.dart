@@ -91,3 +91,113 @@ class Perf {
     return secondsTick % 30 == 0;
   }
 }
+
+/// A ListenableBuilder that doesn't redraw while it's hidden (a tab you're not
+/// on, or a page covered by another). It catches up the moment it's shown,
+/// before that frame is drawn, so what you see is exactly the same.
+class ShownBuilder extends StatefulWidget {
+  const ShownBuilder({super.key, required this.listenable, required this.builder, this.child});
+  final Listenable listenable;
+  final TransitionBuilder builder;
+  final Widget? child;
+
+  @override
+  State<ShownBuilder> createState() => _ShownBuilderState();
+}
+
+class _ShownBuilderState extends State<ShownBuilder> {
+  ValueListenable<bool>? _shown;
+  bool _stale = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(ShownBuilder old) {
+    super.didUpdateWidget(old);
+    if (old.listenable != widget.listenable) {
+      old.listenable.removeListener(_changed);
+      widget.listenable.addListener(_changed);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final n = TickerMode.getNotifier(context);
+    if (!identical(n, _shown)) {
+      _shown?.removeListener(_shownChanged);
+      _shown = n..addListener(_shownChanged);
+    }
+  }
+
+  void _changed() {
+    if (_shown?.value ?? true) {
+      setState(() {});
+    } else {
+      _stale = true;
+    }
+  }
+
+  void _shownChanged() {
+    if ((_shown?.value ?? true) && _stale && mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.listenable.removeListener(_changed);
+    _shown?.removeListener(_shownChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _stale = false;
+    return widget.builder(context, widget.child);
+  }
+}
+
+/// Keeps a hidden tab's last picture: while it's hidden, its parent can
+/// rebuild as often as it likes without the tab redrawing. Shown again, it
+/// takes the newest version straight away.
+class HoldWhileHidden extends StatefulWidget {
+  const HoldWhileHidden({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<HoldWhileHidden> createState() => _HoldWhileHiddenState();
+}
+
+class _HoldWhileHiddenState extends State<HoldWhileHidden> {
+  ValueListenable<bool>? _shown;
+  Widget? _kept;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final n = TickerMode.getNotifier(context);
+    if (!identical(n, _shown)) {
+      _shown?.removeListener(_shownChanged);
+      _shown = n..addListener(_shownChanged);
+    }
+  }
+
+  void _shownChanged() {
+    if ((_shown?.value ?? true) && mounted && !identical(_kept, widget.child)) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _shown?.removeListener(_shownChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_kept == null || (_shown?.value ?? true)) _kept = widget.child;
+    return _kept!;
+  }
+}
