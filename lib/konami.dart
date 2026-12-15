@@ -8,6 +8,7 @@ import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'platform.dart';
+import 'pixel.dart';
 
 // ---------------------------------------------------------------------------
 // ↑ ↑ ↓ ↓ ← → ← → B A
@@ -155,11 +156,9 @@ class _KonamiPadState extends State<KonamiPad> {
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 160),
               child: _soul
-                  ? ColorFiltered(
-                      key: const ValueKey('soul'),
-                      colorFilter: const ColorFilter.mode(Color(0xFFFF1A1A), BlendMode.srcIn),
-                      child: widget.child,
-                    )
+                  // whatever your avatar is, for a moment it's a red SOUL
+                  ? PixelArt(avatars[avatarNames.indexOf('HEART')],
+                      key: const ValueKey('soul'), size: 28, ink: const Color(0xFFFF1A1A))
                   : KeyedSubtree(key: const ValueKey('heart'), child: widget.child),
             ),
             AnimatedSize(
