@@ -17,11 +17,11 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
-  (Icons.nfc_rounded, 'Tap phones to share', 'Hold the backs together and the card slides out of your phone and into theirs. No COUNTER on theirs? It opens a page to get it.'),
-  (Icons.flip_rounded, 'Flip it over', 'Double-tap any card or ticket and the whole thing turns over, shape, texture and all.'),
-  (Icons.style_rounded, 'Backs worth flipping to', 'A sticker for the month, your name pressed into the plastic, a hologram and a few quiet numbers.'),
-  (Icons.edit_rounded, 'Tickets to remember', 'Write or draw on the stub in pen, once. It goes into your scrapbook with a real punched hole.'),
-  (Icons.document_scanner_rounded, 'A calmer scanner', 'Dressed as COUNTER, nothing in the way, and a cooler phone.'),
+  (Icons.notifications_none_rounded, 'Reminders, your way', 'A Notifications section in Settings: how early, at what time, quiet nights. Every card with a date can have its own, with your note, and buttons to open the card, snooze or mark it done.'),
+  (Icons.credit_card_rounded, 'A back like a real card', "Signature strip, the card's own code printed small, VALID THRU and what the card is for. Flip any card to see."),
+  (Icons.history_rounded, 'Recent, and better search', "RECENT shows the cards you've used lately. Search finds numbers however they're spaced, and asks before you add a card twice."),
+  (Icons.contrast_rounded, 'Normal or 1-bit, from the start', 'The intro now lets you pick, restore a backup, or tap to skip the typing.'),
+  (Icons.speed_rounded, 'Lighter with lots of cards', "Pictures are kept in their own files, the Tickets tab draws only what's near the screen, and mini golf no longer warms your phone."),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {

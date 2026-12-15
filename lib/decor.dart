@@ -445,7 +445,8 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
                     },
                     child: AnimatedScale(
                       scale: _held == key ? 1.15 : 1,
-                      duration: const Duration(milliseconds: 120),
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       child: SizedBox(
                         width: 40,
                         height: 40,

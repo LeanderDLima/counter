@@ -17,6 +17,46 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## 2.5.0 — 15 Dec 2026
+
+- Notifications are quieter and clearer: three channels you can also tune in Android's settings (Tickets pop up, Dates arrive normally, Gentle ones such as the statement and sleeping cards land quietly), reminders at the same minute gather under one heading, each wears its card's colour, and Doors open in 30 min arrives on the minute (Android asks once, when you add a ticket).
+- Mini golf runs cooler: it only redraws while the ball is moving, at most 60 times a second, sleeps when the ball has been still for a moment (a real tilt wakes it, not the sensor's wobble), and the ball no longer redraws the card underneath it.
+- Reminders per card: a REMINDERS panel just above Your files, on cards with a date (renewal, expiry, due date or a ticket). Tap its tag to switch between your usual timing, off, or this card's own (1, 3, 7, 14 or 30 days before); it shows when the next one is, and you can add your own note to the reminder ("Bring the receipt").
+- Reminders have buttons: Open card (straight to the card's page), Tomorrow (back at this time tomorrow) and Done (nothing more about that date). They work even with COUNTER closed.
+- Settings has its own NOTIFICATIONS section. Reminders move there, and with them on: How early (1, 3, 7 or 14 days before an expiry, renewal or due date), At what time (the hour they arrive), Quiet nights (nothing between 22:00 and 08:00; it waits for the morning, but doors-open stays on time), The evening before (the night-before note for a ticket), Statement is printed (on the 1st, last month as a receipt), Sleeping cards (once a month, a card you haven't shown in 60 days), and Coming up: everything scheduled, soonest first, whether Android is letting them through, and a test notification.
+- Big wallets stay light: card pictures, logos, stickers and pen notes are kept in their own files, so a stamp or an edit no longer rewrites every picture in the wallet. Nothing looks different, and backups still carry everything. If the saved wallet ever can't be read, a spare copy is kept instead of being lost.
+- Adding a card whose number you already have (even typed with different spacing) asks: open the one you have, or save a second copy.
+- Search finds issuer, tier, folder and plan too, and a number however it's spaced (1785 1000 finds 17851000).
+- RECENT on the Cards tab: the cards you've shown in the last 30 days, most recent first. Your own order and pins don't change.
+- Archived cards: ARCHIVED · N at the bottom of the wallet takes you to them.
+- Empty places speak COUNTER: a search with no match says so in the terminal and what to try; an empty filter, an empty Tickets tab and a quiet stretch in Stats each get their own line.
+- Card backs say what the card is for: BALANCE on points cards, REMAINING on gift cards, MEMBERSHIP, STAMPS or ACCESS, under the number.
+- Mini golf on the back of your member card: tipping the phone right rolls the ball right (it was the wrong way round).
+- Motion tidied: button presses, the tab bar and the share picker settle smoothly instead of bouncing; the small highlights across the app (selected tiles, switches, chips, rows) all ease the same way at one of two speeds, quick or normal. The flip, share, stamp, intro and full-screen moments are unchanged.
+- Tickets tab is smoother: stubs are drawn just before they scroll in rather than all at once when the tab opens, and the scrapbook is built a row at a time, so a long scrapbook no longer weighs the tab down.
+- A card that fades from a light colour into a dark one picks its name colour for the middle of the fade, so the name reads across both.
+- The suggestion's small line (SUGGESTED · YOU USUALLY SHOW IT AROUND NOW) is readable on dark cards.
+- Card backs laid out like a real card: the magnetic stripe, then the signature strip with a little code box beside it (how many times the card's come out this month, as three digits, where a real card prints its CVV) and the hologram; then the card number with one small line of how often it's shown and when it last was, and the card's own code printed small on the right (tap it for full screen); VALID THRU under it when the card really has a renewal or expiry date; the month sticker bottom left, COUNTER and your embossed name bottom right; the fine print last (IF FOUND, IT'S ALREADY BACK ON YOUR PHONE), or your own back text in its place. Fewer stats than before, so it reads calmly.
+- Intro: a new choice before your colour, Normal or 1-bit. 1-bit skips the colour, prints your card in plain ink, ends with its own short terminal welcome, and the app opens in black and white; either can be switched any time in Settings > Look.
+- Intro: HAVE A BACKUP? RESTORE IT on the first screen, which brings everything back and goes straight into the app.
+- Intro: tap anywhere to finish the typing and show the buttons at once.
+- Intro: the line pointing you to Settings for your picture and birthday is gone.
+- Intro: at the end the printed card fades into the real one in the same place, the welcome slides in above it, and the colour behind and the dissolve into the app are slower and softer.
+- The alert on a card's page (renews soon, expiring, due) is a solid strip in bigger type, so it reads first after the code.
+- In your own card order, pins don't move anything: the card menu now says so under Pin, and so does the Card order setting.
+- Stamp card options: a Stamp card switch. Off hides the whole stamp card (stamps, +1, reward, the line on the card face); your stamps are kept for when you turn it back on.
+- Your member card turns over as one object too, its side and shine with it, instead of the face spinning on a flat base.
+- Fixed: since the flip update a tilted card could swell off the side of the screen; tilt is back exactly as it was.
+- Your very first card opens its own page when you save it, instead of dropping you back in the wallet. On that page only, two quiet lines: TAP THE CODE FOR THE CASHIER and IT HAS A BACK · DOUBLE-TAP. Each fades once you've done it, and both stop after a few visits.
+- New card fits on one screen: the six types are shorter, Add several at once and Quick add sit right under them, and the separate Scan a code row is gone (every type opens the scanner anyway).
+- The Cards tab has just the plus at the top; the scan button did the same thing.
+- Full reset moved to the very end of Power user: erases every card, ticket and setting and starts the intro again, after a warning to back up first.
+- Settings regrouped by where you'd look: AT THE COUNTER now has Hide numbers; EVERYDAY is what opens and where things are, plus Reminders; a new FEEL holds tilt, haptics, sounds, volume, Calm mode (out of Power user) and Battery saver; Bigger text sits under LOOK.
+- A flipped card keeps its own colour down the side: it's the same card from both faces.
+- More room under a card and a ticket, so tilting it towards you no longer runs it into the code or the buttons.
+- A ticket's back has the ticket's rounded corners and notches.
+- Card backs: your name is embossed like a real cardholder name, bottom left; COUNTER sits small in the corner; the last few times it was shown sit beside the month sticker.
+
 ## 2.4.0 — 15 Dec 2026
 
 - Flipping turns the whole card or ticket over, its shape, notches, texture and shine with it, so the back is the same object, not a panel laid on top; a flipped card's side is black, switched as it goes edge-on.

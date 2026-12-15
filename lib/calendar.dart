@@ -97,7 +97,8 @@ class _CalendarStripState extends State<CalendarStrip> {
               const SizedBox(width: 6),
               AnimatedRotation(
                 turns: _open ? 0.5 : 0,
-                duration: const Duration(milliseconds: 220),
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 child: const Icon(Icons.expand_more_rounded, size: 18, color: Pal.muted),
               ),
             ]),
@@ -117,7 +118,7 @@ class _CalendarStripState extends State<CalendarStrip> {
           ],
         ]),
         AnimatedSize(
-          duration: const Duration(milliseconds: 260),
+          duration: const Duration(milliseconds: 300),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: !_open
@@ -154,7 +155,8 @@ class _CalendarStripState extends State<CalendarStrip> {
                               setState(() => _day = isSel ? null : date);
                             },
                             child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 160),
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
                               height: 42,
                               margin: const EdgeInsets.all(2),
                               decoration: BoxDecoration(

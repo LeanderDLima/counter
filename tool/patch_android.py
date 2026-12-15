@@ -40,6 +40,8 @@ def patch_manifest():
     perms += (
         '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n'
         '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+        '    <!-- Doors-open reminders on the minute (asked once, only when you add a ticket) -->\n'
+        '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n'
         '    <!-- Tap phones to share a card: this phone acts as an NFC tag for a moment. -->\n'
         '    <uses-permission android:name="android.permission.NFC" />\n'
         '    <uses-permission android:name="android.permission.VIBRATE" />\n'
@@ -113,6 +115,8 @@ def patch_manifest():
             '            <meta-data android:name="android.nfc.cardemulation.host_apdu_service" android:resource="@xml/counter_nfc" />\n'
             '        </service>\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />\n'
+            # the Open card / Tomorrow / Done buttons on a reminder
+            '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />\n'
             '        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">\n'
             '            <intent-filter>\n'
             '                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'

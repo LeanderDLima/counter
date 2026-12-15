@@ -159,7 +159,7 @@ class _StatsPageState extends State<StatsPage> {
                 title: 'MOST USED',
                 trailing: ranked.isEmpty ? null : Text('% OF SHOWS', style: pixel(8, color: Pal.muted)),
                 child: ranked.isEmpty
-                    ? Text('Nothing in this period. Show a card and it lands here.', style: ui(15, color: Pal.muted))
+                    ? Text('A quiet stretch. The next card you show at a till lands here.', style: ui(15, color: Pal.muted))
                     : Column(children: [
                         for (final e in ranked.take(6))
                           Padding(
@@ -212,7 +212,7 @@ class _StatsPageState extends State<StatsPage> {
                   child: SizedBox(
                     height: 132,
                     child: cur.isEmpty
-                        ? Center(child: Text('Nothing in this period yet.', style: ui(14, color: Pal.muted)))
+                        ? Center(child: Text('Nothing shown yet in this stretch.', style: ui(14, color: Pal.muted)))
                         : Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                             for (var i = 0; i < buckets; i++)
                               Expanded(
@@ -397,7 +397,8 @@ class _StatsPageState extends State<StatsPage> {
                   setState(() => _range = r);
                 },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(

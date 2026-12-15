@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'files.dart';
 import 'perf.dart';
 import 'theme.dart';
+import 'vault.dart';
 import 'sounds.dart';
 
 /// One card. `data` holds the fields of its type:
@@ -145,6 +146,10 @@ const defaultSettings = <String, Object>{
   'layout': 'stack', // data | minimal | grid | stack (wallet is the default)
   'openSearch': false, // optional: open the app straight into search (fresh launch only)
   'seenWhatsNew': 0, // last What's new sheet shown
+  'hintCard': '', // the first card you added: its page gets two quiet hints
+  'hintCodeDone': false, // you've tapped a code for full screen
+  'hintFlipDone': false, // you've flipped a card
+  'hintVisits': 0, // times that first card has been opened with hints showing
   'whatsNew': true, // show What's new after an update
   'countOnOpen': true, // opening a card counts a visit (with undo)
   'unlockEditions': false, // on: editions open as you show cards. Off (default): all open
@@ -212,6 +217,13 @@ const defaultSettings = <String, Object>{
   'autoLockMin': 0, // lock again after this many minutes away (0 = right away)
   'suggest': true, // suggest a card at the top based on habit
   'reminders': false, // local notifications, scheduled on the phone
+  'remindDays': 7, // how many days ahead expiries, renewals and due dates warn you
+  'remindHour': 10, // the hour date reminders arrive
+  'quietNights': true, // nothing between 22:00 and 08:00; it waits for the morning
+  'ticketEve': true, // the evening-before note for a ticket
+  'notifyStatement': false, // a note on the 1st when last month's statement is printed
+  'notifySleeping': false, // once a month: a card you haven't shown in 60 days
+  'askedExact': false, // asked once to let doors-open reminders be exact
   'soundSet': 'square', // square | soft | blip
   'volume': 60,
   'bigText': false,
@@ -384,15 +396,23 @@ class Store extends ChangeNotifier {
     Sfx.i.enabled = s.flag('sounds');
     Sfx.i.configure(s.opt('soundSet'), s.number('volume'));
     s._applyGlobals();
+    await Vault.init();
     final raw = p.getString('cards');
     if (raw != null && raw.isNotEmpty) {
       try {
         final list = jsonDecode(raw) as List<dynamic>;
-        s.all = list
-            .map((e) => CardItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList();
+        s.all = list.map((e) {
+          final m = Map<String, dynamic>.from(e as Map);
+          if (m['data'] is Map) m['data'] = Vault.back(m['data']);
+          return CardItem.fromJson(m);
+        }).toList();
+        // tidy away pictures nothing points to any more, in the background
+        Vault.sweep(raw);
       } catch (_) {
+        // couldn't read the wallet: start empty, but keep a spare of exactly
+        // what was saved, so it can still be recovered later
         s.all = [];
+        await p.setString('cardsUnreadable', raw);
       }
     }
     return s;
@@ -440,8 +460,17 @@ class Store extends ChangeNotifier {
 
   // ---------- cards ----------
 
-  Future<void> _saveCards() =>
-      _p.setString('cards', jsonEncode(all.map((c) => c.toJson()).toList()));
+  // pictures go to their own files (Vault); the save holds just references,
+  // so a stamp or an edit doesn't rewrite every picture in the wallet
+  Future<void> _saveCards() {
+    return _p.setString(
+        'cards',
+        jsonEncode(all.map((c) {
+          final j = c.toJson();
+          j['data'] = Vault.out(j['data']);
+          return j;
+        }).toList()));
+  }
 
   List<CardItem> get activeCards =>
       cards.where((c) => c.type != 'ticket').toList();
@@ -781,6 +810,7 @@ class Store extends ChangeNotifier {
   Future<void> eraseEverything() async {
     await _p.clear();
     await deleteAllFiles();
+    await Vault.clear();
     sigColor = 0;
     sigStyle = 'pixel';
     all = [];

@@ -58,9 +58,10 @@ class _TicketsPageState extends State<TicketsPage> {
         return SafeArea(
           bottom: false,
           child: ListView(
-            // stubs are built (and drawn into their pictures) as the page
-            // opens, not one by one as they scroll in
-            cacheExtent: 6000,
+            // a screen or so ahead: stubs are drawn into their pictures just
+            // before they scroll in, a few at a time, instead of every stub at
+            // once when the tab opens (which is what made it stutter)
+            cacheExtent: 900,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
             children: [
               Row(children: [
@@ -104,34 +105,47 @@ class _TicketsPageState extends State<TicketsPage> {
                     ),
                   ]),
                   const SizedBox(height: 10),
+                  // a page of kraft paper with the stubs taped in, two to a row.
+                  // Each row is its own piece of the list, so only the rows near
+                  // the screen are built and drawn, however many tickets you keep
                   if (store.flag('scrapbook'))
-                    // a page of kraft paper with the stubs taped in
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Stack(children: [
-                        // the paper never changes, so it's one picture too
-                        const Positioned.fill(
-                          child: StillPicture(
-                            child: Stack(fit: StackFit.expand, children: [
-                              ColoredBox(color: Color(0xFF2A2520)),
-                              TextureLayer('grain'),
-                            ]),
+                    for (var r = 0; r < (past.length + 1) ~/ 2; r++)
+                      RepaintBoundary(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(r == 0 ? 18 : 0),
+                            bottom: Radius.circular(r == (past.length + 1) ~/ 2 - 1 ? 18 : 0),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('NOTHING HERE CAN BE CHANGED · EACH ONE IS KEPT AS IT WAS',
-                                style: pixel(7, color: const Color(0xFFB9AE9C))),
-                            const SizedBox(height: 12),
-                            Wrap(spacing: 14, runSpacing: 18, children: [
-                              for (var i = 0; i < past.length; i++)
-                                _MiniStub(store: store, c: past[i], tilt: (i % 3 - 1) * 0.04),
-                            ]),
+                          child: Stack(children: [
+                            // the paper and its grain, drawn once per row and kept
+                            const Positioned.fill(
+                              child: IgnorePointer(
+                                child: Stack(fit: StackFit.expand, children: [
+                                  ColoredBox(color: Color(0xFF2A2520)),
+                                  TextureLayer('grain'),
+                                ]),
+                              ),
+                            ),
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                  14, r == 0 ? 12 : 9, 14, r == (past.length + 1) ~/ 2 - 1 ? 16 : 9),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                if (r == 0) ...[
+                                  Text('NOTHING HERE CAN BE CHANGED · EACH ONE IS KEPT AS IT WAS',
+                                      style: pixel(7, color: const Color(0xFFB9AE9C))),
+                                  const SizedBox(height: 12),
+                                ],
+                                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  for (var i = r * 2; i < r * 2 + 2 && i < past.length; i++) ...[
+                                    if (i.isOdd) const SizedBox(width: 14),
+                                    _MiniStub(store: store, c: past[i], tilt: (i % 3 - 1) * 0.04),
+                                  ],
+                                ]),
+                              ]),
+                            ),
                           ]),
                         ),
-                      ]),
-                    ),
+                      ),
                   if (!store.flag('scrapbook'))
                   for (final c in past)
                     Padding(
@@ -182,10 +196,10 @@ class _TicketsPageState extends State<TicketsPage> {
       const SizedBox(height: 30),
       PixelArt(kindArt["movie"]!, size: 140, ink: Pal.ink, accent: store.tint),
       const SizedBox(height: 16),
-      Text('No tickets yet',
+      Text('Nothing on the calendar.',
           style: ui(24, weight: FontWeight.w800, color: Colors.white)),
       const SizedBox(height: 6),
-      Text('Add one and you get a live countdown, your seats, and a stub to show at the door.',
+      Text('Add a ticket and COUNTER counts down to it, keeps your seats, and files the stub in your scrapbook after.',
           textAlign: TextAlign.center,
           style: ui(15, color: Pal.muted, height: 1.4)),
       const SizedBox(height: 20),

@@ -419,17 +419,27 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
   Duration _last = Duration.zero;
   int _lastBump = 0;
   Timer? _idle;
+  // the tilt when the game last went to sleep: only a real change wakes it,
+  // not the sensor's tiny wobble
+  Offset _sleptAt = Offset.zero;
+  // time since the ball last visibly moved, and a step budget for ~60 a second
+  double _still = 0, _acc = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _tilt = TiltScope.of(context);
-    if (!_t.isActive && _tilt.distance > 0.01) _t.start();
-    _idle?.cancel();
-    _idle = Timer(const Duration(seconds: 4), () {
-      if (_t.isActive) _t.stop();
+    if (!_t.isActive && (_tilt - _sleptAt).distance > 0.02) {
       _last = Duration.zero;
-    });
+      _still = 0;
+      _t.start();
+    }
+  }
+
+  void _sleep() {
+    if (_t.isActive) _t.stop();
+    _sleptAt = _tilt;
+    _last = Duration.zero;
   }
 
   /// A new hole: somewhere away from the ball, with a wall or two in between.
@@ -456,10 +466,22 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
   }
 
   void _step(Duration now) {
-    final dt = _last == Duration.zero ? 0.016 : ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    final dt0 = _last == Duration.zero ? 0.016 : ((now - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _last = now;
-    if (!mounted || !Perf.visible(context) || _sink.isAnimating) return;
-    var v = (_v + Offset(_tilt.dx, _tilt.dy) * 2.4 * dt) * 0.985;
+    if (!mounted || !Perf.visible(context)) {
+      _sleep();
+      return;
+    }
+    if (_sink.isAnimating) return;
+    // at most ~60 steps a second, even on a 120 Hz screen: the ball moves the
+    // same, the phone does half the work
+    _acc += dt0;
+    if (_acc < 1 / 62) return;
+    final dt = _acc.clamp(0.0, 0.05);
+    _acc = 0;
+    // tip the phone right and the ball rolls right: the card's tilt reading
+    // runs the other way round on the x axis, so it's flipped here
+    var v = (_v + Offset(-_tilt.dx, _tilt.dy) * 2.4 * dt) * 0.985;
     var b = _ball + v * dt * 3;
     var bumped = false;
     if (b.dx < 0.04 || b.dx > 0.96) {
@@ -489,6 +511,15 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
       _lastBump = now.inMilliseconds;
       buzz('tick');
     }
+    // only redraw when the ball has visibly moved; resting against a wall or
+    // sitting still costs nothing, and after a moment of stillness the game sleeps
+    if ((b - _ball).distance < 0.0008) {
+      _v = v;
+      _still += dt;
+      if (_still > 1.5) _sleep();
+      return;
+    }
+    _still = 0;
     setState(() {
       _ball = b;
       _v = v;
@@ -526,7 +557,8 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final on = widget.store.flag('tilt') && widget.store.flag('motion');
     final ink = widget.ink;
-    return LayoutBuilder(builder: (context, box) {
+    // its own layer: a moving ball never redraws the card's surface under it
+    return RepaintBoundary(child: LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth, h = box.maxHeight;
       return AnimatedBuilder(
         animation: Listenable.merge([_sink, _pop]),
@@ -617,7 +649,7 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
           ]);
         },
       );
-    });
+    }));
   }
 }
 
@@ -682,30 +714,36 @@ class _MemberCardHolderState extends State<MemberCardHolder> {
         buzz('click');
         setState(() => _back = !_back);
       },
-      child: TiltCard(
-        enabled: tilt,
-        card: item,
-        radius: 21,
-        edge: item.main,
-        depth: 8,
-        // drawing on the scratchpad shouldn't turn the card
-        drag: !scratching,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: _back ? math.pi : 0),
-          duration: const Duration(milliseconds: 560),
-          curve: Curves.easeInOutCubic,
-          // it lifts off the table a little as it turns, then settles
-          builder: (context, v, _) => Transform(
+      // the whole card turns over, its side and shine with it, like the
+      // cards in the wallet: one object, not a face spinning on a base
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: _back ? math.pi : 0),
+        duration: const Duration(milliseconds: 560),
+        curve: Curves.easeInOutCubic,
+        builder: (context, v, _) {
+          // past edge-on it's the back coming round, upright again
+          final a = v > math.pi / 2 ? v - math.pi : v;
+          // it lifts off the table a little as it turns, then settles; at
+          // rest there's no turn at all, so the tilt's depth isn't doubled
+          final lift = 1 + 0.06 * math.sin(v);
+          return Transform(
             alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0014)
-              ..multiply(Matrix4.diagonal3Values(1 + 0.06 * math.sin(v), 1 + 0.06 * math.sin(v), 1))
-              ..rotateY(v),
-            child: v > math.pi / 2
-                ? Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()..rotateY(math.pi),
-                    child: AspectRatio(
+            transform: a.abs() < 0.0001
+                ? Matrix4.identity()
+                : (Matrix4.identity()
+                  ..setEntry(3, 2, 0.0014)
+                  ..multiply(Matrix4.diagonal3Values(lift, lift, 1))
+                  ..rotateY(a)),
+            child: TiltCard(
+              enabled: tilt,
+              card: item,
+              radius: 21,
+              edge: item.main,
+              depth: 8,
+              // drawing on the scratchpad shouldn't turn the card
+              drag: !scratching,
+              child: v > math.pi / 2
+                  ? AspectRatio(
                       aspectRatio: 1.586,
                       child: MemberBack(
                         store: s,
@@ -715,11 +753,11 @@ class _MemberCardHolderState extends State<MemberCardHolder> {
                               s.put('memberLook', l);
                             },
                       ),
-                    ),
-                  )
-                : widget.front,
-          ),
-        ),
+                    )
+                  : widget.front,
+            ),
+          );
+        },
       ),
     ));
   }

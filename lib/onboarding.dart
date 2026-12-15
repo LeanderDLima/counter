@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'pixel.dart';
+import 'backup.dart' show runRestore;
 import 'settings.dart' show SignatureControls;
 import 'store.dart';
 import 'theme.dart';
@@ -37,6 +38,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   String _pattern = 'dots';
   Set<int> _sig = {};
   bool _morph = false;
+  // normal colour, or 1-bit black and white (chosen before the colour)
+  bool _oneBit = false;
   int _brush = 1;
   String _sigStyle = 'pixel';
   int _sigColor = 0;
@@ -70,17 +73,29 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  // the short path: title, question, the deal, your name, your colour, your signature, your card
-  static const _shown = 5;
-  void _back() => _go(_step == _last ? 6 : _step == 5 ? 3 : _step - 1);
+  // the short path: title, question, the deal, your name, normal or 1-bit,
+  // your colour (not for 1-bit), your signature, your card.
+  // Step 8 is the look choice, numbered last so the others keep their numbers.
+  static const _look = 8;
+  static const _shown = 6;
+  void _back() => _go(switch (_step) {
+        _last => 6,
+        6 => _oneBit ? _look : 5,
+        5 => _look,
+        _look => 3,
+        _ => _step - 1,
+      });
 
-  /// Where you are in the short path (steps 4, the avatar, is skipped).
-  int get _idx => const {5: 4, 6: 5, 7: 5}[_step] ?? _step;
+  /// Where you are in the short path (step 4, the avatar, is skipped).
+  int get _idx => const {_look: 4, 5: 5, 6: 6, 7: 6}[_step] ?? _step;
+
+  /// Anything between the title and the printed card: shows SKIP and progress.
+  bool get _midway => _step > 0 && _step != _last;
 
   void _go(int s) {
     FocusScope.of(context).unfocus();
     buzz('tick');
-    setState(() => _step = s < 0 ? 0 : (s > _last ? _last : s));
+    setState(() => _step = s < 0 ? 0 : (s > _look ? _look : s));
     if (_step == _last) {
       _print.forward(from: 0);
     }
@@ -100,10 +115,22 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       sigColor: _sigColor,
       sigStyle: _sigStyle,
     );
+    // 1-bit: the app opens straight into it; Settings > Look switches back
+    await widget.store.put('ultra', _oneBit);
     setState(() => _morph = true);
     // long enough to watch the card sharpen from 8-bit into the real thing
-    await Future<void>.delayed(const Duration(milliseconds: 2600));
+    // (1-bit gets a moment longer to read its terminal welcome)
+    await Future<void>.delayed(Duration(milliseconds: _oneBit ? 3600 : 2800));
     if (mounted) widget.onDone(addFirst);
+  }
+
+  /// Restoring brings back your cards, member card and settings, so there's
+  /// nothing left to set up: straight into the app.
+  Future<void> _restore() async {
+    buzz('tick');
+    await runRestore(context, widget.store);
+    if (!mounted || widget.store.all.isEmpty) return;
+    widget.onDone(false);
   }
 
   static const _ink = Color(0xFFECE8DF);
@@ -113,7 +140,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   TextStyle t(double size, {Color? color}) => mono(size, color: color ?? _ink);
 
   MemberProfile get _profile => MemberProfile(
-        color: _c,
+        // 1-bit prints its card in plain ink, no colour
+        color: _oneBit ? _ink : _c,
         name: _name.text,
         signature: _sig,
         since: DateTime.now(),
@@ -134,13 +162,19 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       },
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: Stack(children: [
+        // a tap on anything that isn't a button finishes the typing at once,
+        // so a second run through (or an impatient first) never waits
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => _hurry.value++,
+          child: Stack(children: [
           // the modern bloom that takes over during the morph
           Positioned.fill(
             child: AnimatedOpacity(
-              opacity: _morph ? 1 : 0,
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeOut,
+              // 1-bit stays black: no colour blooms in behind it
+              opacity: _morph && !_oneBit ? 1 : 0,
+              duration: const Duration(milliseconds: 1800),
+              curve: Curves.easeInOutCubic,
               child: AnimatedBuilder(
                 animation: _bloom,
                 builder: (context, _) {
@@ -163,7 +197,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           Positioned.fill(
             child: AnimatedOpacity(
               opacity: _morph ? 0 : 1,
-              duration: const Duration(milliseconds: 600),
+              duration: const Duration(milliseconds: 1200),
+              curve: Curves.easeInOutCubic,
               child: IgnorePointer(
                 child: Stack(children: const [
                   Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _Dots()))),
@@ -196,10 +231,11 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                       child: KeyedSubtree(key: ValueKey(_step), child: _body()),
                     ),
                   ),
-                  if (_step > 0 && _step < _last)
+                  if (_midway)
                     AnimatedOpacity(
                       opacity: _morph ? 0 : 1,
                       duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeOutCubic,
                       child: _progress(),
                     ),
                 ],
@@ -207,6 +243,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             ),
           ),
         ]),
+        ),
       ),
     );
   }
@@ -219,7 +256,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       const SizedBox(width: 10),
       Text('${two(_now.hour)}:${two(_now.minute)}', style: t(22, color: Pal.muted)),
       const Spacer(),
-      if (_step > 0 && _step < _last)
+      if (_midway)
         GestureDetector(
           onTap: () => _go(_last),
           child: Padding(
@@ -250,6 +287,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               (i) => Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
                   height: 8,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   color: i < _idx ? _c : _edge,
@@ -320,6 +358,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         return _colour();
       case 6:
         return _sign();
+      case _look:
+        return _lookStep();
       default:
         return _card();
     }
@@ -386,7 +426,21 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       ),
       const SizedBox(height: 16),
       _Blink(delay: 4000, child: _button('PRESS START', () => _go(1))),
-      const SizedBox(height: 10),
+      const SizedBox(height: 4),
+      // a new phone, or after a full reset: bring everything back, no intro
+      _Blink(
+        delay: 4000,
+        blink: false,
+        child: Center(
+          child: GestureDetector(
+            onTap: _restore,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Text('HAVE A BACKUP? RESTORE IT', style: pixel(9, color: Pal.muted)),
+            ),
+          ),
+        ),
+      ),
       Center(child: Text('FREE · OPEN SOURCE · NO INTERNET', style: pixel(8, color: Pal.faint))),
       const SizedBox(height: 6),
     ]);
@@ -478,12 +532,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             cursorColor: _c,
             decoration: _input('NAME'),
           ),
-          const SizedBox(height: 10),
-          Text('PICTURE, BIRTHDAY AND MORE: SETTINGS > EDIT MEMBER CARD. COLOUR: YOUR ACCENT IN SETTINGS > LOOK.',
-              style: t(20, color: alpha(_c, 0.6))),
         ]),
       ),
-      _button(_name.text.trim().isEmpty ? 'SKIP NAME' : 'NEXT: YOUR COLOUR', () => _go(5)),
+      _button(_name.text.trim().isEmpty ? 'SKIP NAME' : 'NEXT', () => _go(_look)),
     ]);
   }
 
@@ -508,7 +559,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                     setState(() => _avatar = i);
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: _avatar == i ? _c : Colors.black,
@@ -546,7 +598,8 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                     setState(() => _pattern = p);
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     decoration: BoxDecoration(
                       color: _pattern == p ? _c : alpha(_c, 0.14),
                       border: Border.all(color: _c, width: _pattern == p ? 3 : 1),
@@ -577,6 +630,80 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         ]),
       ),
       _button('NEXT', () => _go(5)),
+    ]);
+  }
+
+  // ---------- 8: normal or 1-bit ----------
+  Widget _lookStep() {
+    Widget option(bool oneBit, String title, String line, Widget swatch) {
+      final on = _oneBit == oneBit;
+      return GestureDetector(
+        onTap: () {
+          buzz('tick');
+          setState(() => _oneBit = oneBit);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _tile,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: on ? _ink : _edge, width: on ? 2 : 1),
+          ),
+          child: Row(children: [
+            SizedBox(width: 92, height: 58, child: swatch),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: t(30, color: Pal.ink)),
+                Text(line, style: t(20, color: alpha(_ink, 0.6))),
+              ]),
+            ),
+            Text(on ? '[X]' : '[ ]', style: t(26, color: on ? _ink : alpha(_ink, 0.4))),
+          ]),
+        ),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(children: [
+          _tag('M-02', 'HOW SHOULD IT LOOK?'),
+          const SizedBox(height: 14),
+          TypeText('PICK ONE.', style: t(48, color: Pal.ink), delay: 80),
+          const SizedBox(height: 18),
+          option(
+            false,
+            'NORMAL',
+            'COLOUR, DEPTH, CARDS YOU CAN TILT.',
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                gradient: LinearGradient(colors: [_c, partnerOf(_c)]),
+              ),
+            ),
+          ),
+          option(
+            true,
+            '1-BIT',
+            'BLACK AND WHITE. JUST YOUR CARDS AND CODES.',
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _ink, width: 2),
+              ),
+              child: Center(child: Text('C', style: t(30))),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text('YOU CAN SWITCH ANY TIME IN SETTINGS > LOOK.', style: t(20, color: alpha(_ink, 0.5))),
+        ]),
+      ),
+      // 1-bit has no colour to pick, so it goes straight to the signature
+      _button(_oneBit ? 'NEXT: SIGN IT' : 'NEXT: YOUR COLOUR', () => _go(_oneBit ? 6 : 5)),
     ]);
   }
 
@@ -708,6 +835,24 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     ]);
   }
 
+  /// 1-bit's own welcome: no colour, no bloom, a few lines typed into the
+  /// terminal while the printed card fades away beneath them.
+  Widget _terminalWelcome() {
+    const lines = [
+      '> WELCOME TO COUNTER.',
+      '> MODE: 1-BIT',
+      '> NO COLOUR. NO FRILLS.',
+      '> READY.',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < lines.length; i++)
+          TypeText(lines[i], style: t(34, color: i == lines.length - 1 ? _ink : alpha(_ink, 0.7)), delay: 200 + i * 650),
+      ]),
+    );
+  }
+
   // ---------- 7: the card ----------
   Widget _card() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -717,44 +862,71 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         child: _tag('M-06', 'CARD ISSUED'),
       ),
       const SizedBox(height: 14),
-      AnimatedSwitcher(
+      // the welcome slides in above, gently pushing the card down rather than
+      // swapping it for a new one
+      AnimatedSize(
         duration: const Duration(milliseconds: 900),
-        switchInCurve: Curves.easeOutBack,
-        transitionBuilder: (child, a) => FadeTransition(
-          opacity: a,
-          child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: child),
-        ),
-        child: _morph
-            ? KeyedSubtree(
-                key: const ValueKey('modern'),
-                child: Column(children: [
-                  Text('Welcome in.',
-                      style: ui(40, weight: FontWeight.w800, color: Colors.white, spacing: -1.2)),
-                  const SizedBox(height: 16),
-                  Depixel(child: MemberCard(p: _profile)),
-                ]),
-              )
-            : KeyedSubtree(
-                key: const ValueKey('retro'),
-                child: AnimatedBuilder(
-                  animation: _print,
-                  builder: (context, child) {
-                    final v = Curves.easeOutCubic.transform(_print.value);
-                    return Column(children: [
-                      Container(height: 6, color: _c), // the printer slot
-                      ClipRect(
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          heightFactor: v,
-                          child: child,
-                        ),
-                      ),
-                    ]);
-                  },
-                  child: MemberCard(p: _profile, retro: true),
+        curve: Curves.easeInOutCubic,
+        alignment: Alignment.topCenter,
+        child: _morph && _oneBit
+            ? _terminalWelcome()
+            : _morph
+            ? TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 1000),
+                curve: Curves.easeInOutCubic,
+                builder: (context, v, child) => Opacity(
+                  opacity: v,
+                  child: Transform.translate(offset: Offset(0, 10 * (1 - v)), child: child),
                 ),
-              ),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text('Welcome in.',
+                      textAlign: TextAlign.center,
+                      style: ui(40, weight: FontWeight.w800, color: Colors.white, spacing: -1.2)),
+                ),
+              )
+            : const SizedBox(width: double.infinity),
       ),
+      // the printed card and the real one sit in the same place: one slowly
+      // fades out as the other sharpens in over it, so it reads as one card
+      Stack(children: [
+        AnimatedOpacity(
+          opacity: _morph ? 0 : 1,
+          duration: const Duration(milliseconds: 1100),
+          curve: Curves.easeInOutCubic,
+          child: AnimatedBuilder(
+            animation: _print,
+            builder: (context, child) {
+              final v = Curves.easeOutCubic.transform(_print.value);
+              return Column(children: [
+                Container(height: 6, color: _c), // the printer slot
+                ClipRect(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: v,
+                    child: child,
+                  ),
+                ),
+              ]);
+            },
+            child: MemberCard(p: _profile, retro: true),
+          ),
+        ),
+        if (_morph && !_oneBit)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 6,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 1100),
+              curve: Curves.easeInOutCubic,
+              builder: (context, v, child) => Opacity(opacity: v, child: child),
+              child: Depixel(child: MemberCard(p: _profile)),
+            ),
+          ),
+      ]),
       const Spacer(),
       AnimatedOpacity(
         opacity: _morph ? 0 : 1,
@@ -775,6 +947,9 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
   }
 }
 
+/// Bumped by a tap: every typing line finishes and every delayed button shows.
+final _hurry = ValueNotifier<int>(0);
+
 /// Types text out character by character, with a block cursor.
 class TypeText extends StatefulWidget {
   const TypeText(this.text,
@@ -793,25 +968,38 @@ class TypeText extends StatefulWidget {
 class _TypeTextState extends State<TypeText> {
   int _n = 0;
   Timer? _t;
+  bool _done = false;
+
+  void _finishNow() {
+    if (_done || !mounted) return;
+    _done = true;
+    _t?.cancel();
+    setState(() => _n = widget.text.length);
+  }
 
   @override
   void initState() {
     super.initState();
+    _hurry.addListener(_finishNow);
     Future<void>.delayed(Duration(milliseconds: widget.delay), () {
-      if (!mounted) return;
+      if (!mounted || _done) return;
       _t = Timer.periodic(Duration(milliseconds: widget.speed), (t) {
         if (!mounted) {
           t.cancel();
           return;
         }
         setState(() => _n++);
-        if (_n >= widget.text.length) t.cancel();
+        if (_n >= widget.text.length) {
+          _done = true;
+          t.cancel();
+        }
       });
     });
   }
 
   @override
   void dispose() {
+    _hurry.removeListener(_finishNow);
     _t?.cancel();
     super.dispose();
   }
@@ -842,12 +1030,21 @@ class _Blink extends StatefulWidget {
 
 class _BlinkState extends State<_Blink> {
   double _o = 0;
+  bool _shown = false;
+
+  void _showNow() {
+    if (_shown || !mounted) return;
+    _shown = true;
+    setState(() => _o = 1);
+  }
 
   @override
   void initState() {
     super.initState();
+    _hurry.addListener(_showNow);
     Future<void>.delayed(Duration(milliseconds: widget.delay), () async {
-      if (!mounted) return;
+      if (!mounted || _shown) return;
+      _shown = true;
       setState(() => _o = 1);
       if (!widget.blink) return;
       for (var i = 0; i < 2; i++) {
@@ -862,10 +1059,17 @@ class _BlinkState extends State<_Blink> {
   }
 
   @override
+  void dispose() {
+    _hurry.removeListener(_showNow);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedOpacity(
       opacity: _o,
-      duration: const Duration(milliseconds: 120),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
       child: IgnorePointer(ignoring: _o == 0, child: widget.child),
     );
   }

@@ -138,7 +138,116 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
-  void _flip() => setState(() => _flipped = !_flipped);
+  /// R-01: this card's own reminders, just above its files. Only on cards
+  /// that have a date to be reminded about.
+  List<Widget> _remindPanel(CardItem c) {
+    final dated = switch (c.type) {
+      'ticket' => c.date('when') != null,
+      'points' || 'gift' => c.date('expiry') != null,
+      'member' => c.date('renews') != null,
+      'id' => c.date('due') != null || c.date('idExpiry') != null,
+      _ => false,
+    };
+    if (!dated) return const [];
+    final mode = c.data['remind']; // null = usual, 'off', or its own days
+    final usual = store.number('remindDays');
+    final label = mode == 'off'
+        ? 'OFF'
+        : mode is int
+            ? (mode == 1 ? '1 DAY BEFORE' : '$mode DAYS BEFORE')
+            : c.type == 'ticket'
+                ? 'ON'
+                : 'USUAL · $usual ${usual == 1 ? 'DAY' : 'DAYS'}';
+    // tap to step through: usual, off, then its own lead times (tickets: on or off)
+    void next() {
+      buzz('tick');
+      const steps = <Object?>[null, 'off', 1, 3, 7, 14, 30];
+      final cur = steps.indexWhere((x) => x == mode);
+      final nx = c.type == 'ticket' ? (mode == 'off' ? null : 'off') : steps[(cur + 1) % steps.length];
+      store.update(c, (x) {
+        if (nx == null) {
+          x.data.remove('remind');
+        } else {
+          x.data['remind'] = nx;
+        }
+      });
+    }
+
+    final soon = Reminders.i.upcoming.where((r) => r.card == c.id).firstOrNull;
+    final note = c.s('remindNote');
+    final line = !store.flag('reminders')
+        ? '> REMINDERS ARE OFF IN SETTINGS > NOTIFICATIONS.'
+        : mode == 'off'
+            ? '> NOTHING ABOUT THIS CARD.'
+            : soon != null
+                ? '> NEXT: ${dateLabel(soon.when).toUpperCase()} · ${clockLabel(soon.when)}'
+                : '> NOTHING SCHEDULED YET.';
+    return [
+      const SizedBox(height: 12),
+      Panel(
+        tag: 'R-01',
+        title: 'REMINDERS',
+        trailing: GestureDetector(onTap: next, child: Tag(label, color: store.tint)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(line, style: mono(17, color: Pal.muted)),
+          if (mode != 'off') ...[
+            const SizedBox(height: 10),
+            // your own words, added to this card's reminders
+            GestureDetector(
+              onTap: () async {
+                final v = await textDialog(context, 'REMINDER NOTE', 'Bring the receipt', initial: note);
+                if (v == null) return;
+                store.update(c, (x) {
+                  if (v.trim().isEmpty) {
+                    x.data.remove('remindNote');
+                  } else {
+                    x.data['remindNote'] = v.trim();
+                  }
+                });
+              },
+              child: Text(note.isEmpty ? '+ Add a note to the reminder' : '“$note”',
+                  style: ui(15, color: note.isEmpty ? store.tint : Colors.white)),
+            ),
+          ],
+        ]),
+      ),
+    ];
+  }
+
+  /// The flip's own turn. At rest (either face up) it's no transform at all,
+  /// so it never adds a second perspective on top of the tilt's, which made a
+  /// tilted card swell off the screen.
+  Matrix4 _turn(double v) {
+    final a = v > math.pi / 2 ? v - math.pi : v;
+    if (a.abs() < 0.0001) return Matrix4.identity();
+    return Matrix4.identity()
+      ..setEntry(3, 2, 0.0014)
+      ..rotateY(a);
+  }
+
+  void _flip() {
+    setState(() => _flipped = !_flipped);
+    if (!store.flag('hintFlipDone')) store.put('hintFlipDone', true);
+  }
+
+  // your first card's page carries two quiet hints, guidance rather than
+  // decoration; each fades once you've done it, and both stop after a few visits
+  bool _hinting = false;
+  bool get _flipHint => _hinting && !store.flag('hintFlipDone');
+  bool get _codeHint => _hinting && !store.flag('hintCodeDone');
+
+  Widget _hint(String text, bool show) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 500),
+        transitionBuilder: (child, a) =>
+            FadeTransition(opacity: a, child: SizeTransition(sizeFactor: a, child: child)),
+        child: show
+            ? Padding(
+                key: ValueKey(text),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(text, textAlign: TextAlign.center, style: pixel(9, color: Pal.muted)),
+              )
+            : const SizedBox(width: double.infinity),
+      );
   bool _dimmed = false;
   Timer? _tick;
 
@@ -148,6 +257,10 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     final c = store.byId(widget.cardId);
+    if (store.opt('hintCard') == widget.cardId && store.number('hintVisits') < 5) {
+      _hinting = true;
+      store.put('hintVisits', store.number('hintVisits') + 1);
+    }
     _dimmed = c != null &&
         c.type == 'ticket' &&
         ShowTimes(c).stage(DateTime.now()) == 2;
@@ -310,17 +423,15 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                           alignment: Alignment.center,
                           // past edge-on it's the back coming round: the same turn, but the
                           // card itself is upright again, so tilting works as normal
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.0014)
-                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          transform: _turn(v),
                           child: TiltCard(
                             // a fresh card after an edit, not the old one's cached layers
                             key: ValueKey('look-${_lookSig(c)}'),
                             enabled: store.flag('tilt') && store.flag('motion'),
                             card: c,
                             radius: cornerOf(c, 26),
-                            // the side goes black for the back, as it turns edge-on
-                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            // it's one card: the side is its own colour from both faces
+                            edge: c.main,
                             depth: 6,
                             clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                             child: v > math.pi / 2
@@ -331,7 +442,13 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                                         maintainAnimation: true,
                                         maintainState: true,
                                         child: _stub(c)),
-                                    Positioned.fill(child: _back(c, fill: true)),
+                                    // the back keeps the ticket's shape: rounded corners and notches
+                                    Positioned.fill(
+                                      child: ClipPath(
+                                        clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
+                                        child: _back(c, fill: true),
+                                      ),
+                                    ),
                                   ])
                                 : _stub(c),
                           ),
@@ -353,23 +470,24 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                           alignment: Alignment.center,
                           // past edge-on it's the back coming round: the same turn, but the
                           // card itself is upright again, so tilting works as normal
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.0014)
-                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          transform: _turn(v),
                           child: TiltCard(
                             // a fresh card after an edit, not the old one's cached layers
                             key: ValueKey('look-${_lookSig(c)}'),
                             enabled: store.flag('tilt') && store.flag('motion'),
                             card: c,
                             radius: cornerOf(c, 16),
-                            // the side goes black for the back, as it turns edge-on
-                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            // it's one card: the side is its own colour from both faces
+                            edge: c.main,
                             child: v > math.pi / 2 ? _back(c) : _face(c, t),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    // room for the card to tilt towards you without running into the code
+                    SizedBox(height: _flipHint ? 16 : 26),
+                    _hint('IT HAS A BACK · DOUBLE-TAP', _flipHint),
+                    if (_flipHint) const SizedBox(height: 6),
                     _tapFull(c, BarcodeView(
                       code: c.code,
                       format: c.format,
@@ -382,19 +500,35 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                       paper: codePaperOf(c),
                       onNumberTap: () => showCashierNumber(context, c.code, codeInkOf(c), codePaperOf(c)),
                     )),
+                    _hint('TAP THE CODE FOR THE CASHIER', _codeHint),
                     FieldsPanel(store: store, card: c, onlyBig: true),
+                  ],
+                  // a ticket is tall, and tilted towards you it grows at the bottom,
+                  // so it gets room before the buttons
+                  if (c.type == 'ticket') ...[
+                    const SizedBox(height: 22),
+                    _hint('TAP THE CODE FOR THE CASHIER', _codeHint),
+                    _hint('IT HAS A BACK · DOUBLE-TAP', _flipHint),
                   ],
                   if (alert != null) ...[
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: alpha(Pal.warn, 0.1),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: alpha(Pal.warn, 0.4)),
+                    // the most useful line on the page (renews soon, expiring, due),
+                    // so it reads first after the code: a solid strip, bigger type
+                    // (rounded by clipping: a one-sided border can't carry a radius itself)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        decoration: BoxDecoration(
+                          color: alpha(Pal.warn, 0.16),
+                          border: const Border(left: BorderSide(color: Pal.warn, width: 4)),
+                        ),
+                        child: Row(children: [
+                          Container(width: 8, height: 8, color: Pal.warn),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(alert, style: pixel(14, color: Pal.warn))),
+                        ]),
                       ),
-                      child: Text('⚠ $alert', style: pixel(11, color: Pal.warn)),
                     ),
                   ],
                   const SizedBox(height: 12),
@@ -451,6 +585,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         title: 'NOTE',
                         child: Text(c.note, style: ui(16, height: 1.4))),
                   ],
+                  ..._remindPanel(c),
                   const SizedBox(height: 12),
                   FilesPanel(store: store, card: c),
                   if (store.flag('raw')) ...[
@@ -507,75 +642,63 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       ]),
     );
 
-    // cards: a few numbers printed small on the right, like the issuer's
-    // lines on the back of a real card
-    Widget cardStats() {
-      final times = c.log.map(DateTime.fromMillisecondsSinceEpoch).toList()..sort();
-      String? every;
-      if (times.length >= 3) {
-        final days = times.last.difference(times.first).inHours / 24 / (times.length - 1);
-        every = days < 1.5 ? 'MOST DAYS' : 'EVERY ~${days.round()} DAYS';
-      }
-      String? busiest;
-      if (times.length >= 4) {
-        final byDay = List<int>.filled(7, 0);
-        for (final t in times) {
-          byDay[t.weekday - 1]++;
-        }
-        var top = 0;
-        for (var i = 1; i < 7; i++) {
-          if (byDay[i] > byDay[top]) top = i;
-        }
-        busiest = 'MOSTLY ${daysShort[top]}S';
-      }
-      final wallet = store.cards.where((x) => x.type != 'ticket').toList()..sort((a, b) => b.uses.compareTo(a.uses));
-      final rank = wallet.indexWhere((x) => x.id == c.id) + 1;
-      final lines = [
-        'SHOWN ${c.uses}×',
-        if (every != null) every,
-        if (busiest != null) busiest,
-        if (rank > 0 && wallet.length > 1 && c.uses > 0) 'Nº $rank OF ${wallet.length} CARDS',
-        'ISSUED ${monthsShort[made.month - 1].toUpperCase()} ${made.year}',
-      ];
-      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        for (final l in lines)
-          Text(l, maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
-      ]);
+    // cards: the issuer's line under the number, in small print: how often
+    // it comes out and when it last did
+    final times = c.log.map(DateTime.fromMillisecondsSinceEpoch).toList()..sort();
+    String? every;
+    if (times.length >= 3) {
+      final days = times.last.difference(times.first).inHours / 24 / (times.length - 1);
+      every = days < 1.5 ? 'MOST DAYS' : 'EVERY ~${days.round()} DAYS';
     }
+    final statsLine = [
+      'SHOWN ${c.uses}×',
+      if (every != null) every,
+      if (times.isNotEmpty) 'LAST ${times.last.day} ${monthsShort[times.last.month - 1].toUpperCase()}',
+    ].join(' · ');
 
-    // cards: COUNTER and your name pressed into the plastic, like the
-    // cardholder name on a real card: no ink, just light and shadow
-    Widget engraved() {
-      final face = alpha(Colors.white, 0.16);
-      const shadows = [
-        Shadow(color: Color(0x99000000), offset: Offset(0, -0.9)),
-        Shadow(color: Color(0x40FFFFFF), offset: Offset(0, 0.9)),
-      ];
+    // what this kind of card is for, said the way its back would say it:
+    // a points card's balance, a gift card's remaining, a membership's plan
+    final kindNow = summaryOf(c);
+    final kindLine = kindNow.isEmpty
+        ? ''
+        : '${const {'points': 'BALANCE', 'stamps': 'STAMPS', 'member': 'MEMBERSHIP', 'gift': 'REMAINING', 'id': 'ACCESS'}[c.type] ?? 'STATUS'} · $kindNow'
+            .toUpperCase();
+
+    // VALID THRU, only when the card really has a date it runs out
+    final thru = c.date('renews') ?? c.date('expiry') ?? c.date('idExpiry') ?? c.date('stampsExpire');
+
+    // the box beside the signature where a real card prints its CVV: here,
+    // how many times it's come out this month, as three digits
+    final now = DateTime.now();
+    final monthUses = times.where((t) => t.year == now.year && t.month == now.month).length;
+    final cvv = monthUses.clamp(0, 999).toString().padLeft(3, '0');
+
+    // cards: your name embossed like the cardholder name on a real card,
+    // raised out of the plastic: lit along the top, shadowed underneath
+    Widget embossed() {
       final who = store.memberName.trim().toUpperCase();
-      return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          const CustomPaint(size: Size(11, 11), painter: _EngravedC()),
-          const SizedBox(width: 5),
-          Text('COUNTER', style: pixel(8, color: face).copyWith(shadows: shadows, letterSpacing: 2)),
-        ]),
-        if (who.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(who, maxLines: 1, style: mono(19, color: face).copyWith(shadows: shadows, letterSpacing: 1.5)),
-        ],
-      ]);
+      if (who.isEmpty) return const SizedBox.shrink();
+      return Text(who,
+          maxLines: 1,
+          overflow: TextOverflow.fade,
+          softWrap: false,
+          style: mono(20, color: alpha(Colors.white, 0.82)).copyWith(letterSpacing: 2.6, shadows: const [
+            Shadow(color: Color(0xB3000000), offset: Offset(0.6, 1.3)),
+            Shadow(color: Color(0x66FFFFFF), offset: Offset(-0.4, -0.7)),
+          ]));
     }
 
-    // cards: the last few times it came out, like the bottom of a receipt
-    Widget visits() {
-      final last = c.log.reversed.take(3).map(DateTime.fromMillisecondsSinceEpoch).toList();
-      return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(last.isEmpty ? 'NOT SHOWN YET' : 'LAST SHOWN', style: pixel(6, color: white)),
-        const SizedBox(height: 3),
-        for (final d in last)
-          Text('${daysShort[d.weekday - 1].toUpperCase()} ${d.day} ${monthsShort[d.month - 1].toUpperCase()}  ${clockLabel(d)}',
-              maxLines: 1, style: mono(14, color: Colors.white, height: 1.05)),
-        if (last.isEmpty)
-          Text('SINCE ${monthsShort[made.month - 1].toUpperCase()} ${made.year}', style: mono(14, color: Colors.white)),
+    // COUNTER's mark, small in the corner like an issuer's, pressed in
+    Widget wordmark() {
+      final face = alpha(Colors.white, 0.3);
+      const shadows = [
+        Shadow(color: Color(0x99000000), offset: Offset(0, -0.8)),
+        Shadow(color: Color(0x33FFFFFF), offset: Offset(0, 0.8)),
+      ];
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        const CustomPaint(size: Size(9, 9), painter: _EngravedC()),
+        const SizedBox(width: 4),
+        Text('COUNTER', style: pixel(6, color: face).copyWith(shadows: shadows, letterSpacing: 1.6)),
       ]);
     }
 
@@ -868,6 +991,134 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               ),
             ),
           ),
+          // a card's back, laid out like a real one: stripe, signature strip with
+          // its little code box and hologram, the number and the code, the
+          // sticker and your name, the fine print last
+          if (!ticket)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 50, 16, 9),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Container(
+                      height: 28,
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
+                      child: CustomPaint(
+                        painter: _SigStripes(alpha(c.main, 0.22)),
+                        child: Stack(children: [
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            child: Text('AUTHORISED SIGNATURE', style: pixel(4, color: alpha(const Color(0xFF1B2A6B), 0.45))),
+                          ),
+                          if (store.signature.isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: CustomPaint(
+                                size: const Size(84, 24),
+                                painter: SignaturePainter(store.signature,
+                                    color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
+                                    style: store.sigStyle),
+                              ),
+                            ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 34,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFFFFF),
+                      borderRadius: BorderRadius.horizontal(right: Radius.circular(3)),
+                    ),
+                    child: Text(cvv, style: mono(14, color: const Color(0xFF1B2A6B))),
+                  ),
+                  const SizedBox(width: 8),
+                  // COUNTER's own hologram: the pixel C, shifting colour as you tilt
+                  Builder(builder: (context) {
+                    final t = TiltScope.of(context);
+                    return CustomPaint(size: const Size(22, 22), painter: _HoloC(t.dx * 2.2 + t.dy * 1.4));
+                  }),
+                ]),
+                const SizedBox(height: 9),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      number,
+                      const SizedBox(height: 3),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(statsLine, maxLines: 1, style: pixel(6, color: alpha(Colors.white, 0.6))),
+                      ),
+                      if (kindLine.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(kindLine, maxLines: 1, style: pixel(6, color: Colors.white)),
+                        ),
+                      ],
+                    ]),
+                  ),
+                  if (c.code.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    // the code itself, small, like the barcode on the back of a real
+                    // loyalty card; tap it for the full screen
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                      GestureDetector(
+                        onTap: () {
+                          buzz('tick');
+                          openFullCode(context, store, c);
+                        },
+                        child: SizedBox(
+                          width: isSquare(c.format) ? 42 : 104,
+                          height: 42,
+                          child: MiniCode(code: c.code, format: c.format, ink: codeInkOf(c), paper: codePaperOf(c)),
+                        ),
+                      ),
+                      if (thru != null) ...[
+                        const SizedBox(height: 4),
+                        Text('VALID THRU ${two(thru.month)}/${two(thru.year % 100)}',
+                            style: pixel(6, color: alpha(Colors.white, 0.75))),
+                      ],
+                    ]),
+                  ],
+                ]),
+                const Spacer(),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Transform.translate(offset: const Offset(-6, 0), child: punches()),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomRight,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                        wordmark(),
+                        const SizedBox(height: 6),
+                        embossed(),
+                      ]),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 7),
+                // the fine print, last, as on a real card; your own back text takes its place
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                      text.isNotEmpty
+                          ? text.toUpperCase()
+                          : 'IF FOUND, IT\'S ALREADY BACK ON YOUR PHONE · NO SERVERS WERE HARMED · ISSUED ${monthsShort[made.month - 1].toUpperCase()} ${made.year}',
+                      maxLines: 1,
+                      style: pixel(5, color: alpha(Colors.white, 0.45))),
+                ),
+              ]),
+            )
+          else ...[
           // the small print, in COUNTER's voice
           Positioned(
             left: 16,
@@ -877,7 +1128,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                  'THIS CARD HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED · VALID WHEREVER IT SCANS',
+                  'THIS TICKET HAS NEVER LEFT YOUR PHONE · NO SERVERS WERE HARMED',
                   maxLines: 1,
                   style: pixel(5, color: alpha(Colors.white, 0.4))),
             ),
@@ -885,82 +1136,28 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 62, 16, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (ticket)
-                number
-              else
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: number),
-                  const SizedBox(width: 10),
-                  cardStats(),
-                ]),
+              number,
               const SizedBox(height: 4),
-              if (ticket && getIn.isNotEmpty)
+              if (getIn.isNotEmpty)
                 Text(getIn, maxLines: 2, overflow: TextOverflow.ellipsis, style: pixel(7, color: white, height: 1.5)),
-              if (ticket) ...[
-                const SizedBox(height: 8),
-                // the small print of a real ticket: its number of the year, how
-                // early you booked, how often you looked at it
-                Text(
-                    [
-                      ticketFinePrint(store, c),
-                      if (c.date('when') != null)
-                        'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
-                    ].where((x) => x.isNotEmpty).join(' · '),
-                    maxLines: 2,
-                    style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
-              ]
-
-              else if (!ticket && text.isNotEmpty)
-                Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, weight: FontWeight.w600, color: white)),
-              if (!ticket) ...[
-                const Spacer(),
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Transform.translate(offset: const Offset(-6, 0), child: punches()),
-                  const Spacer(),
-                  engraved(),
-                ]),
-              ],
+              const SizedBox(height: 8),
+              // the small print of a real ticket: its number of the year, how
+              // early you booked, how often you looked at it
+              Text(
+                  [
+                    ticketFinePrint(store, c),
+                    if (c.date('when') != null)
+                      'BOOKED ${c.date('when')!.difference(made).inDays.clamp(0, 9999)} DAYS AHEAD',
+                  ].where((x) => x.isNotEmpty).join(' · '),
+                  maxLines: 2,
+                  style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
               const Spacer(),
-              if (ticket)
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: pen()),
-                ])
-              else
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: visits()),
-                  const SizedBox(width: 10),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('AUTHORISED SIGNATURE', style: pixel(5, color: alpha(Colors.white, 0.6))),
-                  const SizedBox(height: 3),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      width: 104,
-                      height: 34,
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), color: const Color(0xFFF4F1EA)),
-                      child: CustomPaint(
-                        painter: _SigStripes(alpha(c.main, 0.22)),
-                        child: store.signature.isEmpty
-                            ? const SizedBox.expand()
-                            : CustomPaint(
-                                size: const Size(92, 28),
-                                painter: SignaturePainter(store.signature,
-                                    color: store.sigColor != 0 ? Color(store.sigColor) : const Color(0xFF1B2A6B),
-                                    style: store.sigStyle),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    // COUNTER's own hologram: the pixel C, shifting colour as you tilt
-                    Builder(builder: (context) {
-                      final t = TiltScope.of(context);
-                      return CustomPaint(size: const Size(20, 20), painter: _HoloC(t.dx * 2.2 + t.dy * 1.4));
-                    }),
-                  ]),
-                ]),
-                ]),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: pen()),
+              ]),
             ]),
           ),
+          ],
         ]),
       );
     return fill ? back : AspectRatio(aspectRatio: 1.586, child: back);
@@ -1071,6 +1268,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           ActivityGrid(card: c),
         ];
       case 'stamps':
+        // the stamp card switched off: just the favourite, if there is one
+        if (c.data['stampsOff'] == true) return [UsualOrder(card: c)];
         return [UsualOrder(card: c), const SizedBox(height: 12), _stamps(c), StampPace(card: c), WeekdayHeat(card: c)];
       case 'member':
         return [
@@ -1360,6 +1559,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 child: Column(children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
                     height: 22,
                     margin: const EdgeInsets.symmetric(horizontal: 1.5),
                     color: e.value ? c.main : Pal.line,
@@ -1571,6 +1771,10 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         onTap: () {
           buzz('tick');
           _swell();
+          if (!store.flag('hintCodeDone')) {
+            store.put('hintCodeDone', true);
+            setState(() {});
+          }
           openFullCode(context, store, c);
         },
         child: code,
@@ -1943,6 +2147,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         Row(children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: alpha(chipCol, 0.16),

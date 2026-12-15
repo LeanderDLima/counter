@@ -145,7 +145,8 @@ class _FieldsEditorState extends State<FieldsEditor> {
                 GestureDetector(
                   onTap: () => set(() => type = t.key),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: type == t.key ? widget.color : Pal.surface,

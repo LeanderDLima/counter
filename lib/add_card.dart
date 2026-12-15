@@ -27,6 +27,8 @@ import 'seats.dart';
 import 'backup.dart';
 import 'bulk.dart';
 import 'cardbg.dart';
+import 'reminders.dart';
+import 'card_view.dart' show openCard;
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
@@ -116,6 +118,7 @@ class _AddCardPageState extends State<AddCardPage> {
   String _usualKind = 'drink';
   bool _usualHide = false;
   bool _bookHide = false;
+  bool _stampsOff = false;
   bool _stampMore = false;
   int? _subColor; // the other writing on the card
   bool _subWheel = false;
@@ -246,6 +249,7 @@ class _AddCardPageState extends State<AddCardPage> {
       _usualKind = e.s('usualKind', 'drink');
       _usualHide = e.data['usualHide'] == true;
       _bookHide = e.data['bookHide'] == true;
+      _stampsOff = e.data['stampsOff'] == true;
       for (final k in ['expiry', 'renews', 'due', 'when', 'idExpiry', 'stampsExpire']) {
         _dates[k] = e.date(k);
       }
@@ -418,22 +422,33 @@ class _AddCardPageState extends State<AddCardPage> {
     // same barcode already on another card? Ask before making a twin.
     final code = _code.text.trim();
     if (code.isNotEmpty) {
-      final twin = store.all.where((c) => c.code.trim() == code && c.id != widget.editing?.id).firstOrNull;
+      // the same number typed with or without spaces or dashes is the same card
+      String bare(String x) => x.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+      final twin = store.all.where((c) => bare(c.code) == bare(code) && c.id != widget.editing?.id).firstOrNull;
       if (twin != null) {
-        final go = await showDialog<bool>(
+        final go = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: Pal.surface,
             title: Text('Already in your wallet', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
-            content: Text('${twin.name} has this exact barcode. Save a second copy anyway?',
+            content: Text('${twin.name} already has this number. Open that one, or save a second copy anyway?',
                 style: ui(15, color: Pal.muted)),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
-              TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('SAVE ANYWAY', style: pixel(11, color: store.tint))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'open'), child: Text('OPEN IT', style: pixel(11, color: Colors.white))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text('SAVE ANYWAY', style: pixel(11, color: store.tint))),
             ],
           ),
         );
-        if (go != true || !mounted) return;
+        if (!mounted) return;
+        if (go == 'open') {
+          // straight to the card you already have, the half-made one dropped
+          final nav = Navigator.of(context);
+          nav.pop();
+          await openCard(nav.context, store, twin);
+          return;
+        }
+        if (go != 'save') return;
       }
     }
     final t = _type!;
@@ -516,6 +531,11 @@ class _AddCardPageState extends State<AddCardPage> {
           data['bookHide'] = true;
         } else {
           data.remove('bookHide');
+        }
+        if (_stampsOff) {
+          data['stampsOff'] = true;
+        } else {
+          data.remove('stampsOff');
         }
         data['stampDesign'] = _stampDesign;
         break;
@@ -663,10 +683,24 @@ class _AddCardPageState extends State<AddCardPage> {
       uses: e?.uses ?? 0,
       created: e?.created ?? DateTime.now().millisecondsSinceEpoch,
     );
+    // your very first card: straight to its page, where the code is, rather
+    // than back to the wallet. Every card after that saves as usual.
+    final first = e == null && store.all.isEmpty && store.opt('hintCard').isEmpty;
     await store.upsert(card);
+    // a ticket with reminders on: ask once to let doors-open arrive on the minute
+    if (card.type == 'ticket' && store.flag('reminders')) await Reminders.i.askExact(store);
     buzz('click');
     sfx('stamp');
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    if (first) {
+      await store.put('hintCard', card.id);
+      if (!mounted) return;
+      final nav = Navigator.of(context);
+      nav.pop();
+      await openCard(nav.context, store, card);
+      return;
+    }
+    Navigator.of(context).pop();
   }
 
   CardItem _preview() {
@@ -818,7 +852,8 @@ class _AddCardPageState extends State<AddCardPage> {
                         ? () => _go(i)
                         : null,
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
                       margin: const EdgeInsets.only(left: 4),
                       width: i == _step ? 26 : 10,
                       height: 10,
@@ -836,7 +871,8 @@ class _AddCardPageState extends State<AddCardPage> {
                       child: GestureDetector(
                         onTap: () => _go(i),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutCubic,
                           height: 38,
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           alignment: Alignment.center,
@@ -1073,7 +1109,7 @@ class _AddCardPageState extends State<AddCardPage> {
   Widget _extraRow(IconData icon, String bold, String rest, VoidCallback onTap, {bool accent = false}) => Pressable(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             color: Pal.panel,
             borderRadius: BorderRadius.circular(18),
@@ -1094,18 +1130,20 @@ class _AddCardPageState extends State<AddCardPage> {
       );
 
   Widget _typeStep() {
-    // The six types fill the screen on their own; scan, several at once and
-    // quick add wait just below, a scroll away.
+    // The six types, several at once and quick add all fit on one screen:
+    // the tiles shrink to make room, down to a size that still reads well.
     return LayoutBuilder(builder: (context, view) {
       final ts = MediaQuery.textScalerOf(context).scale(1);
       final w = (view.maxWidth - 32 - 12) / 2;
       // title block + gaps + bottom room, then three rows of tiles
       final head = 8 + ts * 36 + 6 + ts * 20 + 14;
       final text = ts * (20 + 3 + 2 * 16.5) + 26;
-      final extent = ((view.maxHeight - head - 2 * 14 - 12) / 3).clamp(170.0, 300.0).toDouble();
-      final art = (extent - text).clamp(60.0, math.min(120.0, w * 0.75)).toDouble();
+      // several at once + quick add + the gaps around them
+      final extras = _editing ? 0.0 : 16 + ts * 48 + 8 + ts * 52 + 8;
+      final extent = ((view.maxHeight - head - extras - 2 * 12 - 32) / 3).clamp(text + 44, 260.0).toDouble();
+      final art = (extent - text).clamp(44.0, math.min(100.0, w * 0.7)).toDouble();
       return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         children: [
           Text('What kind of card?',
               style: ui(30, weight: FontWeight.w800, color: Colors.white, spacing: -0.8)),
@@ -1123,7 +1161,7 @@ class _AddCardPageState extends State<AddCardPage> {
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
-              mainAxisSpacing: 14,
+              mainAxisSpacing: 12,
               crossAxisSpacing: 12,
               mainAxisExtent: extent,
             ),
@@ -1141,18 +1179,8 @@ class _AddCardPageState extends State<AddCardPage> {
             ],
           ),
           if (!_editing) ...[
-            const SizedBox(height: 22),
-            Text('OR', style: pixel(10, color: Pal.muted)),
-            const SizedBox(height: 10),
-            _extraRow(Icons.qr_code_scanner_rounded, 'Scan a code.', 'Point the camera at it, then pick its type.', () {
-              buzz('tick');
-              setState(() => _pendingScan = true);
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(const SnackBar(content: Text('PICK A TYPE ABOVE · THE SCANNER OPENS NEXT')));
-            }, accent: true),
-            const SizedBox(height: 8),
-            _extraRow(Icons.collections_rounded, 'Add several at once.', 'Pick barcode screenshots and name them.', () async {
+            const SizedBox(height: 16),
+            _extraRow(Icons.collections_rounded, 'Add several at once.', 'From screenshots.', () async {
               final nav = Navigator.of(context);
               nav.pop();
               await openBulkAdd(nav.context, store);
@@ -1425,8 +1453,8 @@ class _AddCardPageState extends State<AddCardPage> {
                     Text(
                         _stampMore
                             ? 'Tap to close'
-                            : 'Free reward, the stamp book, the favourite, expiry, small print. Now: ${[
-                                _rewardOn ? 'reward on' : 'no reward',
+                            : 'The stamp card itself, free reward, the stamp book, the favourite, expiry, small print. Now: ${[
+                                if (_stampsOff) 'stamp card off' else _rewardOn ? 'reward on' : 'no reward',
                                 _usualHide ? 'favourite hidden' : 'favourite shown',
                                 if (_bookHide) 'book hidden',
                               ].join(' · ')}',
@@ -1438,7 +1466,16 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           ),
           if (_stampMore) ...[
+            // for a card you only show, never collect on: no stamps anywhere
             SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: !_stampsOff,
+              onChanged: (v) => setState(() => _stampsOff = !v),
+              title: Text('Stamp card', style: ui(15, weight: FontWeight.w700)),
+              subtitle: Text('Off hides the whole stamp card: no stamps, no +1, no reward, nothing on the card face. Your stamps are kept if you turn it back on',
+                  style: ui(13, color: Pal.muted)),
+            ),
+            if (!_stampsOff) SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _rewardOn,
               onChanged: (v) => setState(() => _rewardOn = v),
@@ -1446,7 +1483,7 @@ class _AddCardPageState extends State<AddCardPage> {
               subtitle: Text('Off for a card that just counts stamps. No chest, no countdown',
                   style: ui(13, color: Pal.muted)),
             ),
-            SwitchListTile(
+            if (!_stampsOff) SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: !_bookHide,
               onChanged: (v) => setState(() => _bookHide = !v),
@@ -1490,7 +1527,8 @@ class _AddCardPageState extends State<AddCardPage> {
                   setState(() => _stampDesign = i);
                 },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
                     color: _stampDesign == i ? alpha(Pal.ink, 0.1) : Colors.transparent,
@@ -1551,7 +1589,8 @@ class _AddCardPageState extends State<AddCardPage> {
                   setState(() => _kind = k.id);
                 },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     color: _kind == k.id ? _main : Pal.surface,
@@ -1858,6 +1897,7 @@ class _AddCardPageState extends State<AddCardPage> {
             }),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
               decoration: BoxDecoration(
                 color: Pal.surface,
@@ -1988,7 +2028,8 @@ class _AddCardPageState extends State<AddCardPage> {
               Pressable(
                 onTap: () => setState(() => _pattern = p),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
@@ -2089,7 +2130,8 @@ class _AddCardPageState extends State<AddCardPage> {
               GestureDetector(
                 onTap: () => setState(() => _sealEmblem = em),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: Pal.surface,
@@ -2119,6 +2161,7 @@ class _AddCardPageState extends State<AddCardPage> {
               },
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 opacity: _stickers.isEmpty || _stickers.contains(i) ? 1 : 0.45,
                 child: Container(
                   padding: const EdgeInsets.all(3),
@@ -2297,6 +2340,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: _chipPx == n ? _main : Pal.surface,
@@ -2425,6 +2469,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: _bgPx == n ? _main : Pal.surface,
@@ -2475,6 +2520,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(13),
@@ -2541,6 +2587,7 @@ class _AddCardPageState extends State<AddCardPage> {
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: v == current ? _main : Pal.surface,
@@ -2575,6 +2622,7 @@ class _AddCardPageState extends State<AddCardPage> {
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
             decoration: BoxDecoration(
               color: Pal.surface,
@@ -2629,7 +2677,7 @@ class _AddCardPageState extends State<AddCardPage> {
             () => setState(() => _wheel = _wheel == 'paper' ? null : 'paper')),
       ]),
       AnimatedSize(
-        duration: const Duration(milliseconds: 260),
+        duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutCubic,
         child: _wheel == null
             ? const SizedBox(width: double.infinity)
@@ -2778,7 +2826,7 @@ class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
               child: Transform.scale(
                 scale: 0.92 + 0.08 * v,
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 240),
+                  duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
                   decoration: BoxDecoration(

@@ -477,8 +477,8 @@ class _TabBar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           AnimatedContainer(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutBack,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
                             width: i == index ? 58 : 34,
                             height: 30,
                             decoration: BoxDecoration(
@@ -564,6 +564,7 @@ class _StatusStripState extends State<StatusStrip> {
       AnimatedOpacity(
         opacity: _blink ? 1 : 0.2,
         duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
         child: Container(width: 7, height: 7, color: Pal.good),
       ),
       const SizedBox(width: 6),
@@ -595,6 +596,7 @@ class _CardsPageState extends State<CardsPage> {
   String? _open;
   String? _filter;
   String? _folder;
+  static const _recent = '__recent';
   bool _hideSuggest = false;
   Timer? _tick;
 
@@ -623,6 +625,14 @@ class _CardsPageState extends State<CardsPage> {
   }
 
   List<CardItem> _visible() {
+    // RECENT: the cards you've shown in the last 30 days, most recent first.
+    // A view only: your own order and the pins stay as they are
+    if (_filter == _recent) {
+      final since = DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch;
+      final l = store.activeCards.where((c) => (c.lastUsed ?? 0) >= since).toList()
+        ..sort((a, b) => (b.lastUsed ?? 0).compareTo(a.lastUsed ?? 0));
+      return l;
+    }
     final list = store.activeCards
         .where((c) => _filter == null || c.type == _filter)
         .where((c) => _folder == null || c.s('folder') == _folder)
@@ -725,11 +735,6 @@ class _CardsPageState extends State<CardsPage> {
                                 spacing: -1)),
                       ),
                       IconButton(
-                        tooltip: 'Scan a card',
-                        onPressed: () => openAddCard(context, store, scan: true),
-                        icon: PixelArt(iconScan, size: 20, ink: Pal.ink),
-                      ),
-                      IconButton(
                         tooltip: 'Add a card',
                         onPressed: () => openAddCard(context, store),
                         icon: PixelArt(iconPlus, size: 20, ink: Pal.ink),
@@ -774,6 +779,7 @@ class _CardsPageState extends State<CardsPage> {
                           scrollDirection: Axis.horizontal,
                           children: [
                             _chip('ALL', null),
+                            if (store.activeCards.any((c) => c.lastUsed != null)) _chip('RECENT', _recent),
                             if (types.length > 1)
                               for (final t in types) _chip(t.label, t.id),
                             for (final f in folders) _folderChip(f),
@@ -789,6 +795,18 @@ class _CardsPageState extends State<CardsPage> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
                   sliver: SliverToBoxAdapter(child: _Empty(store: store)),
+                )
+              // a filter with nothing in it says so, instead of an empty page
+              else if (cards.isEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 30, 20, 30),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                        _filter == _recent
+                            ? '> NOTHING SHOWN IN THE LAST 30 DAYS.\n> THE CARDS YOU USE WILL GATHER HERE.'
+                            : '> NO CARDS HERE YET.',
+                        style: mono(17, color: Pal.muted, height: 1.4)),
+                  ),
                 )
               else if (layout == 'grid' || (wide && layout != 'stack'))
                 SliverPadding(
@@ -892,6 +910,20 @@ class _CardsPageState extends State<CardsPage> {
                     ),
                   ),
                 ),
+              // archived cards are out of sight, not gone: a quiet way back to them
+              if (store.archived.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => ArchivedPage(store: store))),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                        child: Text('ARCHIVED · ${store.archived.length} ›', style: pixel(9, color: Pal.muted)),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         );
@@ -926,7 +958,8 @@ class _CardsPageState extends State<CardsPage> {
           });
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -958,7 +991,7 @@ class _CardsPageState extends State<CardsPage> {
           });
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
@@ -1138,7 +1171,8 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
                   style: mono(20, color: Pal.muted)),
             ),
           AnimatedRotation(
-            duration: const Duration(milliseconds: 260),
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
             turns: open ? 0.5 : 0,
             child: Icon(Icons.expand_more_rounded, color: open ? fg : Pal.faint),
           ),

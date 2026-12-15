@@ -46,7 +46,9 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
             if (!c.isPast)
               item(Icons.edit_outlined, 'Edit', () => go(() => openAddCard(context, store, editing: c))),
             item(pinned ? Icons.push_pin : Icons.push_pin_outlined, pinned ? 'Unpin' : 'Pin to the top',
-                () => go(() => store.update(c, (x) => x.data['pinned'] = !pinned))),
+                () => go(() => store.update(c, (x) => x.data['pinned'] = !pinned)),
+                // your own arranged order is exactly yours, so pins don't move anything there
+                sub: store.opt('cardOrder') == 'manual' ? 'Pins don\'t work in your own card order' : null),
             item(Icons.folder_outlined, c.s('folder').isEmpty ? 'Put in a folder' : 'Folder: ${c.s('folder')}',
                 () => go(() => _folder(context, store, c))),
             item(vault ? Icons.lock_open_rounded : Icons.lock_outline_rounded,

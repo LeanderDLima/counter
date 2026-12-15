@@ -10,6 +10,7 @@ String summaryOf(CardItem c) {
       final v = rate > 0 ? pts / rate : 0;
       return '${fmtNum(pts)} PTS${rate > 0 ? ' · ≈ ${aed(v)}' : ''}';
     case 'stamps':
+      if (c.data['stampsOff'] == true) return '';
       final s = c.n('stamps').toInt();
       final t = c.n('total', 10).toInt();
       if (c.data['rewardOn'] == false) return s >= t ? '$s/$t · CARD FULL' : '$s/$t STAMPS';

@@ -120,6 +120,62 @@ class SettingsPage extends StatelessWidget {
         ));
   }
 
+  /// Every reminder that's scheduled, soonest first, whether Android lets them
+  /// through, and a test one.
+  Future<void> _comingUp(BuildContext context) async {
+    final ok = await Reminders.i.allowed();
+    if (!context.mounted) return;
+    final list = Reminders.i.upcoming;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Pal.surface,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 20), shrinkWrap: true, children: [
+            Text('COMING UP · ${list.length}', style: pixel(10, color: Pal.muted)),
+            const SizedBox(height: 6),
+            if (!ok)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text('> ANDROID IS BLOCKING COUNTER\'S NOTIFICATIONS.\n> TURN THEM ON IN THE PHONE\'S SETTINGS, APPS > COUNTER.',
+                    style: mono(17, color: Pal.warn, height: 1.4)),
+              ),
+            if (list.isEmpty)
+              Text('> NOTHING SCHEDULED.\n> ADD A DATE TO A CARD OR A TICKET AND IT LANDS HERE.',
+                  style: mono(17, color: Pal.muted, height: 1.4)),
+            for (final r in list)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(
+                    width: 92,
+                    child: Text('${dateLabel(r.when).toUpperCase()}\n${clockLabel(r.when)}',
+                        style: pixel(8, color: Pal.muted, height: 1.5)),
+                  ),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(r.title, style: ui(15, weight: FontWeight.w700, color: Colors.white)),
+                      Text(r.body, style: ui(13, color: Pal.muted)),
+                    ]),
+                  ),
+                ]),
+              ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () {
+                buzz('tick');
+                Reminders.i.test();
+              },
+              child: const Text('Send a test notification'),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _cycle(String key, IconData icon, Color col, String title, String sub,
       List<Object> values, String Function(Object) label) {
     final cur = store.settings[key] ?? defaultSettings[key]!;
@@ -261,27 +317,6 @@ class SettingsPage extends StatelessWidget {
                 _row(Icons.copy_all_rounded, green, 'Copy everything as CSV',
                     'Paste it into Notes or a spreadsheet as a backup',
                     onTap: act.copyCsv),
-                _row(Icons.delete_forever_outlined, Pal.warn, 'Erase everything',
-                    'Deletes every card and starts setup again', onTap: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (d) => AlertDialog(
-                      title: Text('ERASE EVERYTHING?', style: pixel(13)),
-                      content: Text(
-                          'Every card is deleted from this phone. There is no cloud copy, so this cannot be undone.',
-                          style: ui(15, color: Pal.muted)),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(d, false),
-                            child: const Text('Cancel')),
-                        TextButton(
-                            onPressed: () => Navigator.pop(d, true),
-                            child: Text('Erase', style: ui(15, color: Pal.warn))),
-                      ],
-                    ),
-                  );
-                  if (ok == true) await store.eraseEverything();
-                }),
               ]),
               _section('TODAY RECEIPT'),
               _group([
@@ -302,7 +337,6 @@ class SettingsPage extends StatelessWidget {
                 _cycle('soundSet', Icons.music_note_outlined, violet, 'Sound style', 'How the beeps sound',
                     const ['square', 'soft', 'blip'], (v) => v.toString().toUpperCase()),
                 _toggle('contrast', Icons.contrast_rounded, violet, 'High contrast', 'No blur, dither or tilt. Sharper edges'),
-                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
               ]),
               _section('TINKERING'),
               _group([
@@ -336,6 +370,34 @@ class SettingsPage extends StatelessWidget {
                     'Watch the first-launch intro again. Your cards stay put',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: store.replayOnboarding),
+              ]),
+              // last thing on the page, on purpose: nothing to tap past it by accident
+              _section('START OVER'),
+              _group([
+                _row(Icons.restart_alt_rounded, Pal.warn, 'Full reset',
+                    'Erases every card, ticket and setting, then starts the intro again', onTap: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (d) => AlertDialog(
+                      title: Text('RESET COUNTER?', style: pixel(13)),
+                      content: Text(
+                          'Every card, ticket, setting and your member card is deleted from this phone, and COUNTER starts from the intro. There is no cloud copy, so make a backup first if you want them back.',
+                          style: ui(15, color: Pal.muted)),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(d, false),
+                            child: const Text('Cancel')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(d, true),
+                            child: Text('Reset everything', style: ui(15, color: Pal.warn))),
+                      ],
+                    ),
+                  );
+                  if (ok != true || !context.mounted) return;
+                  // back to the home screen first, so the intro isn't hidden under this page
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  await store.eraseEverything();
+                }),
               ]),
               ],
             ),
@@ -382,6 +444,7 @@ class SettingsPage extends StatelessWidget {
                     onChanged: store.setAccent,
                   ),
                 ),
+                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
                 _toggle('ultra', Icons.contrast_rounded, Pal.ink, '1-bit',
                     'The whole app in black and white, no frills. Just your cards and codes'),
               ]),
@@ -391,10 +454,10 @@ class SettingsPage extends StatelessWidget {
                     'When a card is open full screen'),
                 _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
                     'Until you leave the card'),
-                _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
-                    'A tap you feel on every action'),
+                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
+                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
               ]),
-              // the ones people actually reach for, out of Power user
+              // where things are and what opens
               _section('EVERYDAY'),
               _group([
                 _cycle('startTab', Icons.home_outlined, Pal.ink, 'Opens on',
@@ -405,19 +468,58 @@ class SettingsPage extends StatelessWidget {
                 _toggle('tabToday', Icons.wb_sunny_outlined, Pal.ink, 'Today tab', 'The daily receipt'),
                 _toggle('tabStats', Icons.bar_chart_rounded, Pal.ink, 'Stats tab', 'Your numbers over time'),
                 _cycle('cardOrder', Icons.swap_vert_rounded, Pal.ink, 'Card order',
-                    'Automatic: pinned, then most used. Yours: the order you arrange', const ['auto', 'manual'],
+                    'Automatic: pinned, then most used. Yours: the order you arrange, pins don\'t apply', const ['auto', 'manual'],
                     (v) => v == 'manual' ? 'YOURS' : 'AUTO'),
                 _row(Icons.drag_indicator_rounded, Pal.ink, 'Arrange cards', 'Drag your cards into any order',
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: () => Navigator.of(context)
                         .push(MaterialPageRoute<void>(builder: (_) => ArrangeCardsPage(store: store)))),
+              ]),
+              // reminders: all scheduled on this phone, a few a month at most,
+              // at an hour you choose and never in the night
+              _section('NOTIFICATIONS'),
+              _group([
+                _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
+                    'Tickets, expiring points, renewals, due dates. Scheduled on this phone, nothing sent anywhere',
+                    guard: (v) async {
+                  if (v) await Reminders.i.askPermission();
+                  return true;
+                }),
+                if (store.flag('reminders')) ...[
+                  _cycle('remindDays', Icons.event_outlined, blue, 'How early',
+                      'Expiring points and gift cards, renewals and due dates', const [1, 3, 7, 14],
+                      (v) => v == 1 ? 'A DAY' : '$v DAYS'),
+                  _cycle('remindHour', Icons.schedule_rounded, blue, 'At what time',
+                      'When date reminders arrive', const [8, 10, 12, 18, 20],
+                      (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
+                  _toggle('quietNights', Icons.bedtime_outlined, blue, 'Quiet nights',
+                      'Nothing between 22:00 and 08:00; it waits for the morning. Doors-open stays on time'),
+                  _toggle('ticketEve', Icons.confirmation_number_outlined, blue, 'The evening before',
+                      'A note at 19:00 the night before a ticket'),
+                  _toggle('notifyStatement', Icons.receipt_long_outlined, blue, 'Statement is printed',
+                      'On the 1st: last month as a receipt, one tap to read it'),
+                  _toggle('notifySleeping', Icons.hotel_outlined, blue, 'Sleeping cards',
+                      'Once a month, a card you haven\'t shown in 60 days: keep it or archive it'),
+                  _row(Icons.list_alt_rounded, blue, 'Coming up',
+                      Reminders.i.upcoming.isEmpty
+                          ? 'Nothing scheduled right now'
+                          : 'Next: ${Reminders.i.upcoming.first.title} · ${dateLabel(Reminders.i.upcoming.first.when)}',
+                      trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
+                      onTap: () => _comingUp(context)),
+                ],
+              ]),
+              // how COUNTER moves, sounds and feels in the hand, and how to calm it down
+              _section('FEEL'),
+              _group([
                 _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
                     'Cards lean and shine as you move your phone'),
+                _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
+                    'A tap you feel on every action'),
                 _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
                     'Tiny beeps for taps, stamps and chests'),
                 _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
                     const [20, 40, 60, 80, 100], (v) => '$v%'),
-                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
+                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
                 _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
                     'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
                     (v) => v.toString().toUpperCase()),
@@ -447,12 +549,6 @@ class SettingsPage extends StatelessWidget {
                   }
                   return ok;
                 }),
-                _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
-                    'Tickets, expiring points, renewals. Scheduled on this phone',
-                    guard: (v) async {
-                  if (v) await Reminders.i.askPermission();
-                  return true;
-                }),
                 _cycle('panic', Icons.visibility_off_rounded, Pal.warn, 'Panic hide',
                     'Instantly shut the vault and lock COUNTER',
                     const ['off', 'triple_any', 'triple_top', 'facedown'],
@@ -463,8 +559,6 @@ class SettingsPage extends StatelessWidget {
                           'facedown': 'FACE DOWN',
                         }[v.toString()] ??
                         v.toString()),
-                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
-                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
               ]),
               _section('BACKUP'),
               _group([
@@ -705,7 +799,8 @@ class _ProfilePageState extends State<ProfilePage> {
               Pressable(
                 onTap: () => setState(() => _avatar = i),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   width: 64,
                   height: 64,
                   padding: const EdgeInsets.all(12),
@@ -1093,7 +1188,8 @@ class SignatureControls extends StatelessWidget {
     Widget chip(String label, bool on, VoidCallback tap) => GestureDetector(
           onTap: tap,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: retro ? 4 : 8),
             decoration: BoxDecoration(
               color: on ? (retro ? accent : Pal.ink) : Colors.transparent,
@@ -1115,7 +1211,8 @@ class SignatureControls extends StatelessWidget {
           GestureDetector(
             onTap: () => onColor(c),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               width: 34,
               height: 34,
               decoration: BoxDecoration(

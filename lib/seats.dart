@@ -705,7 +705,8 @@ class PlanChecklist extends StatelessWidget {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: Pal.line))),
               child: Row(children: [
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   width: 20,
                   height: 20,
                   decoration: BoxDecoration(

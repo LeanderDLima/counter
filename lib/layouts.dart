@@ -47,6 +47,7 @@ class LayoutPicker extends StatelessWidget {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Pal.panel,
@@ -207,7 +208,8 @@ class VisualsPicker extends StatelessWidget {
               }
             },
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               padding: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
                 color: cur == id ? store.tint : Colors.transparent,
