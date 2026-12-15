@@ -19,6 +19,7 @@ building anything big.
 
 ## Next release
 
+- Settings regrouped by where you'd look: AT THE COUNTER now has Hide numbers; EVERYDAY is what opens and where things are, plus Reminders; a new FEEL holds tilt, haptics, sounds, volume, Calm mode (out of Power user) and Battery saver; Bigger text sits under LOOK.
 - A flipped card keeps its own colour down the side: it's the same card from both faces.
 - More room under a card and a ticket, so tilting it towards you no longer runs it into the code or the buttons.
 - A ticket's back has the ticket's rounded corners and notches.

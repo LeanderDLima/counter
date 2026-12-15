@@ -302,7 +302,6 @@ class SettingsPage extends StatelessWidget {
                 _cycle('soundSet', Icons.music_note_outlined, violet, 'Sound style', 'How the beeps sound',
                     const ['square', 'soft', 'blip'], (v) => v.toString().toUpperCase()),
                 _toggle('contrast', Icons.contrast_rounded, violet, 'High contrast', 'No blur, dither or tilt. Sharper edges'),
-                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
               ]),
               _section('TINKERING'),
               _group([
@@ -382,6 +381,7 @@ class SettingsPage extends StatelessWidget {
                     onChanged: store.setAccent,
                   ),
                 ),
+                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
                 _toggle('ultra', Icons.contrast_rounded, Pal.ink, '1-bit',
                     'The whole app in black and white, no frills. Just your cards and codes'),
               ]),
@@ -391,10 +391,10 @@ class SettingsPage extends StatelessWidget {
                     'When a card is open full screen'),
                 _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
                     'Until you leave the card'),
-                _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
-                    'A tap you feel on every action'),
+                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
+                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
               ]),
-              // the ones people actually reach for, out of Power user
+              // where things are and what opens
               _section('EVERYDAY'),
               _group([
                 _cycle('startTab', Icons.home_outlined, Pal.ink, 'Opens on',
@@ -411,13 +411,25 @@ class SettingsPage extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right_rounded, color: Pal.faint),
                     onTap: () => Navigator.of(context)
                         .push(MaterialPageRoute<void>(builder: (_) => ArrangeCardsPage(store: store)))),
+                _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
+                    'Tickets, expiring points, renewals. Scheduled on this phone',
+                    guard: (v) async {
+                  if (v) await Reminders.i.askPermission();
+                  return true;
+                }),
+              ]),
+              // how COUNTER moves, sounds and feels in the hand, and how to calm it down
+              _section('FEEL'),
+              _group([
                 _toggle('tilt', Icons.screen_rotation_rounded, teal, 'Tilt with the phone',
                     'Cards lean and shine as you move your phone'),
+                _toggle('haptics', Icons.vibration_rounded, amber, 'Haptic tick',
+                    'A tap you feel on every action'),
                 _toggle('sounds', Icons.graphic_eq_rounded, violet, 'Retro sounds',
                     'Tiny beeps for taps, stamps and chests'),
                 _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
                     const [20, 40, 60, 80, 100], (v) => '$v%'),
-                _toggle('bigText', Icons.text_increase_rounded, violet, 'Bigger text', 'Easier to read everywhere'),
+                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
                 _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
                     'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
                     (v) => v.toString().toUpperCase()),
@@ -447,12 +459,6 @@ class SettingsPage extends StatelessWidget {
                   }
                   return ok;
                 }),
-                _toggle('reminders', Icons.notifications_none_rounded, blue, 'Reminders',
-                    'Tickets, expiring points, renewals. Scheduled on this phone',
-                    guard: (v) async {
-                  if (v) await Reminders.i.askPermission();
-                  return true;
-                }),
                 _cycle('panic', Icons.visibility_off_rounded, Pal.warn, 'Panic hide',
                     'Instantly shut the vault and lock COUNTER',
                     const ['off', 'triple_any', 'triple_top', 'facedown'],
@@ -463,8 +469,6 @@ class SettingsPage extends StatelessWidget {
                           'facedown': 'FACE DOWN',
                         }[v.toString()] ??
                         v.toString()),
-                _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
-                    'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
               ]),
               _section('BACKUP'),
               _group([
