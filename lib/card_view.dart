@@ -138,17 +138,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
-  // the strip along the card's side turns black for the back, at the
-  // moment the card is edge-on halfway through the turn, so it's never seen
-  // changing
-  bool _sideDark = false;
-  void _flip() {
-    setState(() => _flipped = !_flipped);
-    final now = _flipped;
-    Future<void>.delayed(const Duration(milliseconds: 260), () {
-      if (mounted && _flipped == now) setState(() => _sideDark = now);
-    });
-  }
+  void _flip() => setState(() => _flipped = !_flipped);
   bool _dimmed = false;
   Timer? _tick;
 
@@ -310,25 +300,29 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         buzz('click');
                         _flip();
                       },
-                      child: TiltCard(
-                        // a fresh card after an edit, not the old one's cached layers
-                        key: ValueKey('look-${_lookSig(c)}'),
-                        enabled: store.flag('tilt') && store.flag('motion'),
-                        card: c,
-                        radius: cornerOf(c, 26),
-                        edge: _sideDark ? const Color(0xFF0B0A0D) : c.main,
-                        depth: 6,
-                        clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
-                        // flips like a card; the back keeps the stub's shape and size
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(end: _flipped ? math.pi : 0),
-                          duration: const Duration(milliseconds: 520),
-                          curve: Curves.easeInOutBack,
-                          builder: (context, v, _) => Transform(
-                            alignment: Alignment.center,
-                            transform: Matrix4.identity()
-                              ..setEntry(3, 2, 0.0014)
-                              ..rotateY(v),
+                      // the whole ticket turns over, its shape, notches, texture and
+                      // shine with it, so the back is the same object, not a panel on top
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: _flipped ? math.pi : 0),
+                        duration: const Duration(milliseconds: 520),
+                        curve: Curves.easeInOutBack,
+                        builder: (context, v, _) => Transform(
+                          alignment: Alignment.center,
+                          // past edge-on it's the back coming round: the same turn, but the
+                          // card itself is upright again, so tilting works as normal
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0014)
+                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          child: TiltCard(
+                            // a fresh card after an edit, not the old one's cached layers
+                            key: ValueKey('look-${_lookSig(c)}'),
+                            enabled: store.flag('tilt') && store.flag('motion'),
+                            card: c,
+                            radius: cornerOf(c, 26),
+                            // the side goes black for the back, as it turns edge-on
+                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            depth: 6,
+                            clipper: TicketClipper(notchY: 179, radius: cornerOf(c, 26)),
                             child: v > math.pi / 2
                                 ? Stack(children: [
                                     Visibility(
@@ -337,12 +331,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                                         maintainAnimation: true,
                                         maintainState: true,
                                         child: _stub(c)),
-                                    Positioned.fill(
-                                      child: Transform(
-                                          alignment: Alignment.center,
-                                          transform: Matrix4.identity()..rotateY(math.pi),
-                                          child: _back(c, fill: true)),
-                                    ),
+                                    Positioned.fill(child: _back(c, fill: true)),
                                   ])
                                 : _stub(c),
                           ),
@@ -355,30 +344,30 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         buzz('click');
                         _flip();
                       },
-                      child: TiltCard(
-                          // a fresh card after an edit, not the old one's cached layers
-                          key: ValueKey('look-${_lookSig(c)}'),
-                          enabled: store.flag('tilt') && store.flag('motion'),
-                          card: c,
-                          radius: cornerOf(c, 16),
-                          edge: _sideDark ? const Color(0xFF0B0A0D) : c.main,
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: _flipped ? math.pi : 0),
-                            duration: const Duration(milliseconds: 520),
-                            curve: Curves.easeInOutBack,
-                            builder: (context, v, _) => Transform(
-                              alignment: Alignment.center,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, 0.0014)
-                                ..rotateY(v),
-                              child: v > math.pi / 2
-                                  ? Transform(
-                                      alignment: Alignment.center,
-                                      transform: Matrix4.identity()..rotateY(math.pi),
-                                      child: _back(c))
-                                  : _face(c, t),
-                            ),
-                          )),
+                      // the whole card turns over, texture, shine and side with it
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: _flipped ? math.pi : 0),
+                        duration: const Duration(milliseconds: 520),
+                        curve: Curves.easeInOutBack,
+                        builder: (context, v, _) => Transform(
+                          alignment: Alignment.center,
+                          // past edge-on it's the back coming round: the same turn, but the
+                          // card itself is upright again, so tilting works as normal
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0014)
+                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          child: TiltCard(
+                            // a fresh card after an edit, not the old one's cached layers
+                            key: ValueKey('look-${_lookSig(c)}'),
+                            enabled: store.flag('tilt') && store.flag('motion'),
+                            card: c,
+                            radius: cornerOf(c, 16),
+                            // the side goes black for the back, as it turns edge-on
+                            edge: v > math.pi / 2 ? const Color(0xFF0B0A0D) : c.main,
+                            child: v > math.pi / 2 ? _back(c) : _face(c, t),
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     _tapFull(c, BarcodeView(

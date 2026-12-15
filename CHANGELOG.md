@@ -19,7 +19,7 @@ building anything big.
 
 ## Next release
 
-- A flipped card has a black strip along its side instead of a red one, switched halfway through the turn so it's never seen changing.
+- Flipping turns the whole card or ticket over, its shape, notches, texture and shine with it, so the back is the same object, not a panel laid on top; a flipped card's side is black, switched as it goes edge-on.
 - Tap phones to share, properly: the card leans towards the top edge with rings pulsing out, and the moment the other phone has it, the card slides up and out of the top of your phone, which buzzes and ticks, and slides down in from the top of theirs. Share several at once. On the other phone the cards drop in with Add or Not now, and one you already have is offered as an update (keeping your history). A phone without COUNTER opens a page that shows the card and where to get COUNTER; the card stays in the link after the #, which never leaves the phone.
 - The back of a card no longer repeats the front picture: solid cards are printed separately on each side, so the back is just the card's colours and finish. Glass and frosted cards are see-through, so the picture shows through from the front, mirrored and softened.
 - Card backs: the month sticker is two rows, printed a little out of line (differently on every card), and a few numbers sit small on the right like an issuer's lines (times shown, how often, which day, its place in your wallet, when it was issued). Beside the sticker, COUNTER and your name are pressed into the plastic like the cardholder name on a real card. The hologram is quieter: silver foil with a faint play of colour, the C pressed in.
