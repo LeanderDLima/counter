@@ -138,6 +138,17 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
+  /// The flip's own turn. At rest (either face up) it's no transform at all,
+  /// so it never adds a second perspective on top of the tilt's, which made a
+  /// tilted card swell off the screen.
+  Matrix4 _turn(double v) {
+    final a = v > math.pi / 2 ? v - math.pi : v;
+    if (a.abs() < 0.0001) return Matrix4.identity();
+    return Matrix4.identity()
+      ..setEntry(3, 2, 0.0014)
+      ..rotateY(a);
+  }
+
   void _flip() {
     setState(() => _flipped = !_flipped);
     if (!store.flag('hintFlipDone')) store.put('hintFlipDone', true);
@@ -336,9 +347,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                           alignment: Alignment.center,
                           // past edge-on it's the back coming round: the same turn, but the
                           // card itself is upright again, so tilting works as normal
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.0014)
-                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          transform: _turn(v),
                           child: TiltCard(
                             // a fresh card after an edit, not the old one's cached layers
                             key: ValueKey('look-${_lookSig(c)}'),
@@ -385,9 +394,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                           alignment: Alignment.center,
                           // past edge-on it's the back coming round: the same turn, but the
                           // card itself is upright again, so tilting works as normal
-                          transform: Matrix4.identity()
-                            ..setEntry(3, 2, 0.0014)
-                            ..rotateY(v > math.pi / 2 ? v - math.pi : v),
+                          transform: _turn(v),
                           child: TiltCard(
                             // a fresh card after an edit, not the old one's cached layers
                             key: ValueKey('look-${_lookSig(c)}'),
