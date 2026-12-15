@@ -721,11 +721,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           ]),
         );
 
-    final back = CardSurface(
-        card: c,
-        store: store,
-        radius: cornerOf(c, 15),
-        decor: false,
+    final back = _backSurface(c,
         child: Stack(children: [
           Positioned.fill(child: ColoredBox(color: alpha(Colors.black, 0.55))),
           // the magnetic stripe, with a faint sheen
@@ -838,6 +834,39 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       );
     return fill ? back : AspectRatio(aspectRatio: 1.586, child: back);
   }
+
+  /// What the back is made of. A solid card is printed separately on each
+  /// side, so its picture isn't on the back: just its colours and finish. A
+  /// glass or frosted card is see-through, so the picture on the front shows
+  /// through, mirrored and softened by the plastic.
+  Widget _backSurface(CardItem c, {required Widget child}) {
+    final r = cornerOf(c, 15);
+    final f = finishOf(c);
+    if (f == 'glass' || f == 'frost') {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(r),
+        child: Stack(fit: StackFit.expand, children: [
+          Transform.flip(
+            flipX: true,
+            child: ImageFiltered(
+              imageFilter: dui.ImageFilter.blur(sigmaX: f == 'frost' ? 7 : 3, sigmaY: f == 'frost' ? 7 : 3),
+              child: CardSurface(card: c, store: store, radius: r, decor: false, animate: false),
+            ),
+          ),
+          child,
+        ]),
+      );
+    }
+    // the card without its picture, made once per version of the card
+    final cur = _plainBacks.putIfAbsent('${c.id}|${cardSig(c)}', () {
+      final p = c.copy();
+      p.data..remove('bg')..remove('bgSrc')..remove('bgPx');
+      return p;
+    });
+    return CardSurface(card: cur, store: store, radius: r, decor: false, child: child);
+  }
+
+  final _plainBacks = <String, CardItem>{};
 
   /// Writing on a ticket, in pen: draw on the pixel pad, or type instead.
   /// Either way it's kept for good.

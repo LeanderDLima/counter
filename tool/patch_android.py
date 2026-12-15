@@ -67,6 +67,11 @@ def patch_manifest():
             '                <data android:scheme="counter" />\n'
             '            </intent-filter>\n'
             '            <intent-filter>\n'
+            '                <action android:name="android.nfc.action.NDEF_DISCOVERED" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <data android:scheme="https" android:host="leanderdlima.github.io" android:pathPrefix="/counter/s" />\n'
+            '            </intent-filter>\n'
+            '            <intent-filter>\n'
             '                <action android:name="android.intent.action.VIEW" />\n'
             '                <category android:name="android.intent.category.DEFAULT" />\n'
             '                <category android:name="android.intent.category.BROWSABLE" />\n'
@@ -227,6 +232,11 @@ class MainActivity : FlutterFragmentActivity() {{
         }}
         val d = uri ?: return null
         if (d.scheme == "counter" || d.scheme == "counterdev") return d.toString()
+        // a card shared by tapping phones, as its web address
+        if (d.scheme == "https" && d.host == "leanderdlima.github.io" && (d.path ?: "").startsWith("/counter/s")) {{
+            val f = d.encodedFragment ?: return null
+            return "counter://shared/" + f
+        }}
         if (d.scheme == "content" || d.scheme == "file") {{
             return try {{
                 contentResolver.openInputStream(d)?.use {{ s ->
@@ -320,6 +330,8 @@ class MainActivity : FlutterFragmentActivity() {{
                 }}
                 "nfcShare" -> {{
                     CounterNfc.link = call.argument<String>("link")
+                    CounterNfc.reset()
+                    CounterNfc.onSent = {{ runOnUiThread {{ launchChannel?.invokeMethod("nfcSent", null) }} }}
                     result.success(null)
                 }}
                 "live" -> {{
@@ -538,6 +550,10 @@ import android.os.Bundle
 class CounterNfc : HostApduService() {
     companion object {
         @Volatile var link: String? = null
+        // called (once per share) when the other phone has read all of it
+        @Volatile var onSent: (() -> Unit)? = null
+        @Volatile private var told = false
+        fun reset() { told = false }
     }
 
     private var file = 0 // 1 = capability container, 2 = the link
@@ -594,6 +610,11 @@ class CounterNfc : HostApduService() {
             if (len == 0) len = 256
             if (off >= data.size) return ok
             val end = minOf(data.size, off + len)
+            // the last piece of the card itself has gone: it arrived
+            if (file == 2 && end == data.size && data.size > 2 && !told) {
+                told = true
+                onSent?.invoke()
+            }
             return data.copyOfRange(off, end) + ok
         }
         return nope

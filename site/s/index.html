@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>A card for you · COUNTER</title>
+<style>
+@font-face { font-family: Inter; src: url(../fonts/inter.woff) format('woff'); font-weight: 100 900; }
+@font-face { font-family: VT; src: url(../fonts/vt.woff) format('woff'); }
+@font-face { font-family: Silk; src: url(../fonts/silk.woff) format('woff'); }
+body { margin: 0; background: #000; color: #F2EFE8; font-family: Inter, sans-serif; min-height: 100vh;
+  display: flex; align-items: center; justify-content: center; }
+main { width: min(420px, 100% - 40px); text-align: center; }
+.pix { font-family: Silk, monospace; font-size: 11px; letter-spacing: .14em; color: #8C8880; }
+.card { margin: 26px auto 22px; aspect-ratio: 1.586; border-radius: 18px; padding: 20px; text-align: left;
+  display: flex; flex-direction: column; justify-content: flex-end; box-shadow: 0 20px 50px #0009;
+  background: linear-gradient(135deg, var(--a), var(--b)); animation: drop .7s cubic-bezier(.2,1.4,.4,1); }
+.card b { font: 800 30px/1 Inter, sans-serif; letter-spacing: -1px; }
+.card span { font-family: Silk, monospace; font-size: 9px; letter-spacing: .14em; opacity: .75; margin-top: 8px; }
+@keyframes drop { from { transform: translateY(-120px); opacity: 0; } }
+p { color: #8C8880; line-height: 1.5; }
+a.btn { display: block; margin: 12px 0; padding: 16px; border-radius: 16px; text-decoration: none;
+  font-family: Silk, monospace; font-size: 12px; letter-spacing: .12em; }
+a.go { background: #E5484D; color: #000; }
+a.alt { border: 1px solid #2A2830; color: #F2EFE8; }
+.small { font-family: VT, monospace; font-size: 18px; color: #5E5A63; margin-top: 26px; }
+</style></head>
+<body><main>
+<div class="pix" id="head">SOMEONE SHARED A CARD WITH YOU</div>
+<div class="card" id="card" style="--a:#E5484D;--b:#7a1f22"><b id="name">A card</b><span id="kind">COUNTER</span></div>
+<p>It's waiting in this link. Get COUNTER, the offline wallet for loyalty cards and tickets, then tap phones again or open this link on your phone.</p>
+<a class="btn go" href="https://github.com/LeanderDLima/counter/releases/latest">GET COUNTER</a>
+<a class="btn alt" href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/LeanderDLima/counter">GET IT WITH OBTAINIUM</a>
+<a class="btn alt" href="../">WHAT IS COUNTER?</a>
+<div class="small">THE CARD NEVER LEFT THE TWO PHONES. NO SIGNAL NEEDED.</div>
+</main>
+<script>
+(async () => {
+  try {
+    const parts = location.hash.slice(1).split('~').filter(Boolean);
+    if (!parts.length) return;
+    const read = async (p) => {
+      const b64 = p.replace(/-/g, '+').replace(/_/g, '/');
+      const bytes = Uint8Array.from(atob(b64 + '==='.slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+      const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return JSON.parse(await new Response(s).text());
+    };
+    const first = await read(parts[0]);
+    const hex = (n) => '#' + ((n >>> 0) & 0xFFFFFF).toString(16).padStart(6, '0');
+    const card = document.getElementById('card');
+    card.style.setProperty('--a', hex(first.k ?? 0xE5484D));
+    card.style.setProperty('--b', hex(first.k2 ?? first.k ?? 0x7A1F22));
+    document.getElementById('name').textContent = first.n || 'A card';
+    document.getElementById('kind').textContent = ({points:'POINTS',stamps:'STAMPS',member:'MEMBERSHIP',gift:'GIFT CARD',id:'ID',ticket:'TICKET'}[first.t] || 'CARD');
+    if (parts.length > 1) document.getElementById('head').textContent = 'SOMEONE SHARED ' + parts.length + ' CARDS WITH YOU';
+  } catch (e) {}
+})();
+</script>
+</body></html>
