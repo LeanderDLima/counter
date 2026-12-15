@@ -534,12 +534,12 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         'SHOWN ${c.uses}×',
         if (every != null) every,
         if (busiest != null) busiest,
-        if (rank > 0 && wallet.length > 1 && c.uses > 0) 'Nº $rank OF ${wallet.length} IN YOUR WALLET',
+        if (rank > 0 && wallet.length > 1 && c.uses > 0) 'Nº $rank OF ${wallet.length} CARDS',
         'ISSUED ${monthsShort[made.month - 1].toUpperCase()} ${made.year}',
       ];
       return Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
         for (final l in lines)
-          Text(l, textAlign: TextAlign.right, style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
+          Text(l, maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: pixel(6, color: alpha(Colors.white, 0.55), height: 1.7)),
       ]);
     }
 
@@ -633,17 +633,19 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               Padding(
           padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Text('${monthsShort[now.month - 1].toUpperCase()} ${now.year}', style: pixel(6, color: ink)),
-              const Spacer(),
-              Text('${shown.length} ${shown.length == 1 ? 'DAY' : 'DAYS'}', style: pixel(6, color: alpha(ink, 0.6))),
-            ]),
+            SizedBox(
+              width: 16 * 10 + 15 * 3,
+              child: Row(children: [
+                Text('${monthsShort[now.month - 1].toUpperCase()} ${now.year}', style: pixel(6, color: ink)),
+                const Spacer(),
+                Text('${shown.length} ${shown.length == 1 ? 'DAY' : 'DAYS'}', style: pixel(6, color: alpha(ink, 0.6))),
+              ]),
+            ),
             const SizedBox(height: 4),
             // two rows (1-16, 17-end), each printed a hair out of line, the way
             // a cheap sticker printer drifts; different on every card
-            LayoutBuilder(builder: (context, box) {
-              const gap = 3.0;
-              final sz = ((box.maxWidth - 8 - gap * 15) / 16).clamp(5.0, 11.0);
+            Builder(builder: (context) {
+              const gap = 3.0, sz = 10.0;
               Widget row(int from, int to, double dx) => Transform.translate(
                     offset: Offset(dx, 0),
                     child: Row(children: [
