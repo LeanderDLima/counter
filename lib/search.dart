@@ -81,6 +81,15 @@ class _SearchPageState extends State<SearchPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });
+    // at app launch Android won't raise the keyboard until the window has
+    // settled, so ask again a moment later, and say show outright
+    for (final ms in const [250, 600]) {
+      Future<void>.delayed(Duration(milliseconds: ms), () {
+        if (!mounted || !_focus.hasFocus && _focus.context == null) return;
+        if (!_focus.hasFocus) _focus.requestFocus();
+        SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      });
+    }
   }
 
   @override

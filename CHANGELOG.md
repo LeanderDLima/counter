@@ -25,7 +25,7 @@ building anything big.
 - The full-screen code background is livelier (faster drift, bigger breathing) and has no sweeping shine any more, and more contrast: a darker base with richer colour and deeper shadows.
 - Stats: bigger numbers, and each tile gets a little colourful pixel chart (shows per day, active days, the last 7 days of your streak, every wallet card). No more NEW label when there's nothing earlier to compare with.
 - The dirham sign in big numbers and on the Today receipt is drawn thin, on the same pixel grid as the digits, so it matches like AED does.
-- Open in search: search is simply there when the app opens, already blurred, with Cards behind it. No tab loading or switching shows through, and the What's new and backup prompts wait until you close search.
+- Open in search: search is simply there when the app opens, already blurred, with Cards behind it and the keyboard up. No tab loading or switching shows through, and the What's new and backup prompts wait until you close search.
 - Credits: Alwin joins the testers.
 - New card: the six types are tidier panels, each with its icon, name and a few words that never get cut off. They rise in one after another, and the icons breathe gently, each slightly out of step. The one you pick lights up in your colour.
 - The full-screen code background moves over the whole screen, top to bottom, and keeps moving for 20 seconds after your last touch.
