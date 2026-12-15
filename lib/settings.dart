@@ -1477,6 +1477,22 @@ class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStat
                 ),
               ),
               const SizedBox(height: 60),
+              // the sign-off
+              Center(
+                child: Text.rich(
+                  TextSpan(style: mono(22, color: Pal.muted, height: 1.25), children: [
+                    const TextSpan(text: 'I never expected anyone else\nto use this, so thank '),
+                    TextSpan(
+                        text: 'you.',
+                        style: mono(22, color: const Color(0xFFE5484D)).copyWith(fontWeight: FontWeight.w900, shadows: const [
+                          // VT323 has no bold, so the word is drawn twice, a pixel apart
+                          Shadow(color: Color(0xFFE5484D), offset: Offset(0.9, 0)),
+                        ])),
+                  ]),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 28),
               Center(child: Text('NO SIGNAL NEEDED.', style: mono(30, color: alpha(Colors.white, 0.8)))),
             ],
           ),

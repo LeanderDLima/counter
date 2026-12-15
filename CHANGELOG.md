@@ -19,6 +19,8 @@ building anything big.
 
 ## Next release
 
+- What's new shows again after an update. It follows the app's version now, so it can't be forgotten, and lists what came in 2.0 to 2.3.
+- Credits end with a thank-you.
 - Something small happens if you tap the heart at the bottom of Settings seven times.
 - Card tilt is calmer in the hand without losing any feel: the sensor is lightly smoothed, and a soft threshold of about 1° lets hand shake fade out while a real tilt (even a slow one) still carries the card. No hard cut-off, so there's nothing to feel.
 
