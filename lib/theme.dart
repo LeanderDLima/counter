@@ -124,6 +124,17 @@ ThemeData buildTheme(Color accent) {
           borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(color: accent, width: 1.5)),
     ),
+    // the clock you pick times on, in COUNTER's own type
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: Pal.panel,
+      dialBackgroundColor: Colors.black,
+      dialHandColor: accent,
+      hourMinuteTextStyle: mono(64, color: Pal.ink, height: 1),
+      dayPeriodTextStyle: pixel(10),
+      dialTextStyle: pixel(11),
+      helpTextStyle: pixel(10, color: Pal.muted),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Pal.surface2,
       contentTextStyle: pixel(12),

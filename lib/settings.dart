@@ -75,6 +75,31 @@ class SettingsPage extends StatelessWidget {
         child: Icon(i, size: 20, color: store.tint),
       );
 
+  /// A time saved as an hour and a minute, shown on the clock format you picked.
+  String _time(String hourKey, String minuteKey) =>
+      clockLabel(DateTime(2000, 1, 1, store.number(hourKey), store.number(minuteKey)));
+
+  /// A time setting: tap to pick it on the clock.
+  Widget _clock(BuildContext context, String hourKey, String minuteKey, IconData icon, Color col, String title,
+      String sub) {
+    Future<void> pick() async {
+      final t = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(hour: store.number(hourKey), minute: store.number(minuteKey)),
+        initialEntryMode: TimePickerEntryMode.dial,
+        helpText: title.toUpperCase(),
+      );
+      if (t == null) return;
+      haptic(store.flag('haptics'));
+      await store.put(minuteKey, t.minute);
+      await store.put(hourKey, t.hour);
+    }
+
+    return _row(icon, col, title, sub,
+        onTap: pick,
+        trailing: Text(_time(hourKey, minuteKey), style: pixel(10, color: Pal.ink)));
+  }
+
   Widget _row(IconData icon, Color col, String title, String sub,
       {Widget? trailing, VoidCallback? onTap}) {
     return InkWell(
@@ -507,16 +532,15 @@ class SettingsPage extends StatelessWidget {
                   _cycle('remindDays', Icons.event_outlined, blue, 'How early',
                       'Expiring points and gift cards, renewals and due dates', const [1, 3, 7, 14],
                       (v) => v == 1 ? 'A DAY' : '$v DAYS'),
-                  _cycle('remindHour', Icons.schedule_rounded, blue, 'At what time',
-                      'When date reminders arrive', const [8, 10, 12, 18, 20],
-                      (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
+                  _clock(context, 'remindHour', 'remindMinute', Icons.schedule_rounded, blue, 'At what time',
+                      'When date reminders arrive'),
                   _toggle('quietNights', Icons.bedtime_outlined, blue, 'Quiet nights',
-                      'Nothing between ${clockLabel(DateTime(2000, 1, 1, store.number('quietFrom')))} and ${clockLabel(DateTime(2000, 1, 1, store.number('quietTo')))}; it waits for the morning. Doors-open and your own reminders stay on time'),
+                      'Nothing between ${_time('quietFrom', 'quietFromMinute')} and ${_time('quietTo', 'quietToMinute')}; it waits for the morning. Doors-open and your own reminders stay on time'),
                   if (store.flag('quietNights')) ...[
-                    _cycle('quietFrom', Icons.nightlight_outlined, blue, 'Quiet from', 'When the quiet hours start',
-                        const [20, 21, 22, 23, 0], (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
-                    _cycle('quietTo', Icons.wb_sunny_outlined, blue, 'Quiet until', 'When reminders can arrive again',
-                        const [6, 7, 8, 9, 10], (v) => clockLabel(DateTime(2000, 1, 1, v as int))),
+                    _clock(context, 'quietFrom', 'quietFromMinute', Icons.nightlight_outlined, blue, 'Quiet from',
+                        'When the quiet hours start'),
+                    _clock(context, 'quietTo', 'quietToMinute', Icons.wb_sunny_outlined, blue, 'Quiet until',
+                        'When reminders can arrive again'),
                   ],
                   _toggle('ticketEve', Icons.confirmation_number_outlined, blue, 'The evening before',
                       'A note at 19:00 the night before a ticket'),
