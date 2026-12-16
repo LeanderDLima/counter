@@ -226,9 +226,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _links = Launch.i.links.listen(_link);
     _motion = MotionGestures(store: store, onPanic: _panic, onShake: _shake)..sync();
     store.addListener(_motion.sync);
-    Launch.i.initial().then((l) {
-      if (l != null) _link(l);
-    });
     // opening straight into search: the tabs stay covered in black for as long
     // as search is open, so nothing loads, switches or shifts behind the blur
     _cover = !_locked &&
@@ -238,8 +235,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // under search sits Cards from the first frame (unless you picked a tab to
     // open on), so nothing switches behind the blur
     if (_cover && const {'today', 'search'}.contains(store.opt('startTab'))) _tab = 1;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      // opened by a link (an NFC tag, a shortcut, the widget, a shared card):
+      // go exactly there, and skip opening into search and the usual prompts
+      final launch = await Launch.i.initial();
+      if (!mounted) return;
+      if (launch != null) {
+        if (_cover) setState(() => _cover = false);
+        await _link(launch);
+        maybeAutoBackup(store);
+        return;
+      }
       if (_cover) {
         search(instant: true).then((_) {
           // the usual prompts wait until you're done searching

@@ -20,6 +20,7 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 
 ## Next release
 
+- Fixed: opening COUNTER from an NFC tag, a shortcut or the widget no longer pops search and the keyboard over the card when Open in search is on. A link always goes straight where it points.
 - COUNTER talks like a terminal now, in the VT323 font, with a blinking cursor while it works: "> READING BARCODE…" on a screenshot, "> READING THE PDF…", "> PRINTING…" for the printable backup, "> SEALING…" when a backup is encrypted.
 - Copies and saves say so in the same voice: "> COPIED. PASTE AWAY.", and a backup tells you what it saved ("> SAVED · 14 CARDS · 3 TICKETS").
 - The Today receipt's last line changes once a day (KEEP THIS RECEIPT, CASH, CARD OR COUNTER?, COME AGAIN…), and the header says OPEN LATE after midnight or EARLY BIRD before 7.
