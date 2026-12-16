@@ -78,13 +78,15 @@ Future<void> setUpAutoBackup(BuildContext context, Store store) async {
   }
 }
 
-/// A month without a backup and at least three cards: ask once, then wait
-/// another month before asking again.
+/// Once you have three cards: offer weekly backups straight away (Android
+/// needs you to pick the folder, so it can't just be on). After that, a month
+/// without a backup asks again, at most once a month.
 Future<void> maybeNudgeBackup(BuildContext context, Store store) async {
   if (!store.flag('backupNudge') || store.flag('autoBackup') || store.all.length < 3) return;
   final last = store.number('lastBackupAt');
+  final first = store.number('backupNudgedAt') == 0 && last == 0;
   final since = last == 0 ? _now - (store.all.map((c) => c.created).reduce((a, b) => a < b ? a : b)) : _now - last;
-  if (since < 30 * _day || _now - store.number('backupNudgedAt') < 30 * _day) return;
+  if (!first && (since < 30 * _day || _now - store.number('backupNudgedAt') < 30 * _day)) return;
   await store.put('backupNudgedAt', _now);
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
@@ -95,11 +97,14 @@ Future<void> maybeNudgeBackup(BuildContext context, Store store) async {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('A MONTH WITHOUT A BACKUP', style: pixel(12, color: Colors.white)),
+          Text(first ? 'KEEP A WEEKLY BACKUP?' : 'A MONTH WITHOUT A BACKUP', style: pixel(12, color: Colors.white)),
           const SizedBox(height: 8),
           Text(
-              'Your ${store.all.length} cards only live on this phone. If it gets lost, so do they. '
-              'A backup is one file you keep somewhere safe.',
+              first
+                  ? 'Your ${store.all.length} cards only live on this phone. Pick a folder once and COUNTER '
+                      'saves a backup there every week, newest five kept.'
+                  : 'Your ${store.all.length} cards only live on this phone. If it gets lost, so do they. '
+                      'A backup is one file you keep somewhere safe.',
               style: ui(15, color: Pal.muted, height: 1.4)),
           const SizedBox(height: 16),
           BigButton(

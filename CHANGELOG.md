@@ -19,6 +19,7 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 
 ## Next release
 
+- Weekly backups, offered early: once you have three cards, COUNTER asks once whether to keep a weekly backup (pick a folder and it's on). Before, it only asked after a month without one.
 - Tests: saving and loading cards, encrypted and plain backups, Catima import, picture files and repeating-reminder dates are checked on every build, and a failing test stops the build.
 - docs/FEATURES.md lists everything COUNTER does; docs/SETTINGS.md audits every setting.
 - Tidied away a countdown timer nothing used.
