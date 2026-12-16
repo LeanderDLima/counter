@@ -39,7 +39,10 @@ jobs:
           grep -qx "$WANT" pubspec.yaml || { echo "pubspec.yaml should say: $WANT"; exit 1; }
 
       - name: Generate the Android project
-        run: flutter create --platforms=android --org com.leander --project-name counter .
+        run: |
+          flutter create --platforms=android --org com.leander --project-name counter .
+          # flutter create adds a sample counter-app test that isn't ours
+          rm -f test/widget_test.dart
 
       - name: Signing key (if the KEYSTORE_B64 secret is set)
         env:
