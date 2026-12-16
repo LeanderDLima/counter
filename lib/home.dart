@@ -61,7 +61,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     copyCsv: () {
       Clipboard.setData(ClipboardData(text: store.toCsv()));
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('EVERYTHING COPIED AS CSV · PASTE IT ANYWHERE')));
+          content: Text('> COPIED EVERYTHING AS CSV. PASTE IT ANYWHERE.', style: mono(21, color: Pal.ink, height: 1.05))));
     },
     command: _command,
   );
@@ -167,11 +167,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (bytes == null || !mounted) break;
         if (isPdf(bytes)) {
           // a PDF ticket or card: find its barcode and start a new card from that page
-          final got = await scanPdfBytes(bytes);
+          final got = await working(context, '> READING THE PDF…', () => scanPdfBytes(bytes));
           if (!mounted) break;
           if (got == null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('> READ THE FIRST PAGES. NO BARCODE.\n> SCREENSHOT THE CODE INSTEAD?')));
+            say(context, '> READ THE FIRST PAGES. NO BARCODE.\n> SCREENSHOT THE CODE INSTEAD?');
           } else {
             await openAddCard(context, store, sharedImage: got.page);
           }
@@ -536,11 +535,19 @@ class _StatusStripState extends State<StatusStrip> {
   Timer? _t;
   DateTime _now = DateTime.now();
   bool _blink = true;
+  bool _airplane = false;
+
+  Future<void> _checkAirplane() async {
+    final a = await Launch.i.airplaneMode();
+    if (mounted && a != _airplane) setState(() => _airplane = a);
+  }
 
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+    _checkAirplane();
+    _t = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (t.tick % 10 == 0 && mounted && Perf.visible(context)) _checkAirplane();
       if (mounted && Perf.visible(context)) {
         setState(() {
           _now = DateTime.now();
@@ -580,7 +587,7 @@ class _StatusStripState extends State<StatusStrip> {
         child: Container(width: 7, height: 7, color: Pal.good),
       ),
       const SizedBox(width: 6),
-      Text('OFFLINE', style: pixel(9, color: Pal.muted)),
+      Text(_airplane ? 'OFFLINE · AS ALWAYS' : 'OFFLINE', style: pixel(9, color: Pal.muted)),
       const Spacer(),
       Text('${n.toString().padLeft(2, '0')} CARDS',
           style: pixel(9, color: Pal.muted)),

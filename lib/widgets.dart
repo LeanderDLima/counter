@@ -2052,3 +2052,68 @@ Set<int> memoryDrawOf(CardItem c) {
 }
 
 bool hasMemory(CardItem c) => c.s('memory').isNotEmpty || memoryDrawOf(c).isNotEmpty;
+
+
+// ---------------------------------------------------------------------------
+// COUNTER's terminal voice: short lines that start with > in the VT323 font,
+// for things that went wrong, things that worked, and work in progress.
+// ---------------------------------------------------------------------------
+
+/// A one-off message in the terminal voice ("> COPIED. PASTE AWAY.").
+void say(BuildContext context, String line) {
+  if (!context.mounted) return;
+  final m = ScaffoldMessenger.of(context);
+  m.hideCurrentSnackBar();
+  m.showSnackBar(SnackBar(content: Text(line, style: mono(21, color: Pal.ink, height: 1.05))));
+}
+
+/// "> READING BARCODE…" with a blinking cursor while [work] runs.
+Future<T> working<T>(BuildContext context, String line, Future<T> Function() work) async {
+  ScaffoldMessengerState? m;
+  if (context.mounted) {
+    m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
+      duration: const Duration(minutes: 2),
+      content: TermLine(line),
+    ));
+  }
+  try {
+    return await work();
+  } finally {
+    m?.hideCurrentSnackBar();
+  }
+}
+
+/// A terminal line with a blinking block cursor after it.
+class TermLine extends StatefulWidget {
+  const TermLine(this.line, {super.key, this.size = 21});
+  final String line;
+  final double size;
+
+  @override
+  State<TermLine> createState() => _TermLineState();
+}
+
+class _TermLineState extends State<TermLine> {
+  Timer? _t;
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 450), (_) {
+      if (mounted) setState(() => _on = !_on);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text('${widget.line}${_on ? ' \u2588' : '  '}',
+      style: mono(widget.size, color: Pal.ink, height: 1.05));
+}

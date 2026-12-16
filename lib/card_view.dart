@@ -862,8 +862,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                             label: 'Copy',
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: c.code));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('NUMBER COPIED')));
+                              say(context, '> COPIED. PASTE AWAY.');
                             })),
                     // a ticket in the scrapbook is kept as it was, for good
                     if (!c.isPast) ...[
@@ -932,8 +931,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       if (raw.isEmpty) return;
       buzz('tick');
       Clipboard.setData(ClipboardData(text: raw));
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ticket && c.s('ref').isNotEmpty ? 'BOOKING REF COPIED' : 'NUMBER COPIED')));
+      say(context, ticket && c.s('ref').isNotEmpty ? '> BOOKING REF COPIED. PASTE AWAY.' : '> COPIED. PASTE AWAY.');
     }
 
     final number = GestureDetector(

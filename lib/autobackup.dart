@@ -67,7 +67,7 @@ Future<void> setUpAutoBackup(BuildContext context, Store store) async {
     await store.put('autoBackup', true);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('BACKED UP · A NEW ONE EVERY WEEK, NEWEST 5 KEPT')));
+          SnackBar(content: Text('> BACKED UP. A NEW ONE EVERY WEEK, NEWEST 5 KEPT.', style: mono(21, color: Pal.ink, height: 1.05))));
     }
   } else {
     await store.put('autoBackupDir', old);

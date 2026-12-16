@@ -31,20 +31,18 @@ Future<void> printBackup(BuildContext context, Store store) async {
   );
   if (ok != true) return;
   try {
-    final bytes = await _build(store);
+    final bytes = await working(context, '> PRINTING…', () => _build(store));
     final now = DateTime.now();
     final uri = await FilePicker.saveFile(
       fileName: 'COUNTER-printout-${now.year}-${two(now.month)}-${two(now.day)}.pdf',
       bytes: bytes,
     );
     if (uri != null && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('PDF SAVED · OPEN IT TO PRINT')));
+      say(context, '> PRINTED TO PDF. OPEN IT TO PRINT FOR REAL.');
     }
   } catch (_) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('COULD NOT MAKE THE PDF')));
+      say(context, '> COULDN\'T MAKE THE PDF. TRY AGAIN.');
     }
   }
 }

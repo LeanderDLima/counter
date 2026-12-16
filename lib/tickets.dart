@@ -94,6 +94,12 @@ class _TicketsPageState extends State<TicketsPage> {
                       child: _Stub(store: store, c: c),
                     ),
                 ],
+                if (past.isEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text('KEPT FOR GOOD · 0', style: pixel(10, color: Pal.muted)),
+                  const SizedBox(height: 6),
+                  Text('> NOTHING TORN YET.', style: mono(20, color: Pal.faint)),
+                ],
                 if (past.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(children: [

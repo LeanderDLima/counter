@@ -567,8 +567,7 @@ class SettingsPage extends StatelessWidget {
                   final ok = await authenticate(
                       v ? 'Turn on app lock' : 'Turn off app lock');
                   if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('> STILL LOCKED. THE PHONE DIDN\'T RECOGNISE YOU.')));
+                    say(context, '> STILL LOCKED. THE PHONE DIDN\'T RECOGNISE YOU.');
                   }
                   return ok;
                 }),
@@ -1272,7 +1271,9 @@ class ArchivedPage extends StatelessWidget {
         builder: (context, _) {
           final l = store.archived;
           if (l.isEmpty) {
-            return Center(child: Text('NOTHING ARCHIVED', style: pixel(12, color: Pal.muted)));
+            return Center(
+                child: Text('> NOTHING ARCHIVED.\n> EVERYTHING\'S STILL IN PLAY.',
+                    style: mono(22, color: Pal.muted, height: 1.1)));
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),

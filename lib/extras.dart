@@ -235,8 +235,7 @@ class TicketExtras extends StatelessWidget {
         trailing: GestureDetector(
           onTap: () {
             Clipboard.setData(ClipboardData(text: c.s('ref')));
-            ScaffoldMessenger.of(context)
-                .showSnackBar(const SnackBar(content: Text('BOOKING REF COPIED')));
+            say(context, '> BOOKING REF COPIED. PASTE AWAY.');
           },
           child: Text('COPY', style: pixel(9, color: c.main)),
         ),

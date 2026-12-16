@@ -19,6 +19,11 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 
 ## Next release
 
+- COUNTER talks like a terminal now, in the VT323 font, with a blinking cursor while it works: "> READING BARCODE…" on a screenshot, "> READING THE PDF…", "> PRINTING…" for the printable backup, "> SEALING…" when a backup is encrypted.
+- Copies and saves say so in the same voice: "> COPIED. PASTE AWAY.", and a backup tells you what it saved ("> SAVED · 14 CARDS · 3 TICKETS").
+- The Today receipt's last line changes once a day (KEEP THIS RECEIPT, CASH, CARD OR COUNTER?, COME AGAIN…), and the header says OPEN LATE after midnight or EARLY BIRD before 7.
+- In airplane mode the status strip says OFFLINE · AS ALWAYS.
+- Empty scrapbook: "> NOTHING TORN YET." Empty archive: "> NOTHING ARCHIVED. EVERYTHING'S STILL IN PLAY."
 - A stamp after each visit: opening a card now presses a small, slightly crooked ink stamp into the corner (date and visit number) instead of the COUNTED bar. Tap it to undo. The 10th, 25th, 50th, 100th (and so on) visits get a special stamp.
 - Messages in COUNTER's own voice when something doesn't work: no barcode in a screenshot or PDF, a file nothing can open, app lock not recognising you. The empty Tickets tab says "No tickets on file."
 - Battery saver, your way: Settings > Power user > When battery saver is on. Choose what it turns off (drifting and blinking, all animations, blur, pixel dither, tilt, real glass, 120 Hz) and whether the whole app switches to 1-bit. Out of the box it does exactly what it did before.

@@ -146,11 +146,7 @@ Future<T> _busy<T>(BuildContext context, String label, Future<T> Function() work
     builder: (d) => PopScope(
       canPop: false,
       child: AlertDialog(
-        content: Row(children: [
-          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3)),
-          const SizedBox(width: 16),
-          Expanded(child: Text(label, style: pixel(10))),
-        ]),
+        content: TermLine(label, size: 24),
       ),
     ),
   );
@@ -163,7 +159,11 @@ Future<T> _busy<T>(BuildContext context, String label, Future<T> Function() work
 
 void _say(BuildContext context, String m) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  if (m.startsWith('>')) {
+    say(context, m);
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
 }
 
 Future<Uint8List?> _pickBytes() async {
@@ -235,7 +235,9 @@ Future<void> runBackup(BuildContext context, Store store) async {
   final pw = await _exportPassword(context);
   if (pw == null || !context.mounted) return;
   try {
-    final bytes = await _busy(context, pw.isEmpty ? 'PACKING…' : 'ENCRYPTING ON YOUR PHONE…', () async {
+    final nCards = store.all.where((c) => c.type != 'ticket' && what.contains('cards')).length;
+    final nTickets = store.all.where((c) => c.type == 'ticket' && what.contains('tickets')).length;
+    final bytes = await _busy(context, pw.isEmpty ? '> PACKING…' : '> SEALING…', () async {
       final chosen = store.all
           .where((c) => c.type == 'ticket' ? what.contains('tickets') : what.contains('cards'))
           .toList();
@@ -256,10 +258,10 @@ Future<void> runBackup(BuildContext context, Store store) async {
     if (uri != null) store.put('lastBackupAt', DateTime.now().millisecondsSinceEpoch);
     if (uri != null && context.mounted) {
       _say(context,
-          'SAVED · ${(bytes.length / 1024).toStringAsFixed(0)} KB${pw.isEmpty ? '' : ' · KEEP THE PASSWORD SAFE'}');
+          '> SAVED · $nCards CARDS · $nTickets TICKETS${pw.isEmpty ? '' : '\n> SEALED. KEEP THE PASSWORD SAFE.'}');
     }
   } catch (e) {
-    if (context.mounted) _say(context, 'COULD NOT EXPORT');
+    if (context.mounted) _say(context, '> COULDN\'T SAVE THE BACKUP. YOUR CARDS ARE FINE. TRY AGAIN.');
   }
 }
 
