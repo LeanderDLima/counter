@@ -18,7 +18,7 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 - Write tap-to-open NFC tags from COUNTER itself: hold a blank tag to the back of the phone, no NFC Tools needed (added 16 Dec)
 
-## Next release
+## 2.8.0 — 16 Dec 2026
 
 - Fixed: opening COUNTER from an NFC tag, a shortcut or the widget no longer pops search and the keyboard over the card when Open in search is on. A link always goes straight where it points.
 - COUNTER talks like a terminal now, in the VT323 font, with a blinking cursor while it works: "> READING BARCODE…" on a screenshot, "> READING THE PDF…", "> PRINTING…" for the printable backup, "> SEALING…" when a backup is encrypted.

@@ -1,0 +1,1 @@
+A stamp after every visit (tap to undo), with special stamps on milestone visits. COUNTER talks like a terminal when it works, succeeds or fails. Battery saver you configure, even switching to 1-bit. Fixes NFC tags opening search.

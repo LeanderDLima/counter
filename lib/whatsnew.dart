@@ -17,8 +17,10 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
-  (Icons.picture_as_pdf_outlined, 'Cards from PDFs', "Open or share a PDF ticket or card with COUNTER, or tap OR FROM A PDF when adding one. COUNTER finds the barcode."),
-  (Icons.contactless_outlined, 'Block tap-to-pay', "Settings > At the counter. While a card is shown, your phone won't pay by accident at the card reader. Off unless you turn it on."),
+  (Icons.approval_outlined, 'A stamp for every visit', "Open a card and an ink stamp lands in the corner with the date and visit number. Tap it to undo. Milestone visits get a special one."),
+  (Icons.terminal_rounded, 'COUNTER talks back', "Reading, printing, sealing, copying: COUNTER says what it's doing in its own terminal voice."),
+  (Icons.battery_saver_outlined, 'Battery saver, your way', "Settings > Power user: choose what battery saver turns off, or switch the whole app to 1-bit."),
+  (Icons.nfc_rounded, 'NFC tags open straight to the card', "No more search and keyboard on top when a tag, shortcut or the widget opens COUNTER."),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {
