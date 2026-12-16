@@ -13,5 +13,4 @@ pubspec.lock
 # Android project is generated in CI by `flutter create` + tool/patch_android.py
 /android/
 /ios/
-/test/
 site/shots/raw/
