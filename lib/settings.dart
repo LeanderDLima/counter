@@ -454,6 +454,8 @@ class SettingsPage extends StatelessWidget {
                     'When a card is open full screen'),
                 _toggle('awake', Icons.bolt_outlined, amber, 'Keep screen awake',
                     'Until you leave the card'),
+                _toggle('blockTapPay', Icons.contactless_outlined, blue, 'Block tap-to-pay',
+                    'While a card is shown, so your bank card can\'t pay by accident at the reader. Tap-to-share still works'),
                 _toggle('hideNumbers', Icons.visibility_off_outlined, blue, 'Hide numbers',
                     'Hides card numbers on cards and lists. Full screen still shows them for the cashier'),
               ]),

@@ -1,0 +1,18 @@
+Your loyalty cards, gym membership, coffee stamps, library card and event tickets usually live in a dozen apps that each want an account, notifications and your location. COUNTER keeps them in one place: on your phone, and nowhere else.
+
+<b>Fully offline.</b> COUNTER has no INTERNET permission at all, so it has no way to reach the network. No account, no tracking, no ads, nothing uploaded.
+
+<b>What it does</b>
+<ul>
+<li>Add cards by scanning a barcode or QR code, or from a screenshot</li>
+<li>Show codes full screen at the till, with brightness turned up</li>
+<li>Points, balances, stamp cards and memberships, with what each is worth</li>
+<li>Tickets with countdowns, and a Today page for what's due</li>
+<li>Reminders before things expire, set per card, plus your own dated reminders, with quiet nights at the hours you choose</li>
+<li>Flip any card to see a back like a real one</li>
+<li>Pass a card to another phone by holding them together (NFC), still with no internet</li>
+<li>Encrypted .counter backups you keep wherever you like</li>
+<li>A normal look or a 1-bit terminal look</li>
+</ul>
+
+Open source under GPL-3.0.

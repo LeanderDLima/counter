@@ -96,6 +96,12 @@ def patch_manifest():
             '                <category android:name="android.intent.category.DEFAULT" />\n'
             '                <data android:mimeType="image/*" />\n'
             '            </intent-filter>\n'
+            '            <intent-filter android:label="Add to COUNTER">\n'
+            '                <action android:name="android.intent.action.SEND" />\n'
+            '                <action android:name="android.intent.action.VIEW" />\n'
+            '                <category android:name="android.intent.category.DEFAULT" />\n'
+            '                <data android:mimeType="application/pdf" />\n'
+            '            </intent-filter>\n'
         )
         s = s.replace("        </activity>", links + "        </activity>", 1)
         parts = (
@@ -227,6 +233,31 @@ class MainActivity : FlutterFragmentActivity() {{
 
     private var pendingFile: ByteArray? = null
 
+    // Block tap-to-pay: while a card is shown, NFC reader mode stops the phone
+    // acting as a bank card. Paused while COUNTER itself is sharing by NFC.
+    private var payBlock = false
+    private var nfcSharing = false
+
+    private fun applyPayBlock() {{
+        val a = android.nfc.NfcAdapter.getDefaultAdapter(this) ?: return
+        try {{
+            if (payBlock && !nfcSharing) {{
+                val f = android.nfc.NfcAdapter.FLAG_READER_NFC_A or android.nfc.NfcAdapter.FLAG_READER_NFC_B or
+                    android.nfc.NfcAdapter.FLAG_READER_NFC_F or android.nfc.NfcAdapter.FLAG_READER_NFC_V or
+                    android.nfc.NfcAdapter.FLAG_READER_NFC_BARCODE or android.nfc.NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or
+                    android.nfc.NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
+                a.enableReaderMode(this, {{ _ -> }}, f, null)
+            }} else {{
+                a.disableReaderMode(this)
+            }}
+        }} catch (e: Exception) {{ }}
+    }}
+
+    override fun onResume() {{
+        super.onResume()
+        if (payBlock && !nfcSharing) applyPayBlock()
+    }}
+
     private fun linkOf(i: Intent?): String? {{
         if (i == null) return null
         val uri: Uri? = when (i.action) {{
@@ -333,6 +364,8 @@ class MainActivity : FlutterFragmentActivity() {{
                     result.success(if (a == null || !hce) "none" else if (!a.isEnabled) "off" else "on")
                 }}
                 "nfcShare" -> {{
+                    nfcSharing = true
+                    applyPayBlock()
                     CounterNfc.link = call.argument<String>("link")
                     CounterNfc.reset()
                     CounterNfc.onSent = {{ runOnUiThread {{ launchChannel?.invokeMethod("nfcSent", null) }} }}
@@ -395,7 +428,45 @@ class MainActivity : FlutterFragmentActivity() {{
                 }}
                 "nfcStop" -> {{
                     CounterNfc.link = null
+                    nfcSharing = false
+                    applyPayBlock()
                     result.success(null)
+                }}
+                "payBlock" -> {{
+                    payBlock = call.arguments as? Boolean ?: false
+                    applyPayBlock()
+                    result.success(null)
+                }}
+                "pdfPages" -> {{
+                    // PDF pages as pictures, so the barcode reader can look at them
+                    val bytes = call.arguments as? ByteArray
+                    Thread {{
+                        val out = ArrayList<ByteArray>()
+                        try {{
+                            val f = java.io.File(cacheDir, "import.pdf")
+                            f.writeBytes(bytes ?: ByteArray(0))
+                            val fd = android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                            val r = android.graphics.pdf.PdfRenderer(fd)
+                            for (n in 0 until minOf(r.pageCount, 6)) {{
+                                val page = r.openPage(n)
+                                val scale = 1600f / maxOf(page.width, 1)
+                                val bmp = android.graphics.Bitmap.createBitmap(
+                                    (page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1),
+                                    android.graphics.Bitmap.Config.ARGB_8888)
+                                bmp.eraseColor(android.graphics.Color.WHITE)
+                                page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                page.close()
+                                val s = java.io.ByteArrayOutputStream()
+                                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, s)
+                                bmp.recycle()
+                                out.add(s.toByteArray())
+                            }}
+                            r.close()
+                            fd.close()
+                            f.delete()
+                        }} catch (e: Exception) {{ }}
+                        runOnUiThread {{ result.success(out) }}
+                    }}.start()
                 }}
                 else -> result.notImplemented()
             }}

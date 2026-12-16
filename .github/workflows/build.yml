@@ -27,7 +27,16 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # pinned so F-Droid builds with the exact same Flutter
+          flutter-version: 3.50.3
           cache: true
+
+      - name: pubspec.yaml version matches VERSION (F-Droid reads pubspec)
+        run: |
+          V=$(tr -d '[:space:]' < VERSION)
+          IFS=. read -r A B C <<< "$V"
+          WANT="version: $V+$((A*10000 + B*100 + C))"
+          grep -qx "$WANT" pubspec.yaml || { echo "pubspec.yaml should say: $WANT"; exit 1; }
 
       - name: Generate the Android project
         run: flutter create --platforms=android --org com.leander --project-name counter .
@@ -136,6 +145,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # pinned so F-Droid builds with the exact same Flutter
+          flutter-version: 3.50.3
           cache: true
 
       - name: Build COUNTER DEV for the emulator (x86_64)

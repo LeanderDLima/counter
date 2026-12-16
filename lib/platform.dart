@@ -94,6 +94,23 @@ class Launch {
     }
   }
 
+  /// Block tap-to-pay: while on, the phone won't act as a bank card.
+  Future<void> payBlock(bool on) async {
+    try {
+      await _ch.invokeMethod<void>('payBlock', on);
+    } catch (_) {}
+  }
+
+  /// A PDF's first pages as pictures (PNG), for reading barcodes off them.
+  Future<List<Uint8List>> pdfPages(Uint8List bytes) async {
+    try {
+      final r = await _ch.invokeMethod<List<Object?>>('pdfPages', bytes);
+      return [for (final x in r ?? const <Object?>[]) if (x is Uint8List) x];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// While sharing, this phone answers NFC like a tag holding [link].
   Future<void> nfcShare(String? link) async {
     try {
@@ -233,4 +250,24 @@ const liveLabels = {
 void buzz([String kind = 'tick']) {
   if (!hapticsOn) return;
   Launch._ch.invokeMethod('buzz', kind).catchError((_) {});
+}
+
+/// Block tap-to-pay while a card's code is on screen (Settings > At the
+/// counter, off by default). Pages hold it while they're open; it lifts when
+/// the last one closes. Sharing a card by NFC pauses it by itself.
+class PayBlock {
+  PayBlock._();
+  static int _holds = 0;
+
+  /// Returns whether this page holds the block (so it releases it later).
+  static bool hold(Store store) {
+    if (!store.flag('blockTapPay')) return false;
+    if (_holds++ == 0) Launch.i.payBlock(true);
+    return true;
+  }
+
+  static void release() {
+    if (_holds == 0) return;
+    if (--_holds == 0) Launch.i.payBlock(false);
+  }
 }
