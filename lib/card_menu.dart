@@ -12,6 +12,7 @@ import 'sounds.dart';
 import 'store.dart';
 import 'tapshare.dart';
 import 'theme.dart';
+import 'widgets.dart' show say;
 
 /// Everything you can do to one card. Long-press a card, or swipe it left.
 void showCardMenu(BuildContext context, Store store, CardItem c) {
