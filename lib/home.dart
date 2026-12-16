@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'add_card.dart';
+import 'visit_stamp.dart';
 import 'scan.dart' show isPdf, scanPdfBytes;
 import 'autobackup.dart';
 import 'bulk.dart';
@@ -170,7 +171,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           if (!mounted) break;
           if (got == null) {
             ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('NO BARCODE FOUND IN THAT PDF')));
+                const SnackBar(content: Text('> READ THE FIRST PAGES. NO BARCODE.\n> SCREENSHOT THE CODE INSTEAD?')));
           } else {
             await openAddCard(context, store, sharedImage: got.page);
           }
@@ -689,15 +690,9 @@ class _CardsPageState extends State<CardsPage> {
       Timer(const Duration(seconds: 5), bar.close);
       return;
     }
-    final m = ScaffoldMessenger.of(context);
-    m.hideCurrentSnackBar();
-    final bar = m.showSnackBar(SnackBar(
-      duration: const Duration(seconds: 5),
-      content: Text('COUNTED · ${c.name.toUpperCase()}'),
-      action: SnackBarAction(label: 'UNDO', textColor: c.main, onPressed: () => store.unmarkUsed(c)),
-    ));
-    // Android keeps bars with a button up until tapped; close it ourselves
-    Timer(const Duration(seconds: 5), bar.close);
+    // an ink stamp in the corner instead of a bar: tap it to undo
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    showVisitStamp(context, c, onUndo: () => store.unmarkUsed(c), motion: store.flag('motion'));
   }
 
   void _actions(CardItem c) => showCardMenu(context, store, c);

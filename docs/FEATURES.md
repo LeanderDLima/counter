@@ -11,6 +11,7 @@ Last checked against the code: version 2.7 (December 2026).
 - **Adding:** camera scan, a screenshot, a PDF, typed number, up to 20 screenshots at once, Quick add (guesses type and colour from about 50 store names, mostly UAE), sharing an image or PDF into COUNTER. Warns before adding a duplicate.
 - **Custom fields:** 15 field types, savable as templates.
 - **Per-card menu:** open, edit, tap phones to share, send as a .counter file, add to home screen, write a tap-to-open NFC tag, duplicate, delete.
+- **Visit stamp:** opening a card stamps the date and visit number in the corner (tap to undo); milestone visits get a special stamp.
 - **Archive:** archived cards, and sleeping-card nudges.
 - **Your own reminders** on any card, once or repeating.
 

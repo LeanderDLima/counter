@@ -382,7 +382,7 @@ class _AddCardPageState extends State<AddCardPage> {
     final r = got.result;
     if (r == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('NO BARCODE FOUND. TRY A SHARPER SCREENSHOT OR TYPE IT.')));
+          content: Text('> NO BARCODE IN THAT ONE.\n> A SHARPER SCREENSHOT USUALLY DOES IT. OR TYPE THE NUMBER.')));
       return;
     }
     if (await _maybeShared(r.code)) return;
@@ -406,7 +406,7 @@ class _AddCardPageState extends State<AddCardPage> {
     if (!mounted) return;
     if (got == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('NO BARCODE FOUND IN THAT PDF. TRY A SCREENSHOT OR TYPE IT.')));
+          content: Text('> READ THE FIRST PAGES. NO BARCODE.\n> SCREENSHOT THE CODE INSTEAD?')));
       return;
     }
     if (await _maybeShared(got.result.code)) return;

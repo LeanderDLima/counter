@@ -125,7 +125,7 @@ Future<void> openCardFile(BuildContext context, Map<String, dynamic> f) async {
   final r = await OpenFilex.open(path);
   if (r.type != ResultType.done && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('NO APP ON THIS PHONE CAN OPEN THAT FILE')));
+        const SnackBar(content: Text('> NOTHING ON THIS PHONE OPENS THAT KIND OF FILE.')));
   }
 }
 

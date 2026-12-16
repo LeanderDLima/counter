@@ -19,6 +19,8 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 
 ## Next release
 
+- A stamp after each visit: opening a card now presses a small, slightly crooked ink stamp into the corner (date and visit number) instead of the COUNTED bar. Tap it to undo. The 10th, 25th, 50th, 100th (and so on) visits get a special stamp.
+- Messages in COUNTER's own voice when something doesn't work: no barcode in a screenshot or PDF, a file nothing can open, app lock not recognising you. The empty Tickets tab says "No tickets on file."
 - Battery saver, your way: Settings > Power user > When battery saver is on. Choose what it turns off (drifting and blinking, all animations, blur, pixel dither, tilt, real glass, 120 Hz) and whether the whole app switches to 1-bit. Out of the box it does exactly what it did before.
 - Calm mode is gone: Animations and the other switches already do the same job one by one. If you had it on, Animations is now off.
 - Weekly backups, offered early: once you have three cards, COUNTER asks once whether to keep a weekly backup (pick a folder and it's on). Before, it only asked after a month without one.

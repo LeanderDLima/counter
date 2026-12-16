@@ -568,7 +568,7 @@ class SettingsPage extends StatelessWidget {
                       v ? 'Turn on app lock' : 'Turn off app lock');
                   if (!ok && context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('COULD NOT CONFIRM IT WAS YOU')));
+                        content: Text('> STILL LOCKED. THE PHONE DIDN\'T RECOGNISE YOU.')));
                   }
                   return ok;
                 }),
