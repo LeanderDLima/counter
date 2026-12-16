@@ -167,6 +167,9 @@ class CardSurface extends StatelessWidget {
             child: Image.memory(bg,
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
+                // decode at screen width at most: the same picture, a fraction of
+                // the memory on a big photo (pixel-art backgrounds keep every pixel)
+                cacheWidth: px ? null : _screenPx(context),
                 filterQuality: px ? FilterQuality.none : FilterQuality.medium),
           ),
           // a soft shade at the bottom so the name stays readable on any picture
@@ -526,4 +529,11 @@ Uint8List? cardBgBytes(CardItem c) {
   if (b.isEmpty) return null;
   final key = '${c.id}:${b.length}:${b.hashCode}';
   return _bgCache[key] ??= base64Decode(b);
+}
+
+
+/// The screen's width in real pixels: the most detail a card picture can show.
+int _screenPx(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  return (mq.size.width * mq.devicePixelRatio).round().clamp(320, 1600).toInt();
 }

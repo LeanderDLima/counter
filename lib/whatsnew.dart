@@ -17,10 +17,8 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
-  (Icons.approval_outlined, 'A stamp for every visit', "Open a card and an ink stamp lands in the corner with the date and visit number. Tap it to undo. Milestone visits get a special one."),
-  (Icons.terminal_rounded, 'COUNTER talks back', "Reading, printing, sealing, copying: COUNTER says what it's doing in its own terminal voice."),
-  (Icons.battery_saver_outlined, 'Battery saver, your way', "Settings > Power user: choose what battery saver turns off, or switch the whole app to 1-bit."),
-  (Icons.nfc_rounded, 'NFC tags open straight to the card', "No more search and keyboard on top when a tag, shortcut or the widget opens COUNTER."),
+  (Icons.schedule_rounded, 'Times on a clock', "Reminder time and quiet hours open a clock and take exact minutes, like 22:30 or 07:15."),
+  (Icons.speed_rounded, 'Smoother on older phones', "Password backups seal without freezing the screen, and card pictures use far less memory."),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {

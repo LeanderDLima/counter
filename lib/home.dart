@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'add_card.dart';
-import 'visit_stamp.dart';
 import 'scan.dart' show isPdf, scanPdfBytes;
 import 'autobackup.dart';
 import 'bulk.dart';
@@ -703,9 +702,7 @@ class _CardsPageState extends State<CardsPage> {
       Timer(const Duration(seconds: 5), bar.close);
       return;
     }
-    // an ink stamp in the corner instead of a bar: tap it to undo
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    showVisitStamp(context, c, onUndo: () => store.unmarkUsed(c), motion: store.flag('motion'));
+    // counted quietly: no stamp or bar over the card
   }
 
   void _actions(CardItem c) => showCardMenu(context, store, c);
