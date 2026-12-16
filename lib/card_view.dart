@@ -155,7 +155,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final mode = c.data['remind']; // null = usual, 'off', or its own days
     final off = mode == 'off';
     final usual = store.number('remindDays');
-    final hour = store.number('remindHour');
+    final hour = store.number('remindHour').toInt();
+    final minute = store.number('remindMinute').toInt();
     final on = store.flag('reminders');
 
     // when the first reminder about it arrives, worked out the same way the
@@ -169,7 +170,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             : target.subtract(Duration(minutes: c.n('doors', 30).toInt() + 30));
       } else {
         final days = mode is int ? mode : usual;
-        remindAt = DateTime(target.year, target.month, target.day - days, hour);
+        remindAt = DateTime(target.year, target.month, target.day - days, hour, minute);
       }
     }
     final missed = remindAt.isBefore(now);
@@ -391,9 +392,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               !on
                   ? '> REMINDERS ARE OFF IN SETTINGS > NOTIFICATIONS.'
                   : [
-                      if (!ticket && has) 'ARRIVES AT ${clockLabel(DateTime(2000, 1, 1, hour))}',
+                      if (!ticket && has) 'ARRIVES AT ${clockLabel(DateTime(2000, 1, 1, hour, minute))}',
                       if (store.flag('quietNights'))
-                        'QUIET ${clockLabel(DateTime(2000, 1, 1, store.number('quietFrom')))}–${clockLabel(DateTime(2000, 1, 1, store.number('quietTo')))}',
+                        'QUIET ${clockLabel(DateTime(2000, 1, 1, store.number('quietFrom'), store.number('quietFromMinute')))}–${clockLabel(DateTime(2000, 1, 1, store.number('quietTo'), store.number('quietToMinute')))}',
                       ticket ? 'TICKETS CHANNEL' : 'DATES CHANNEL',
                     ].join(' · '),
               style: (on ? pixel(7, color: Pal.faint) : mono(16, color: Pal.muted))),

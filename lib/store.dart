@@ -233,6 +233,9 @@ const defaultSettings = <String, Object>{
   'quietNights': true, // nothing in the quiet hours; it waits for the morning
   'quietFrom': 22, // quiet hours start
   'quietTo': 8, // and end
+  'remindMinute': 0, // minutes for the times above, picked on the clock
+  'quietFromMinute': 0,
+  'quietToMinute': 0,
   'ticketEve': true, // the evening-before note for a ticket
   'notifyStatement': false, // a note on the 1st when last month's statement is printed
   'notifySleeping': false, // once a month: a card you haven't shown in 60 days

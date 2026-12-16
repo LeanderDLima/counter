@@ -290,6 +290,8 @@ class CardChip extends StatelessWidget {
               height: size,
               fit: BoxFit.cover,
               gaplessPlayback: true,
+              // a small chip: decode it small (pixel art keeps its pixels)
+              cacheWidth: photoPx ? null : (size * MediaQuery.of(context).devicePixelRatio * 1.5).round(),
               filterQuality: photoPx ? FilterQuality.none : FilterQuality.medium)
           : picture
           ? CustomPaint(size: Size.square(size), painter: PixPainter(pix!))

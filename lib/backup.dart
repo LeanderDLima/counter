@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -68,7 +69,15 @@ Uint8List _random(int n) {
   return Uint8List.fromList(List<int>.generate(n, (_) => r.nextInt(256)));
 }
 
-Future<Uint8List> encryptBackup(String json, String password) async {
+// The key stretching below is deliberately slow (60,000 rounds). It runs on a
+// separate thread so the screen keeps moving, which matters on older phones.
+Future<Uint8List> encryptBackup(String json, String password) =>
+    Isolate.run(() => _encrypt(json, password));
+
+Future<String> decryptBackup(Uint8List bytes, String password) =>
+    Isolate.run(() => _decrypt(bytes, password));
+
+Future<Uint8List> _encrypt(String json, String password) async {
   final salt = _random(16);
   final key = await Pbkdf2.hmacSha256(iterations: _iterations, bits: 256)
       .deriveKeyFromPassword(password: password, nonce: salt);
@@ -77,7 +86,7 @@ Future<Uint8List> encryptBackup(String json, String password) async {
 }
 
 /// Returns the JSON, or throws if the password is wrong or the file isn't ours.
-Future<String> decryptBackup(Uint8List bytes, String password) async {
+Future<String> _decrypt(Uint8List bytes, String password) async {
   if (bytes.length < 5 + 16 + 12 + 16 || ascii.decode(bytes.sublist(0, 5), allowInvalid: true) != _magic) {
     throw const FormatException('Not a COUNTER backup');
   }

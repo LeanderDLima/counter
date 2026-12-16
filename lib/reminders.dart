@@ -159,6 +159,7 @@ class Reminders {
       final snoozed = prefs.getStringList(_snoozeKey) ?? const <String>[];
       final lead = s.number('remindDays').toInt().clamp(1, 30).toInt();
       final hour = s.number('remindHour').toInt().clamp(0, 23).toInt();
+      final minute = s.number('remindMinute').toInt().clamp(0, 59).toInt();
       // collected first, then the soonest 60 are scheduled
       final plan = <({DateTime when, String title, String body, String id, int about, String kind, bool exact})>[];
       // kind picks the Android channel: 'ticket' pops up, 'date' arrives
@@ -178,12 +179,15 @@ class Reminders {
         if (aboutDay != 0 && done.contains('$cardId|$aboutDay')) return;
         // quiet nights: a note due in your quiet hours waits for them to end.
         // Not the ones tied to a set time, like doors opening
-        final qf = s.number('quietFrom'), qt = s.number('quietTo');
+        // compared in minutes of the day, so 22:30 to 07:15 works too
+        final qf = s.number('quietFrom') * 60 + s.number('quietFromMinute');
+        final qt = s.number('quietTo') * 60 + s.number('quietToMinute');
+        final m = when.hour * 60 + when.minute;
         final spansMidnight = qf > qt;
-        final inQuiet = spansMidnight ? (when.hour >= qf || when.hour < qt) : (when.hour >= qf && when.hour < qt);
+        final inQuiet = spansMidnight ? (m >= qf || m < qt) : (m >= qf && m < qt);
         if (!timed && s.flag('quietNights') && qf != qt && inQuiet) {
-          final morning = DateTime(when.year, when.month, when.day, qt);
-          when = (spansMidnight && when.hour >= qf) ? morning.add(const Duration(days: 1)) : morning;
+          final morning = DateTime(when.year, when.month, when.day, qt ~/ 60, (qt % 60).toInt());
+          when = (spansMidnight && m >= qf) ? morning.add(const Duration(days: 1)) : morning;
         }
         if (when.isBefore(now.add(const Duration(minutes: 1)))) return;
         plan.add((when: when, title: title, body: body, id: cardId, about: aboutDay, kind: kind, exact: timed));
@@ -194,7 +198,7 @@ class Reminders {
         final own = c.data['remind'];
         final cardLead = own is int ? own : lead;
         // date reminders arrive at your chosen hour, that many days ahead
-        DateTime ahead(DateTime d, [int? days]) => DateTime(d.year, d.month, d.day - (days ?? cardLead), hour);
+        DateTime ahead(DateTime d, [int? days]) => DateTime(d.year, d.month, d.day - (days ?? cardLead), hour, minute);
         switch (c.type) {
           case 'ticket':
             final w = c.date('when');
@@ -247,7 +251,7 @@ class Reminders {
 
       // the 1st of next month: last month's statement is printed
       if (s.flag('notifyStatement')) {
-        final first = DateTime(now.year, now.month + 1, 1, hour);
+        final first = DateTime(now.year, now.month + 1, 1, hour, minute);
         final last = DateTime(first.year, first.month - 1);
         await at(first, 'Your ${_month(last.month)} statement is printed',
             'Times shown, most used, busiest day. Tap to read it.', 'statement', kind: 'gentle');
@@ -260,7 +264,7 @@ class Reminders {
           ..sort((a, b) => (a.lastUsed ?? a.created).compareTo(b.lastUsed ?? b.created));
         if (asleep.isNotEmpty) {
           final c = asleep.first;
-          final mid = DateTime(now.year, now.month + (now.day >= 15 ? 1 : 0), 15, hour);
+          final mid = DateTime(now.year, now.month + (now.day >= 15 ? 1 : 0), 15, hour, minute);
           await at(mid, 'Still using ${c.name}?',
               'Not shown in a while. Keep it, or archive it from its menu.', c.id, kind: 'gentle');
         }
