@@ -16,6 +16,8 @@ building anything big.
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
+- Block tap-to-pay while a card is shown (optional): COUNTER takes NFC while a code is on screen, so the bank card can't fire by accident at the reader
+- Import from PDFs: find the barcode or QR inside a PDF ticket or card and add it
 
 ## Next release
 
