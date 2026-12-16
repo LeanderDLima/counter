@@ -17,6 +17,10 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## Next release
+
+- Removed BYTE, a hidden pixel pet that nothing in the app opened any more.
+
 ## 2.7.0 — 16 Dec 2026
 
 - Block tap-to-pay (Settings > At the counter, off by default): while a card is open or full screen, your phone won't act as a bank card, so holding it near the card reader at a till can't pay by accident. Sharing a card by tapping phones pauses it by itself.

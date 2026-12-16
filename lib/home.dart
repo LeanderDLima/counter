@@ -120,9 +120,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case 'vault':
         openVault();
         break;
-      case 'byte':
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PetPage(store: store)));
-        break;
       case 'backup':
         runBackup(context, store);
         break;
