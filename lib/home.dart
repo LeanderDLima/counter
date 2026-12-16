@@ -60,8 +60,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         openAddCard(context, store, type: type, scan: scan),
     copyCsv: () {
       Clipboard.setData(ClipboardData(text: store.toCsv()));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('> COPIED EVERYTHING AS CSV. PASTE IT ANYWHERE.', style: mono(21, color: Pal.ink, height: 1.05))));
+      say(context, '> COPIED EVERYTHING AS CSV. PASTE IT ANYWHERE.');
     },
     command: _command,
   );
