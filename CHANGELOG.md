@@ -16,6 +16,7 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
+- Write tap-to-open NFC tags from COUNTER itself: hold a blank tag to the back of the phone, no NFC Tools needed (added 16 Dec)
 
 ## Next release
 

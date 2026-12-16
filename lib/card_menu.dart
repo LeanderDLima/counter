@@ -194,7 +194,7 @@ void _nfc(BuildContext context, CardItem c) {
           onPressed: () {
             Clipboard.setData(ClipboardData(text: link));
             Navigator.pop(d);
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('LINK COPIED')));
+            say(context, '> LINK COPIED. WRITE IT TO A TAG.');
           },
           child: const Text('Copy link'),
         ),
