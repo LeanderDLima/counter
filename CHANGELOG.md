@@ -17,6 +17,10 @@ building anything big.
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 
+## Next release
+
+- Ready for F-Droid: store text, icon and screenshots in fastlane/, a fixed version number in pubspec.yaml (2.6.0 is 20600), and Flutter pinned to 3.50.3. Builds stop if pubspec.yaml and VERSION ever disagree.
+
 ## 2.6.0 — 15 Dec 2026
 
 - Faster with the same look: tabs you're not on stop redrawing in the background and catch up the instant you open them, and the app shell only rebuilds when the accent colour, big text or language change, not on every tap that saves.
