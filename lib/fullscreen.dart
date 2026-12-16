@@ -114,7 +114,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    if (widget.store.flag('motion') && !Perf.saver.value) _swell.forward();
+    if (widget.store.flag('motion') && !Perf.saverQuiet) _swell.forward();
     _payHeld = PayBlock.hold(widget.store);
     Perf.calmChanges.addListener(_sync);
     _poke();
@@ -195,7 +195,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
 
   void _sync() {
     if (!mounted) return;
-    final run = widget.store.flag('motion') && !Perf.saver.value && !_resting && !_plain;
+    final run = widget.store.flag('motion') && !Perf.saverQuiet && !_resting && !_plain;
     if (run && !_drift.isAnimating) _drift.repeat();
     if (!run && _drift.isAnimating) _drift.stop();
   }

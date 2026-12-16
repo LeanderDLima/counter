@@ -21,6 +21,7 @@ Last checked against the code: version 2.7 (December 2026).
 - Wallet layouts: wallet stack, grid, data, minimal.
 - Your member card in Settings: dressable, signed, with a back holding mini golf or a scratchpad.
 - Normal look or 1-bit (whole app black and white).
+- Battery saver (auto, on or off) with your own list of what it turns off, including switching to 1-bit.
 
 ## At the till
 - Full-screen code with a living background, max brightness, keep awake.

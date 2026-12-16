@@ -1846,7 +1846,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
         final rx = ((e.x - _bx!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         final ry = ((e.y - _by!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         if ((rx - _x).abs() > 0.08 || (ry - _y).abs() > 0.08) Perf.touch();
-        if (Perf.saver.value || _dragging) return;
+        if (Perf.saverStill || _dragging) return;
         // 1. a light low-pass: sensor noise averages out
         _fx += (rx - _fx) * 0.25;
         _fy += (ry - _fy) * 0.25;

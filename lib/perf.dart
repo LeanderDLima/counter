@@ -39,7 +39,19 @@ class Perf {
 
   static final Listenable calmChanges = Listenable.merge([idle, saver, user]);
 
-  static bool get calm => idle.value || saver.value || user.value;
+  static bool get calm => idle.value || saverQuiet || user.value;
+
+  /// Settings > Power user > When battery saver is on: drifting and blinking,
+  /// and the gyro tilt. Both on by default, which is how battery saver
+  /// has always behaved.
+  static bool quietInSaver = true;
+  static bool stillInSaver = true;
+
+  /// Battery saver is on and drifting and blinking should rest.
+  static bool get saverQuiet => saver.value && quietInSaver;
+
+  /// Battery saver is on and cards should stop following the gyro.
+  static bool get saverStill => saver.value && stillInSaver;
 
   static Timer? _t;
 

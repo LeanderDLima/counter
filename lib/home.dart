@@ -297,7 +297,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
     }
     if (state == AppLifecycleState.resumed) {
-      Perf.refreshSaver(store.opt('saver')).then((_) {
+      store.refreshSaver().then((_) {
         if (mounted) setState(() {});
       });
       Perf.touch();

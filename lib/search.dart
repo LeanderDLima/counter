@@ -75,7 +75,7 @@ class _SearchPageState extends State<SearchPage>
   void initState() {
     super.initState();
     _type = widget.initialType;
-    if (!Perf.saver.value) _drift.repeat(reverse: true);
+    if (!Perf.saverQuiet) _drift.repeat(reverse: true);
     showing = true;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -200,8 +200,8 @@ class _SearchPageState extends State<SearchPage>
     final cmds = store.flag('commands') ? _commands(q) : const <_Cmd>[];
     final types = cardTypes.where((t) => store.cards.any((c) => c.type == t.id));
     // battery saver: a plain black backdrop, no blur and no moving glow
-    final plain = Perf.saver.value;
-    final blur = store.flag('blur') && !plain;
+    final plain = Perf.saverQuiet && !store.flag('blur');
+    final blur = store.flag('blur');
 
     return AnimatedBuilder(
       animation: widget.route,

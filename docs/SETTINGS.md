@@ -66,16 +66,14 @@ If every suggestion below were taken: about 45.
 | Intro & updates | Show after updates, Replay the intro | | Keep |
 | Start over | Full reset | | Keep |
 
-## The big one: a single Visuals choice
+## Decided (16 Dec 2026)
 
-Eight switches today all answer one question, "how much motion and effect do
-you want?": Calm mode, Battery saver, Animations, Blur, Pixel dither, High
-contrast, Real glass and Blur when switching tabs. They could become one
-choice in Feel:
+Leander's rule: **individual control first, configurable automation second,
+presets optional.** COUNTER is a place to explore and customise, and its
+personality isn't up for optimising. Fewer settings is not the goal; two
+settings that control the same thing is the problem to fix.
 
-- **Full:** everything on (today's defaults)
-- **Calm:** no flashing, blinking, blur or colour bloom; tilt and shine stay
-- **Minimal:** no animation, blur, dither or tilt, sharp edges (today's High contrast)
-- **Auto:** Full normally, Calm when the phone is in battery saver
-
-Force 120 Hz would stay on its own in Tinkering.
+- **Calm mode removed.** It duplicated Animations and the other switches. Anyone who had it on gets Animations off.
+- **Every individual visual switch stays:** Animations, Blur, Pixel dither, High contrast, Real glass, Blur when switching tabs, Force 120 Hz.
+- **Battery saver is configurable:** Power user > When battery saver is on, where you choose what it turns off (drifting and blinking, all animations, blur, dither, tilt, real glass, 120 Hz) and optionally switch the app to 1-bit. The defaults match how battery saver always behaved.
+- The rest of the suggestions above are still open.

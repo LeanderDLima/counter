@@ -19,6 +19,8 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 
 ## Next release
 
+- Battery saver, your way: Settings > Power user > When battery saver is on. Choose what it turns off (drifting and blinking, all animations, blur, pixel dither, tilt, real glass, 120 Hz) and whether the whole app switches to 1-bit. Out of the box it does exactly what it did before.
+- Calm mode is gone: Animations and the other switches already do the same job one by one. If you had it on, Animations is now off.
 - Weekly backups, offered early: once you have three cards, COUNTER asks once whether to keep a weekly backup (pick a folder and it's on). Before, it only asked after a month without one.
 - Tests: saving and loading cards, encrypted and plain backups, Catima import, picture files and repeating-reminder dates are checked on every build, and a failing test stops the build.
 - docs/FEATURES.md lists everything COUNTER does; docs/SETTINGS.md audits every setting.
