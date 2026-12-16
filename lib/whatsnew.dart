@@ -17,10 +17,8 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
-  (Icons.event_note_rounded, 'Your own reminders', "Add dated reminders to any card, once or every week, month or year, with your own note. They show on the card's timeline."),
-  (Icons.bedtime_outlined, 'Quiet nights, your hours', 'Pick when quiet nights start and end in Settings > Notifications.'),
-  (Icons.unfold_less_rounded, 'A tidier REMINDERS panel', "It folds to one line until you tap it, with chips for timing and a timeline of what's next."),
-  (Icons.speed_rounded, 'Quicker everywhere', "Tabs you're not looking at stop redrawing in the background, and the app shell only rebuilds when your colour, text size or language change."),
+  (Icons.picture_as_pdf_outlined, 'Cards from PDFs', "Open or share a PDF ticket or card with COUNTER, or tap OR FROM A PDF when adding one. COUNTER finds the barcode."),
+  (Icons.contactless_outlined, 'Block tap-to-pay', "Settings > At the counter. While a card is shown, your phone won't pay by accident at the card reader. Off unless you turn it on."),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {
