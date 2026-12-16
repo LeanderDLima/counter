@@ -560,6 +560,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             : const SizedBox(width: double.infinity),
       );
   bool _dimmed = false;
+  bool _payHeld = false;
   Timer? _tick;
 
   Store get store => widget.store;
@@ -579,6 +580,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         bright: store.flag('brightness') && !_dimmed,
         awake: store.flag('awake'),
         dim: _dimmed);
+    _payHeld = PayBlock.hold(store);
     if (_dimmed) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _askDim());
     }
@@ -594,6 +596,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
   void dispose() {
     _glow.dispose();
     _tick?.cancel();
+    if (_payHeld) PayBlock.release();
     setCounterScreen(bright: false, awake: false);
     super.dispose();
   }

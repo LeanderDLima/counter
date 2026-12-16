@@ -178,6 +178,7 @@ const defaultSettings = <String, Object>{
   'searchOffOnce': false, // 1.0.1: search on launch becomes opt-in, turned off once for everyone
   'walletOnce': false, // 2.0: everyone starts in the Wallet layout once; they can switch after
   'brightness': false, // max brightness on a card page: opt-in
+  'blockTapPay': false, // NFC reader mode on card pages, so a bank card can't fire: opt-in
   'awake': true,
   'haptics': true,
   'rotate': 'off', // off | on

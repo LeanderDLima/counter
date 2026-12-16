@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_zxing/scanner.dart' as zx;
 import 'package:image/image.dart' as img;
 
+import 'platform.dart';
 import 'theme.dart';
 
 /// Barcode reading for COUNTER, on open-source zxing-cpp (no Google code,
@@ -108,6 +109,20 @@ Future<ScanResult?> scanImageBytes(Uint8List bytes) async {
       if (r != null) return r;
     }
   } catch (_) {}
+  return null;
+}
+
+/// True for a PDF file (it starts with %PDF).
+bool isPdf(Uint8List b) =>
+    b.length > 4 && b[0] == 0x25 && b[1] == 0x50 && b[2] == 0x44 && b[3] == 0x46;
+
+/// Looks for a barcode on a PDF's first pages (a ticket or a card someone
+/// emailed). Returns the page it was on, as a picture, and what it read.
+Future<({Uint8List page, ScanResult result})?> scanPdfBytes(Uint8List bytes) async {
+  for (final page in await Launch.i.pdfPages(bytes)) {
+    final r = await scanImageBytes(page);
+    if (r != null) return (page: page, result: r);
+  }
   return null;
 }
 

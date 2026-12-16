@@ -16,11 +16,11 @@ building anything big.
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
-- Block tap-to-pay while a card is shown (optional): COUNTER takes NFC while a code is on screen, so the bank card can't fire by accident at the reader
-- Import from PDFs: find the barcode or QR inside a PDF ticket or card and add it
 
 ## Next release
 
+- Block tap-to-pay (Settings > At the counter, off by default): while a card is open or full screen, your phone won't act as a bank card, so holding it near the card reader at a till can't pay by accident. Sharing a card by tapping phones pauses it by itself.
+- Cards from PDFs: open or share a PDF ticket or card with COUNTER, or tap OR FROM A PDF when adding a card, and COUNTER finds the barcode or QR on its first pages.
 - Ready for F-Droid: store text, icon and screenshots in fastlane/, a fixed version number in pubspec.yaml (2.6.0 is 20600), and Flutter pinned to 3.50.3. Builds stop if pubspec.yaml and VERSION ever disagree.
 
 ## 2.6.0 — 15 Dec 2026

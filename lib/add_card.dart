@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import 'card_face.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
@@ -389,6 +390,30 @@ class _AddCardPageState extends State<AddCardPage> {
     setState(() {
       _code.text = r.code;
       _format = r.format;
+    });
+  }
+
+  Future<void> _fromPdf() async {
+    Uint8List? bytes;
+    try {
+      final l = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+      if (l.isEmpty) return;
+      bytes = await l.first.xFile.readAsBytes();
+    } catch (_) {
+      return;
+    }
+    final got = await scanPdfBytes(bytes);
+    if (!mounted) return;
+    if (got == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('NO BARCODE FOUND IN THAT PDF. TRY A SCREENSHOT OR TYPE IT.')));
+      return;
+    }
+    if (await _maybeShared(got.result.code)) return;
+    buzz('click');
+    setState(() {
+      _code.text = got.result.code;
+      _format = got.result.format;
     });
   }
 
@@ -1232,6 +1257,13 @@ class _AddCardPageState extends State<AddCardPage> {
           const SizedBox(width: 10),
           source(iconPlus, 'TYPE IT', () {}),
         ]),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _fromPdf,
+            child: Text('OR FROM A PDF', style: pixel(9, color: Pal.muted)),
+          ),
+        ),
         const SizedBox(height: 14),
         TextField(
           controller: _code,

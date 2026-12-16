@@ -57,6 +57,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   // tap the code: the whole screen goes white with a black code, which any
   // scanner reads; tap it again for the colours
   bool _plain = false;
+  bool _payHeld = false;
   // slide up or down along either edge to set the brightness
   double _level = 1;
   bool _sliding = false;
@@ -114,6 +115,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     if (widget.store.flag('motion') && !Perf.saver.value) _swell.forward();
+    _payHeld = PayBlock.hold(widget.store);
     Perf.calmChanges.addListener(_sync);
     _poke();
     _loadPicture();
@@ -200,6 +202,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    if (_payHeld) PayBlock.release();
     _idle?.cancel();
     Perf.calmChanges.removeListener(_sync);
     _drift.dispose();

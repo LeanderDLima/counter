@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'add_card.dart';
+import 'scan.dart' show isPdf, scanPdfBytes;
 import 'autobackup.dart';
 import 'bulk.dart';
 import 'editions.dart';
@@ -165,7 +166,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         break;
       case 'file':
         final bytes = await Launch.i.takeFile();
-        if (bytes != null && mounted) await importCounterBytes(context, store, bytes);
+        if (bytes == null || !mounted) break;
+        if (isPdf(bytes)) {
+          // a PDF ticket or card: find its barcode and start a new card from that page
+          final got = await scanPdfBytes(bytes);
+          if (!mounted) break;
+          if (got == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('NO BARCODE FOUND IN THAT PDF')));
+          } else {
+            await openAddCard(context, store, sharedImage: got.page);
+          }
+          break;
+        }
+        await importCounterBytes(context, store, bytes);
         break;
       case 'search':
         search();
