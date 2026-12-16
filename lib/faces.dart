@@ -197,7 +197,7 @@ class CardSurface extends StatelessWidget {
           ]),
         );
       case 'glass':
-        final frosted = GlassBackdrop.of(context) && store.flag('glassBlur') && !Perf.saver.value;
+        final frosted = GlassBackdrop.of(context) && store.flag('glassBlur');
         return ClipRRect(
           borderRadius: br,
           child: Stack(fit: StackFit.passthrough, children: [

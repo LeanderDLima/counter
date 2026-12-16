@@ -204,6 +204,16 @@ const defaultSettings = <String, Object>{
   'panic': 'off', // off | triple_any | triple_top | facedown
   'shake': 'off', // off | today | search | ticket | top | panic
   'saver': 'auto', // battery saver: auto (follows the phone) | on | off
+  // what battery saver turns off (Power user). The defaults are how battery
+  // saver always behaved
+  'saverDrift': true, // drifting backgrounds, blinking, colour bloom
+  'saverAnim': false, // every animation and transition
+  'saverBlur': true,
+  'saverDither': true,
+  'saverTilt': true,
+  'saverGlass': true, // real glass
+  'saver120': false, // drop Force 120 Hz
+  'saverOneBit': false, // switch the whole app to 1-bit
   'hz120': false, // force the fastest refresh rate (warmer phone)
   'ultra': false, // ultra minimal: black and white, retro, just the essentials
   // power user
@@ -231,7 +241,6 @@ const defaultSettings = <String, Object>{
   'volume': 60,
   'bigText': false,
   'contrast': false, // high contrast: no blur, dither or tilt
-  'calm': false, // reduce flashing: no colour bloom or blinking
   'lang': 'en', // en | ar
   'scrapbook': false, // past tickets as a scrapbook grid
 };
@@ -356,6 +365,9 @@ class Store extends ChangeNotifier {
     if (rawSettings != null) {
       try {
         final m = jsonDecode(rawSettings) as Map<String, dynamic>;
+        // Calm mode is gone (Animations and the other switches do the same
+        // job one by one): anyone who had it on gets Animations off instead
+        if (m.remove('calm') == true) m['motion'] = false;
         m.forEach((k, v) {
           if (v is Object && defaultSettings.containsKey(k)) s.settings[k] = v;
         });
@@ -424,11 +436,45 @@ class Store extends ChangeNotifier {
   // ---------- settings ----------
 
   bool flag(String k) {
-    if ((settings['contrast'] == true || Perf.saver.value) &&
-        (k == 'blur' || k == 'dither' || k == 'tilt')) {
+    if (Perf.saver.value) {
+      if (k == 'ultra' && settings['saverOneBit'] == true && !_oneBitDismissed) return true;
+      final off = _saverTurnsOff[k];
+      if (off != null && settings[off] == true) return false;
+    }
+    if (settings['contrast'] == true && (k == 'blur' || k == 'dither' || k == 'tilt')) {
       return false;
     }
     return settings[k] == true;
+  }
+
+  /// Which setting, under Power user > When battery saver is on, turns each
+  /// visual off while battery saver is on.
+  static const _saverTurnsOff = {
+    'motion': 'saverAnim',
+    'blur': 'saverBlur',
+    'dither': 'saverDither',
+    'tilt': 'saverTilt',
+    'glassBlur': 'saverGlass',
+    'hz120': 'saver120',
+  };
+
+  /// EXIT pressed in 1-bit while battery saver put the app there: stay out
+  /// until battery saver next turns on.
+  bool _oneBitDismissed = false;
+  bool get oneBitFromSaver => Perf.saver.value && settings['saverOneBit'] == true && settings['ultra'] != true;
+  void leaveSaverOneBit() {
+    _oneBitDismissed = true;
+    notifyListeners();
+  }
+
+  /// Battery saver may have changed (opened the app, or changed the setting):
+  /// re-read it, then apply what it turns off.
+  Future<void> refreshSaver() async {
+    final was = Perf.saver.value;
+    await Perf.refreshSaver(opt('saver'));
+    if (!was && Perf.saver.value) _oneBitDismissed = false;
+    Perf.highRefresh(flag('hz120'));
+    notifyListeners();
   }
   String opt(String k) => (settings[k] ?? defaultSettings[k]).toString();
   int number(String k) {
@@ -440,8 +486,8 @@ class Store extends ChangeNotifier {
     settings[k] = v;
     if (k == 'sounds') Sfx.i.enabled = v == true;
     _applyGlobals();
-    if (k == 'saver') Perf.refreshSaver(opt('saver')).then((_) => notifyListeners());
-    if (k == 'hz120') Perf.highRefresh(flag('hz120'));
+    if (k == 'saver') refreshSaver();
+    if (k == 'hz120' || k == 'saver120') Perf.highRefresh(flag('hz120'));
     if (k == 'soundSet' || k == 'volume') {
       Sfx.i.configure(opt('soundSet'), number('volume'));
     }
@@ -458,7 +504,8 @@ class Store extends ChangeNotifier {
     showCodes = flag('showTags');
     hapticsOn = flag('haptics');
     faceLogoOn = flag('faceLogo');
-    Perf.user.value = flag('calm');
+    Perf.quietInSaver = settings['saverDrift'] == true;
+    Perf.stillInSaver = settings['saverTilt'] == true;
   }
 
   // ---------- cards ----------

@@ -94,6 +94,15 @@ class Launch {
     }
   }
 
+  /// Is the phone in airplane mode? (Just for a joke in the status strip.)
+  Future<bool> airplaneMode() async {
+    try {
+      return await _ch.invokeMethod<bool>('airplane') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Block tap-to-pay: while on, the phone won't act as a bank card.
   Future<void> payBlock(bool on) async {
     try {

@@ -362,6 +362,22 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => UsageLogPage(store: store)))),
               ]),
+              _section('WHEN BATTERY SAVER IS ON'),
+              _group([
+                _toggle('saverDrift', Icons.waves_rounded, teal, 'Rest drifting and blinking',
+                    'Moving backgrounds, blinking and colour bloom pause'),
+                _toggle('saverAnim', Icons.animation_rounded, teal, 'Turn off all animations',
+                    'Transitions and springs too'),
+                _toggle('saverBlur', Icons.blur_on_rounded, teal, 'Turn off blur', 'Plain backgrounds instead'),
+                _toggle('saverDither', Icons.grain_rounded, teal, 'Turn off pixel dither', 'Smooth gradients'),
+                _toggle('saverTilt', Icons.screen_rotation_rounded, teal, 'Stop tilting',
+                    'Cards stop following the phone'),
+                _toggle('saverGlass', Icons.layers_outlined, teal, 'Turn off real glass',
+                    'Glass cards stop blurring what\'s behind them'),
+                _toggle('saver120', Icons.speed_rounded, teal, 'Drop Force 120 Hz', 'Lets the phone pick the refresh rate'),
+                _toggle('saverOneBit', Icons.contrast_rounded, teal, 'Switch to 1-bit',
+                    'The whole app goes black and white until battery saver is off'),
+              ]),
               _section('INTRO & UPDATES'),
               _group([
                 _toggle('whatsNew', Icons.notifications_active_outlined, store.tint, 'Show after updates',
@@ -527,9 +543,8 @@ class SettingsPage extends StatelessWidget {
                     'Tiny beeps for taps, stamps and chests'),
                 _cycle('volume', Icons.volume_up_outlined, violet, 'Volume', 'Of COUNTER\'s sounds only',
                     const [20, 40, 60, 80, 100], (v) => '$v%'),
-                _toggle('calm', Icons.self_improvement_rounded, violet, 'Calm mode', 'No flashing, blinking or colour bloom'),
                 _cycle('saver', Icons.battery_saver_outlined, teal, 'Battery saver',
-                    'Auto follows your phone. Calmer visuals, cooler phone', const ['auto', 'on', 'off'],
+                    'Auto follows your phone. What it turns off: Power user', const ['auto', 'on', 'off'],
                     (v) => v.toString().toUpperCase()),
               ]),
               _section('REGION'),
@@ -552,8 +567,7 @@ class SettingsPage extends StatelessWidget {
                   final ok = await authenticate(
                       v ? 'Turn on app lock' : 'Turn off app lock');
                   if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('COULD NOT CONFIRM IT WAS YOU')));
+                    say(context, '> STILL LOCKED. THE PHONE DIDN\'T RECOGNISE YOU.');
                   }
                   return ok;
                 }),
@@ -1257,7 +1271,9 @@ class ArchivedPage extends StatelessWidget {
         builder: (context, _) {
           final l = store.archived;
           if (l.isEmpty) {
-            return Center(child: Text('NOTHING ARCHIVED', style: pixel(12, color: Pal.muted)));
+            return Center(
+                child: Text('> NOTHING ARCHIVED.\n> EVERYTHING\'S STILL IN PLAY.',
+                    style: mono(22, color: Pal.muted, height: 1.1)));
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),

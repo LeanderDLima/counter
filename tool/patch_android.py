@@ -432,6 +432,10 @@ class MainActivity : FlutterFragmentActivity() {{
                     applyPayBlock()
                     result.success(null)
                 }}
+                "airplane" -> {{
+                    result.success(android.provider.Settings.Global.getInt(
+                        contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) != 0)
+                }}
                 "payBlock" -> {{
                     payBlock = call.arguments as? Boolean ?: false
                     applyPayBlock()

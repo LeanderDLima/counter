@@ -284,7 +284,8 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         const Spacer(),
         Text(clockLabel(now), style: m(22)),
       ]),
-      Text('NO. ${now.year}${two(now.month)}${two(now.day)} · OFFLINE', style: m(18, color: _faded)),
+      Text('NO. ${now.year}${two(now.month)}${two(now.day)} · OFFLINE${now.hour < 5 ? ' · OPEN LATE' : now.hour < 7 ? ' · EARLY BIRD' : ''}',
+          style: m(18, color: _faded)),
       rule(),
     ];
     if (sections.length <= (store.flag('todayWallet') ? 1 : 0)) {
@@ -345,7 +346,7 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     body.addAll([
       Center(child: Text('*** NO SIGNAL NEEDED ***', style: m(20))),
       if (sug != null && sug.card.code.isNotEmpty) Center(child: Text('TAP THE BARCODE TO SHOW IT', style: m(15, color: _faded))),
-      Center(child: Text('THANK YOU FOR NOT UPLOADING', style: m(17, color: _faded))),
+      Center(child: Text(_footer(now), style: m(17, color: _faded))),
     ]);
 
     return PhysicalShape(
@@ -408,4 +409,20 @@ class _TornEdges extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant _TornEdges old) => false;
+}
+
+
+/// The last line of the receipt changes once a day, the same all day.
+const _footers = [
+  'THANK YOU FOR NOT UPLOADING',
+  'KEEP THIS RECEIPT',
+  'CASH, CARD OR COUNTER?',
+  'NO ACCOUNT REQUIRED',
+  'PRINTED ON THIS PHONE ONLY',
+  'COME AGAIN',
+];
+
+String _footer(DateTime now) {
+  final day = DateTime(now.year, now.month, now.day).difference(DateTime(2026)).inDays;
+  return _footers[day % _footers.length];
 }

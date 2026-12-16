@@ -27,7 +27,7 @@ Future<void> main() async {
   if (kDev && !store.onboarded) await seedDemo(store);
   PlatformSync(store);
   await Perf.refreshSaver(store.opt('saver'));
-  if (store.flag('hz120')) Perf.highRefresh(true);
+  if (store.flag('hz120')) Perf.highRefresh(true); // flag() already applies battery saver
   Perf.touch();
   Reminders.i.init(store);
   runApp(CounterApp(store: store));

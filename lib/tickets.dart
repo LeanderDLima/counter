@@ -94,6 +94,12 @@ class _TicketsPageState extends State<TicketsPage> {
                       child: _Stub(store: store, c: c),
                     ),
                 ],
+                if (past.isEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text('KEPT FOR GOOD · 0', style: pixel(10, color: Pal.muted)),
+                  const SizedBox(height: 6),
+                  Text('> NOTHING TORN YET.', style: mono(20, color: Pal.faint)),
+                ],
                 if (past.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(children: [
@@ -196,10 +202,10 @@ class _TicketsPageState extends State<TicketsPage> {
       const SizedBox(height: 30),
       PixelArt(kindArt["movie"]!, size: 140, ink: Pal.ink, accent: store.tint),
       const SizedBox(height: 16),
-      Text('Nothing on the calendar.',
+      Text('No tickets on file.',
           style: ui(24, weight: FontWeight.w800, color: Colors.white)),
       const SizedBox(height: 6),
-      Text('Add a ticket and COUNTER counts down to it, keeps your seats, and files the stub in your scrapbook after.',
+      Text('Add one and COUNTER counts down to it, keeps your seats, and files the stub in your scrapbook after.',
           textAlign: TextAlign.center,
           style: ui(15, color: Pal.muted, height: 1.4)),
       const SizedBox(height: 20),

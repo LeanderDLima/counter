@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'add_card.dart';
+import 'visit_stamp.dart';
 import 'scan.dart' show isPdf, scanPdfBytes;
 import 'autobackup.dart';
 import 'bulk.dart';
@@ -59,8 +60,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         openAddCard(context, store, type: type, scan: scan),
     copyCsv: () {
       Clipboard.setData(ClipboardData(text: store.toCsv()));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('EVERYTHING COPIED AS CSV · PASTE IT ANYWHERE')));
+      say(context, '> COPIED EVERYTHING AS CSV. PASTE IT ANYWHERE.');
     },
     command: _command,
   );
@@ -120,9 +120,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case 'vault':
         openVault();
         break;
-      case 'byte':
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PetPage(store: store)));
-        break;
       case 'backup':
         runBackup(context, store);
         break;
@@ -169,11 +166,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (bytes == null || !mounted) break;
         if (isPdf(bytes)) {
           // a PDF ticket or card: find its barcode and start a new card from that page
-          final got = await scanPdfBytes(bytes);
+          final got = await working(context, '> READING THE PDF…', () => scanPdfBytes(bytes));
           if (!mounted) break;
           if (got == null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('NO BARCODE FOUND IN THAT PDF')));
+            say(context, '> READ THE FIRST PAGES. NO BARCODE.\n> SCREENSHOT THE CODE INSTEAD?');
           } else {
             await openAddCard(context, store, sharedImage: got.page);
           }
@@ -230,9 +226,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _links = Launch.i.links.listen(_link);
     _motion = MotionGestures(store: store, onPanic: _panic, onShake: _shake)..sync();
     store.addListener(_motion.sync);
-    Launch.i.initial().then((l) {
-      if (l != null) _link(l);
-    });
     // opening straight into search: the tabs stay covered in black for as long
     // as search is open, so nothing loads, switches or shifts behind the blur
     _cover = !_locked &&
@@ -242,8 +235,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     // under search sits Cards from the first frame (unless you picked a tab to
     // open on), so nothing switches behind the blur
     if (_cover && const {'today', 'search'}.contains(store.opt('startTab'))) _tab = 1;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      // opened by a link (an NFC tag, a shortcut, the widget, a shared card):
+      // go exactly there, and skip opening into search and the usual prompts
+      final launch = await Launch.i.initial();
+      if (!mounted) return;
+      if (launch != null) {
+        if (_cover) setState(() => _cover = false);
+        await _link(launch);
+        maybeAutoBackup(store);
+        return;
+      }
       if (_cover) {
         search(instant: true).then((_) {
           // the usual prompts wait until you're done searching
@@ -300,7 +303,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
     }
     if (state == AppLifecycleState.resumed) {
-      Perf.refreshSaver(store.opt('saver')).then((_) {
+      store.refreshSaver().then((_) {
         if (mounted) setState(() {});
       });
       Perf.touch();
@@ -538,11 +541,19 @@ class _StatusStripState extends State<StatusStrip> {
   Timer? _t;
   DateTime _now = DateTime.now();
   bool _blink = true;
+  bool _airplane = false;
+
+  Future<void> _checkAirplane() async {
+    final a = await Launch.i.airplaneMode();
+    if (mounted && a != _airplane) setState(() => _airplane = a);
+  }
 
   @override
   void initState() {
     super.initState();
-    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+    _checkAirplane();
+    _t = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (t.tick % 10 == 0 && mounted && Perf.visible(context)) _checkAirplane();
       if (mounted && Perf.visible(context)) {
         setState(() {
           _now = DateTime.now();
@@ -582,7 +593,7 @@ class _StatusStripState extends State<StatusStrip> {
         child: Container(width: 7, height: 7, color: Pal.good),
       ),
       const SizedBox(width: 6),
-      Text('OFFLINE', style: pixel(9, color: Pal.muted)),
+      Text(_airplane ? 'OFFLINE · AS ALWAYS' : 'OFFLINE', style: pixel(9, color: Pal.muted)),
       const Spacer(),
       Text('${n.toString().padLeft(2, '0')} CARDS',
           style: pixel(9, color: Pal.muted)),
@@ -692,15 +703,9 @@ class _CardsPageState extends State<CardsPage> {
       Timer(const Duration(seconds: 5), bar.close);
       return;
     }
-    final m = ScaffoldMessenger.of(context);
-    m.hideCurrentSnackBar();
-    final bar = m.showSnackBar(SnackBar(
-      duration: const Duration(seconds: 5),
-      content: Text('COUNTED · ${c.name.toUpperCase()}'),
-      action: SnackBarAction(label: 'UNDO', textColor: c.main, onPressed: () => store.unmarkUsed(c)),
-    ));
-    // Android keeps bars with a button up until tapped; close it ourselves
-    Timer(const Duration(seconds: 5), bar.close);
+    // an ink stamp in the corner instead of a bar: tap it to undo
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    showVisitStamp(context, c, onUndo: () => store.unmarkUsed(c), motion: store.flag('motion'));
   }
 
   void _actions(CardItem c) => showCardMenu(context, store, c);

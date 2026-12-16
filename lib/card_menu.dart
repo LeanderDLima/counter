@@ -12,6 +12,7 @@ import 'sounds.dart';
 import 'store.dart';
 import 'tapshare.dart';
 import 'theme.dart';
+import 'widgets.dart' show say;
 
 /// Everything you can do to one card. Long-press a card, or swipe it left.
 void showCardMenu(BuildContext context, Store store, CardItem c) {
@@ -194,7 +195,7 @@ void _nfc(BuildContext context, CardItem c) {
           onPressed: () {
             Clipboard.setData(ClipboardData(text: link));
             Navigator.pop(d);
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('LINK COPIED')));
+            say(context, '> LINK COPIED. WRITE IT TO A TAG.');
           },
           child: const Text('Copy link'),
         ),

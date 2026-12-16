@@ -38,6 +38,12 @@ class Vault {
     }
   }
 
+  /// Tests point the vault at a temporary folder instead of the app's own.
+  static void useFolderForTests(Directory? d) {
+    _dir = d;
+    _known.clear();
+  }
+
   /// A short, stable name for a picture's content (64-bit FNV-1a).
   static String _hash(String s) {
     var h = 0xcbf29ce484222325;

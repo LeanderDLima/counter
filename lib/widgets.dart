@@ -1846,7 +1846,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
         final rx = ((e.x - _bx!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         final ry = ((e.y - _by!) / 9.8 * 1.35).clamp(-1.0, 1.0);
         if ((rx - _x).abs() > 0.08 || (ry - _y).abs() > 0.08) Perf.touch();
-        if (Perf.saver.value || _dragging) return;
+        if (Perf.saverStill || _dragging) return;
         // 1. a light low-pass: sensor noise averages out
         _fx += (rx - _fx) * 0.25;
         _fy += (ry - _fy) * 0.25;
@@ -2052,3 +2052,68 @@ Set<int> memoryDrawOf(CardItem c) {
 }
 
 bool hasMemory(CardItem c) => c.s('memory').isNotEmpty || memoryDrawOf(c).isNotEmpty;
+
+
+// ---------------------------------------------------------------------------
+// COUNTER's terminal voice: short lines that start with > in the VT323 font,
+// for things that went wrong, things that worked, and work in progress.
+// ---------------------------------------------------------------------------
+
+/// A one-off message in the terminal voice ("> COPIED. PASTE AWAY.").
+void say(BuildContext context, String line) {
+  if (!context.mounted) return;
+  final m = ScaffoldMessenger.of(context);
+  m.hideCurrentSnackBar();
+  m.showSnackBar(SnackBar(content: Text(line, style: mono(21, color: Pal.ink, height: 1.05))));
+}
+
+/// "> READING BARCODE…" with a blinking cursor while [work] runs.
+Future<T> working<T>(BuildContext context, String line, Future<T> Function() work) async {
+  ScaffoldMessengerState? m;
+  if (context.mounted) {
+    m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(SnackBar(
+      duration: const Duration(minutes: 2),
+      content: TermLine(line),
+    ));
+  }
+  try {
+    return await work();
+  } finally {
+    m?.hideCurrentSnackBar();
+  }
+}
+
+/// A terminal line with a blinking block cursor after it.
+class TermLine extends StatefulWidget {
+  const TermLine(this.line, {super.key, this.size = 21});
+  final String line;
+  final double size;
+
+  @override
+  State<TermLine> createState() => _TermLineState();
+}
+
+class _TermLineState extends State<TermLine> {
+  Timer? _t;
+  bool _on = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 450), (_) {
+      if (mounted) setState(() => _on = !_on);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text('${widget.line}${_on ? ' \u2588' : '  '}',
+      style: mono(widget.size, color: Pal.ink, height: 1.05));
+}

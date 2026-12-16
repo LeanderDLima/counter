@@ -3,10 +3,10 @@
 Newest first. Small improvements land on the `check` branch first and only reach
 Releases when Leander says so.
 
-## Waiting for Leander
+## Not yet
 
-Ideas that need a decision before anyone builds them. Nightly runs add here instead of
-building anything big.
+Every new idea lands here first and waits at least a week before anyone builds it. Only
+Leander moves an idea out of this list. Write the date it was added next to it.
 
 > Rule for all of this: restraint. Keep 3–4 signature moments (the receipt, the real card,
 > the seal, 1-bit) perfect and let everything else be quiet. Fun is best when it's rare.
@@ -16,6 +16,25 @@ building anything big.
 - Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
+- Write tap-to-open NFC tags from COUNTER itself: hold a blank tag to the back of the phone, no NFC Tools needed (added 16 Dec)
+
+## 2.8.0 — 16 Dec 2026
+
+- Fixed: opening COUNTER from an NFC tag, a shortcut or the widget no longer pops search and the keyboard over the card when Open in search is on. A link always goes straight where it points.
+- COUNTER talks like a terminal now, in the VT323 font, with a blinking cursor while it works: "> READING BARCODE…" on a screenshot, "> READING THE PDF…", "> PRINTING…" for the printable backup, "> SEALING…" when a backup is encrypted.
+- Copies and saves say so in the same voice: "> COPIED. PASTE AWAY.", and a backup tells you what it saved ("> SAVED · 14 CARDS · 3 TICKETS").
+- The Today receipt's last line changes once a day (KEEP THIS RECEIPT, CASH, CARD OR COUNTER?, COME AGAIN…), and the header says OPEN LATE after midnight or EARLY BIRD before 7.
+- In airplane mode the status strip says OFFLINE · AS ALWAYS.
+- Empty scrapbook: "> NOTHING TORN YET." Empty archive: "> NOTHING ARCHIVED. EVERYTHING'S STILL IN PLAY."
+- A stamp after each visit: opening a card now presses a small, slightly crooked ink stamp into the corner (date and visit number) instead of the COUNTED bar. Tap it to undo. The 10th, 25th, 50th, 100th (and so on) visits get a special stamp.
+- Messages in COUNTER's own voice when something doesn't work: no barcode in a screenshot or PDF, a file nothing can open, app lock not recognising you. The empty Tickets tab says "No tickets on file."
+- Battery saver, your way: Settings > Power user > When battery saver is on. Choose what it turns off (drifting and blinking, all animations, blur, pixel dither, tilt, real glass, 120 Hz) and whether the whole app switches to 1-bit. Out of the box it does exactly what it did before.
+- Calm mode is gone: Animations and the other switches already do the same job one by one. If you had it on, Animations is now off.
+- Weekly backups, offered early: once you have three cards, COUNTER asks once whether to keep a weekly backup (pick a folder and it's on). Before, it only asked after a month without one.
+- Tests: saving and loading cards, encrypted and plain backups, Catima import, picture files and repeating-reminder dates are checked on every build, and a failing test stops the build.
+- docs/FEATURES.md lists everything COUNTER does; docs/SETTINGS.md audits every setting.
+- Tidied away a countdown timer nothing used.
+- Removed BYTE, a hidden pixel pet that nothing in the app opened any more.
 
 ## 2.7.0 — 16 Dec 2026
 

@@ -369,11 +369,12 @@ class _AddCardPageState extends State<AddCardPage> {
     if (shared != null) {
       // a screenshot shared into COUNTER from another app
       _shared = null;
-      return (picked: true, result: await scanImageBytes(shared));
+      return (picked: true, result: await working(context, '> READING BARCODE…', () => scanImageBytes(shared)));
     }
     final x = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (x == null) return (picked: false, result: null);
-    return (picked: true, result: await scanImageFile(x.path));
+    if (!mounted) return (picked: true, result: null);
+    return (picked: true, result: await working(context, '> READING BARCODE…', () => scanImageFile(x.path)));
   }
 
   Future<void> _fromImage() async {
@@ -381,8 +382,7 @@ class _AddCardPageState extends State<AddCardPage> {
     if (!got.picked || !mounted) return;
     final r = got.result;
     if (r == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('NO BARCODE FOUND. TRY A SHARPER SCREENSHOT OR TYPE IT.')));
+      say(context, '> NO BARCODE IN THAT ONE.\n> A SHARPER SCREENSHOT USUALLY DOES IT. OR TYPE THE NUMBER.');
       return;
     }
     if (await _maybeShared(r.code)) return;
@@ -402,11 +402,12 @@ class _AddCardPageState extends State<AddCardPage> {
     } catch (_) {
       return;
     }
-    final got = await scanPdfBytes(bytes);
+    if (!mounted) return;
+    final pdf = bytes;
+    final got = await working(context, '> READING THE PDF…', () => scanPdfBytes(pdf));
     if (!mounted) return;
     if (got == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('NO BARCODE FOUND IN THAT PDF. TRY A SCREENSHOT OR TYPE IT.')));
+      say(context, '> READ THE FIRST PAGES. NO BARCODE.\n> SCREENSHOT THE CODE INSTEAD?');
       return;
     }
     if (await _maybeShared(got.result.code)) return;

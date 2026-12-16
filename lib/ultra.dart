@@ -109,7 +109,11 @@ class _UltraShellState extends State<UltraShell> {
                   InkWell(
                     onTap: () {
                       buzz('tick');
-                      store.put('ultra', false);
+                      if (store.oneBitFromSaver) {
+                        store.leaveSaverOneBit();
+                      } else {
+                        store.put('ultra', false);
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
