@@ -689,6 +689,428 @@ const themePacks = <MapEntry<String, int>>[
   MapEntry('PAPER', 0xFFECE8DF),
 ];
 
+// ---------------------------------------------------------------------------
+// Points: what a purchase earns you
+// ---------------------------------------------------------------------------
+
+class PointsCalc extends StatefulWidget {
+  const PointsCalc({super.key, required this.card, this.store});
+  final CardItem card;
+  final Store? store;
+
+  @override
+  State<PointsCalc> createState() => _PointsCalcState();
+}
+
+class _PointsCalcState extends State<PointsCalc> {
+  final _spend = TextEditingController();
+
+  @override
+  void dispose() {
+    _spend.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.card;
+    final earn = c.n('earn', 1);
+    final rate = c.n('rate', 0);
+    final spend = double.tryParse(_spend.text.replaceAll(',', '')) ?? 0;
+    final pts = (spend * earn * 100).round() / 100;
+    final goal = c.n('goal');
+    final after = c.n('points') + pts;
+    return Panel(
+      tag: 'V-02',
+      title: 'EARN CALCULATOR',
+      trailing: c.s('tier').isEmpty ? null : Tag(c.s('tier').toUpperCase(), color: c.main),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(
+          controller: _spend,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+          style: mono(34, color: Colors.white),
+          decoration: InputDecoration(labelText: 'IF I SPEND ($currencyLabel)', hintText: '250'),
+        ),
+        const SizedBox(height: 12),
+        Text(spend <= 0 ? '—' : '+${fmtNum(pts)} PTS',
+            style: mono(56, color: spend <= 0 ? Pal.faint : c.main)),
+        if (spend > 0)
+          Text(
+              [
+                if (rate > 0) 'WORTH ≈ ${aed(pts / rate)}',
+                'YOU\'D HAVE ${fmtNum(after)}',
+                if (goal > 0 && after >= goal) 'REWARD UNLOCKED',
+              ].join(' · '),
+              style: pixel(9, color: Pal.muted)),
+        if (spend > 0 && widget.store != null) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 48,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: c.main,
+                  foregroundColor: onColor(c.main),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+              onPressed: () {
+                buzz('click');
+                widget.store!.update(c, (x) {
+                  x.data['points'] = ((x.n('points') + pts) * 100).round() / 100;
+                  logPoints(x, pts);
+                });
+                _spend.clear();
+                FocusScope.of(context).unfocus();
+                setState(() {});
+              },
+              child: Text('I SHOPPED · ADD ${fmtNum(pts)} PTS',
+                  style: ui(15, weight: FontWeight.w800, color: onColor(c.main))),
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+        Text('${fmtRate(earn)} PTS PER $currencyLabel 1 SPENT · CHANGE IT IN EDIT',
+            style: pixel(7, color: Pal.faint)),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Stamps: at your pace, when is the freebie?
+// ---------------------------------------------------------------------------
+
+void logStamp(CardItem x) {
+  final l = (x.data['stampLog'] is List)
+      ? (x.data['stampLog'] as List).whereType<num>().map((e) => e.toInt()).toList()
+      : <int>[];
+  l.add(DateTime.now().millisecondsSinceEpoch);
+  if (l.length > 60) l.removeRange(0, l.length - 60);
+  x.data['stampLog'] = l;
+}
+
+class StampPace extends StatelessWidget {
+  const StampPace({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    final log = (c.data['stampLog'] is List)
+        ? (c.data['stampLog'] as List).whereType<num>().map((e) => e.toInt()).toList()
+        : <int>[];
+    if (log.isEmpty) return const SizedBox.shrink();
+    final last = DateTime.fromMillisecondsSinceEpoch(log.last);
+    final ago = DateTime.now().difference(last).inDays;
+    final left = c.n('total', 10).toInt() - c.n('stamps').toInt();
+    String? pace;
+    if (log.length >= 2 && left > 0) {
+      final span = log.last - log.first;
+      final avgDays = span / (log.length - 1) / 86400000;
+      final days = (avgDays * left).ceil();
+      final when = DateTime.now().add(Duration(days: days));
+      pace = days <= 0
+          ? 'AT YOUR PACE · FREE TODAY'
+          : 'AT YOUR PACE · FREE IN ~$days DAY${days == 1 ? '' : 'S'} (${dateLabel(when)})';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        tag: 'S-02',
+        title: 'YOUR PACE',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(ago == 0 ? 'LAST STAMP TODAY' : 'LAST STAMP ${ago}D AGO',
+              style: mono(34, color: Colors.white)),
+          if (pace != null) Text(pace, style: pixel(9, color: c.main)),
+          Text('${log.length} STAMPS LOGGED SINCE ${dateLabel(DateTime.fromMillisecondsSinceEpoch(log.first))}',
+              style: pixel(7, color: Pal.faint)),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Membership: cost per visit, guest passes, opening hours
+// ---------------------------------------------------------------------------
+
+class MemberValue extends StatelessWidget {
+  const MemberValue({super.key, required this.store, required this.card});
+  final Store store;
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    final fee = c.n('fee');
+    final guests = c.n('guests').toInt();
+    final hours = c.s('hours');
+    final v = c.visitsThisMonth();
+    if (fee <= 0 && guests <= 0 && hours.isEmpty) {
+      return Panel(
+        tag: 'M-03',
+        title: 'IS IT WORTH IT?',
+        child: Text('Add the monthly fee when you edit this card, and COUNTER works out what each visit costs you.',
+            style: ui(14, color: Pal.muted, height: 1.4)),
+      );
+    }
+    final per = fee > 0 ? fee / (v == 0 ? 1 : v) : 0;
+    // 'worth it' when a visit costs under a quarter of the fee (4+ visits)
+    final worth = fee > 0 ? (v / 8).clamp(0.0, 1.0) : 0.0;
+    return Panel(
+      tag: 'M-03',
+      title: 'IS IT WORTH IT?',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (fee > 0) ...[
+          Text(v == 0 ? 'NO VISITS YET THIS MONTH' : 'EACH VISIT COST YOU',
+              style: pixel(9, color: Pal.muted)),
+          Text(v == 0 ? aed(fee) : aed(per), style: mono(64, color: Colors.white)),
+          const SizedBox(height: 8),
+          Row(children: [
+            for (var i = 0; i < 16; i++)
+              Expanded(
+                child: Container(
+                  height: 12,
+                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                  color: i < (worth * 16).round()
+                      ? Color.lerp(Pal.warn, Pal.good, i / 15)
+                      : Pal.line,
+                ),
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Text(
+              v >= 8
+                  ? 'GREAT VALUE THIS MONTH'
+                  : v >= 4
+                      ? 'GETTING YOUR MONEY\'S WORTH'
+                      : '${4 - v} MORE VISIT${4 - v == 1 ? '' : 'S'} TO MAKE IT WORTH IT',
+              style: pixel(9, color: c.main)),
+        ],
+        if (guests > 0) ...[
+          const SizedBox(height: 10),
+          _row('GUEST PASSES LEFT', '$guests',
+              trailing: _miniBtn('USE', () {
+                buzz('click');
+                store.update(c, (x) => x.data['guests'] = guests - 1);
+              }, color: c.main)),
+        ],
+        if (hours.isNotEmpty) _row('OPENING HOURS', hours),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Gift cards: split a bill between the card and you
+// ---------------------------------------------------------------------------
+
+class SplitBill extends StatefulWidget {
+  const SplitBill({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  State<SplitBill> createState() => _SplitBillState();
+}
+
+class _SplitBillState extends State<SplitBill> {
+  final _bill = TextEditingController();
+
+  @override
+  void dispose() {
+    _bill.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.card;
+    final bal = c.n('balance').toDouble();
+    final bill = double.tryParse(_bill.text.replaceAll(',', '')) ?? 0;
+    final card = math.min(bill, bal);
+    final you = bill - card;
+    return Panel(
+      tag: 'G-03',
+      title: 'AT THE TILL',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(
+          controller: _bill,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}),
+          style: mono(34, color: Colors.white),
+          decoration: InputDecoration(labelText: 'THE BILL ($currencyLabel)', hintText: '180'),
+        ),
+        if (bill > 0) ...[
+          const SizedBox(height: 10),
+          _row('GIFT CARD PAYS', aed(card), color: c.main),
+          _row('YOU PAY', aed(you)),
+          _row('LEFT ON THE CARD AFTER', aed(bal - card)),
+        ],
+        if (c.s('where').isNotEmpty) ...[
+          const SizedBox(height: 6),
+          _row('WORKS AT', c.s('where')),
+        ],
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// IDs: when the card itself runs out
+// ---------------------------------------------------------------------------
+
+class IdExpiry extends StatelessWidget {
+  const IdExpiry({super.key, required this.card});
+  final CardItem card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = card;
+    final e = c.date('idExpiry');
+    if (e == null && c.s('issuer').isEmpty) return const SizedBox.shrink();
+    final d = e == null ? 0 : daysUntil(e);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Panel(
+        tag: 'I-02',
+        title: 'THE CARD ITSELF',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (e != null) ...[
+            Text(d < 0 ? 'EXPIRED' : 'VALID FOR', style: pixel(9, color: Pal.muted)),
+            Text(d < 0 ? dateLabel(e) : inDays(d),
+                style: mono(56, color: d <= 30 ? Pal.warn : Colors.white)),
+            Text('EXPIRES ${dateLabel(e)}${d <= 60 && d >= 0 ? ' · TIME TO RENEW' : ''}',
+                style: pixel(9, color: d <= 60 ? Pal.warn : c.main)),
+          ],
+          if (c.s('issuer').isNotEmpty) _row('ISSUED BY', c.s('issuer')),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Smart suggestion: the card you probably need right now. Never opens it.
+// ---------------------------------------------------------------------------
+
+class Suggestion {
+  const Suggestion(this.card, this.why);
+  final CardItem card;
+  final String why;
+}
+
+Suggestion? suggestNow(Store s) {
+  final now = DateTime.now();
+  for (final t in s.upcomingTickets) {
+    final w = t.date('when');
+    if (w == null) continue;
+    final d = w.difference(now);
+    if (d.inMinutes <= 180 && d.inMinutes > -30) {
+      return Suggestion(t, d.isNegative ? 'STARTED ${hm(w)}' : 'STARTS ${hm(w)}');
+    }
+  }
+  Suggestion? best;
+  var bestScore = 0.0;
+  final mins = now.hour * 60 + now.minute;
+  for (final c in s.activeCards) {
+    if (c.log.length < 3) continue;
+    if (c.lastUsed != null && now.millisecondsSinceEpoch - c.lastUsed! < 2 * 3600000) continue;
+    var score = 0.0;
+    for (final t in c.log) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t);
+      final m = d.hour * 60 + d.minute;
+      var diff = (m - mins).abs();
+      if (diff > 720) diff = 1440 - diff;
+      if (diff <= 45) {
+        score += 1;
+        if (d.weekday == now.weekday) score += 0.5;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = Suggestion(c, 'YOU USUALLY SHOW IT AROUND NOW');
+    }
+  }
+  return bestScore >= 3 ? best : null;
+}
+
+class SuggestBar extends StatelessWidget {
+  const SuggestBar(
+      {super.key, required this.store, required this.s, required this.onOpen, required this.onHide});
+  final Store store;
+  final Suggestion s;
+  final VoidCallback onOpen;
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = s.card;
+    return Pressable(
+      onTap: onOpen,
+      child: Container(
+        height: 64,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: LinearGradient(colors: [alpha(c.main, 0.35), alpha(c.second, 0.12)]),
+          border: Border.all(color: alpha(c.main, 0.6)),
+        ),
+        padding: const EdgeInsets.fromLTRB(10, 0, 4, 0),
+        child: Row(children: [
+          CardChip.of(c, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('SUGGESTED · ${s.why}', style: pixel(7, color: alpha(Colors.white, 0.6))),
+                const SizedBox(height: 2),
+                Text(c.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui(17, weight: FontWeight.w800, color: Colors.white)),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Hide suggestion',
+            onPressed: onHide,
+            icon: const Icon(Icons.close_rounded, size: 18, color: Pal.muted),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Use it or lose it: anything running out soon
+// ---------------------------------------------------------------------------
+
+List<MapEntry<CardItem, String>> expiringSoon(Store s) {
+  final out = <MapEntry<CardItem, String>>[];
+  for (final c in s.activeCards) {
+    final a = alertOf(c);
+    if (a == null || a == 'REWARD READY') continue;
+    out.add(MapEntry(c, a));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Theme packs: one tap sets the app colour
+// ---------------------------------------------------------------------------
+
+const themePacks = <MapEntry<String, int>>[
+  MapEntry('CLASSIC', 0xFFE5484D),
+  MapEntry('GAME BOY', 0xFF9BBC0F),
+  MapEntry('AMBER CRT', 0xFFFFB000),
+  MapEntry('CGA', 0xFF55FFFF),
+  MapEntry('VAPORWAVE', 0xFFFF71CE),
+  MapEntry('MATRIX', 0xFF00FF41),
+  MapEntry('COBALT', 0xFF3D7BFF),
+  MapEntry('PAPER', 0xFFECE8DF),
+];
+
 /// A short timer that rebuilds a widget every second (for countdowns).
 class Ticker1s extends StatefulWidget {
   const Ticker1s({super.key, required this.builder});

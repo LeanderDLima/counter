@@ -64,6 +64,9 @@ jobs:
       - name: Get packages
         run: flutter pub get
 
+      - name: Tests (saving, backups, pictures, reminders) must pass
+        run: flutter test
+
       - name: Build COUNTER
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

@@ -3,10 +3,10 @@
 Newest first. Small improvements land on the `check` branch first and only reach
 Releases when Leander says so.
 
-## Waiting for Leander
+## Not yet
 
-Ideas that need a decision before anyone builds them. Nightly runs add here instead of
-building anything big.
+Every new idea lands here first and waits at least a week before anyone builds it. Only
+Leander moves an idea out of this list. Write the date it was added next to it.
 
 > Rule for all of this: restraint. Keep 3–4 signature moments (the receipt, the real card,
 > the seal, 1-bit) perfect and let everything else be quiet. Fun is best when it's rare.
@@ -19,6 +19,9 @@ building anything big.
 
 ## Next release
 
+- Tests: saving and loading cards, encrypted and plain backups, Catima import, picture files and repeating-reminder dates are checked on every build, and a failing test stops the build.
+- docs/FEATURES.md lists everything COUNTER does; docs/SETTINGS.md audits every setting.
+- Tidied away a countdown timer nothing used.
 - Removed BYTE, a hidden pixel pet that nothing in the app opened any more.
 
 ## 2.7.0 — 16 Dec 2026
