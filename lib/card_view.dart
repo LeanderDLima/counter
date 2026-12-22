@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
@@ -15,7 +14,6 @@ import 'card_face.dart';
 import 'files.dart';
 import 'sounds.dart';
 import 'stamps.dart';
-import 'pixel.dart';
 import 'seats.dart';
 import 'editions.dart' show TiltScope;
 import 'extras.dart';
@@ -2512,13 +2510,16 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         ],
         if (tiles.isNotEmpty) ...[
           const SizedBox(height: 20),
-          GridView.count(
-            crossAxisCount: 2,
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 2.1,
+            // room for a two-line venue, whatever the phone or text size
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 28 + MediaQuery.textScalerOf(context).scale(58),
+            ),
             children: tiles,
           ),
         ],
@@ -2756,7 +2757,11 @@ class StampPass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const perRow = 5;
+    // four to a row on a narrow phone, five otherwise
+    return LayoutBuilder(builder: (context, box) => _board(box.maxWidth < 236 ? 4 : 5));
+  }
+
+  Widget _board(int perRow) {
     final rows = (total / perRow).ceil();
     return Column(children: [
       for (var r = 0; r < rows; r++) ...[

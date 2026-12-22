@@ -244,6 +244,17 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
     );
   }
 
+  /// The few days a year the receipt has something to say.
+  String? _occasion(DateTime now) {
+    final b = store.dob == 0 ? null : DateTime.fromMillisecondsSinceEpoch(store.dob);
+    if (b != null && b.month == now.month && b.day == now.day) {
+      final n = store.memberName.trim().split(' ').first.toUpperCase();
+      return n.isEmpty ? 'HAPPY BIRTHDAY' : 'HAPPY BIRTHDAY, $n';
+    }
+    if (now.month == 1 && now.day == 1) return 'HAPPY NEW YEAR';
+    return null;
+  }
+
   Widget _receipt(DateTime now, Map<String, List<_Line>> sections, Suggestion? sug) {
     TextStyle m(double s, {Color color = _ink}) => mono(s, color: color, height: 1.15);
     Widget rule() => Padding(
@@ -286,6 +297,10 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
       ]),
       Text('NO. ${now.year}${two(now.month)}${two(now.day)} · OFFLINE${now.hour < 5 ? ' · OPEN LATE' : now.hour < 7 ? ' · EARLY BIRD' : ''}',
           style: m(18, color: _faded)),
+      if (_occasion(now) case final String o) ...[
+        const SizedBox(height: 8),
+        Center(child: Text('* $o *', textAlign: TextAlign.center, style: m(24))),
+      ],
       rule(),
     ];
     if (sections.length <= (store.flag('todayWallet') ? 1 : 0)) {
@@ -321,6 +336,22 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
             hideNumber: store.flag('hideNumbers'),
             ink: _ink,
             paper: paperOf(store),
+          ),
+        ),
+        rule(),
+      ]);
+    }
+    if (yearReady(store) case final int y) {
+      body.addAll([
+        GestureDetector(
+          onTap: () => openYear(context, store, y),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+            color: _ink,
+            child: Row(children: [
+              Expanded(child: Text('YOUR $y, ON ONE RECEIPT', style: m(19, color: paperOf(store)))),
+              Text('OPEN >', style: m(19, color: paperOf(store))),
+            ]),
           ),
         ),
         rule(),

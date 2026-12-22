@@ -15,7 +15,7 @@ Last checked against the code: version 2.7 (December 2026).
 - **Your own reminders** on any card, once or repeating.
 
 ## Looks
-- Nine finishes (Gradient, Matte, Glass, Frosted, Brushed, Mirror, Holo, Pearl, Carbon), shine, light sources, thickness, textures.
+- Nine finishes (Gradient, Matte, Glass, Frosted, Brushed, Mirror, Prism, Pearl, Carbon), shine, light sources, thickness, textures.
 - Editions (foil, holo, polychrome, gold, negative and more), seals, up to four stickers, pixel stickers you draw, your own picture and logo.
 - Physics tilt with the gyro, and a flip to a realistic card back.
 - Wallet layouts: wallet stack, grid, data, minimal.
@@ -40,6 +40,8 @@ Last checked against the code: version 2.7 (December 2026).
 - **Today:** a daily receipt with tickets today, what's due, this week, wallet totals and the card you'll probably need.
 - **Stats:** your numbers over time, plus a usage log.
 - **Monthly statement:** last month as a receipt (on the 1st, in Stats, or `/statement`).
+- **Your year:** the whole year on one receipt. On Today 20 Dec to 7 Jan, the YEAR button in Statement, or `/year`.
+- Today marks your birthday and New Year.
 - **RECENT** filter for cards used lately.
 
 ## Reminders and notifications
@@ -50,6 +52,9 @@ Last checked against the code: version 2.7 (December 2026).
 ## Sharing, backup, import
 - Tap phones (NFC) to pass one or more cards, with no internet; the share web page for people without COUNTER.
 - .counter backups (optional password, AES), weekly automatic backups to a folder you pick, a printable PDF backup, copy everything as CSV.
+- Bring back lost pictures: fills only the missing pictures from an older backup.
+- Unused pictures wait 30 days in a bin before they are deleted.
+- Undo last visit, in the card menu, for 12 hours.
 - Import from .counter, Catima, .pkpass and PDF.
 
 ## Privacy and security

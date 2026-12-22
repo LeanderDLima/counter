@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'pixel.dart';
 
 /// Ten pixel postage stamps for stamp cards. '#' is dark ink, 'a' is the
 /// light highlight, the rest is the stamp's own colour.

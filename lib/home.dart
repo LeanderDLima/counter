@@ -27,7 +27,6 @@ import 'card_view.dart';
 import 'lock.dart';
 import 'pixel.dart';
 import 'search.dart';
-import 'seats.dart';
 import 'sounds.dart';
 import 'settings.dart';
 import 'stats.dart';
@@ -136,6 +135,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         break;
       case 'statement':
         openStatement(context, store);
+        break;
+      case 'year':
+        openYear(context, store);
         break;
     }
   }
@@ -1369,7 +1371,8 @@ class _Empty extends StatelessWidget {
           onTap: () => openAddCard(context, store, fromImage: true),
         ),
         const SizedBox(height: 10),
-        Row(children: [
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: _Way(
               icon: Icons.qr_code_scanner_rounded,
@@ -1389,7 +1392,7 @@ class _Empty extends StatelessWidget {
               onTap: () => openAddCard(context, store),
             ),
           ),
-        ]),
+        ])),
         const SizedBox(height: 12),
         // coming from another wallet app: screenshots + bulk add is the way over
         Container(

@@ -625,6 +625,9 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => setUpAutoBackup(context, store)),
                 _row(Icons.file_open_outlined, green, 'Import .counter file',
                     'A full export or a single shared card', onTap: () => runRestore(context, store)),
+                _row(Icons.add_photo_alternate_outlined, green, 'Bring back lost pictures',
+                    'From an older backup. Only fills in what\'s missing',
+                    onTap: () => runPictureRescue(context, store)),
                 _row(Icons.move_down_rounded, green, 'Import from Catima or a wallet pass',
                     'Catima export (no password) or a .pkpass', onTap: () => runImport(context, store)),
               ]),
@@ -787,8 +790,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   aspectRatio: 1.586,
                   child: MemberCardHolder(
                     store: s,
-                    look: {..._look, 'tag': _tag.text, 'engrave': _engrave.text},
-                    onLook: (l) => setState(() => _look = {...l}),
+                    look: {..._look, 'tag': _tag.text, 'engrave': _engrave.text, 'edition': _edition},
+                    onLook: (l) => setState(() => _look = {...l}..remove('edition')),
                     front: MemberCard(
                       held: s.flag('tilt') && s.flag('motion'),
                       p: _profile(s),
@@ -798,7 +801,8 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              // clear of a thick card's side
+              padding: const EdgeInsets.only(top: 18),
               child: Text('DOUBLE-TAP THE CARD TO SEE ITS BACK', textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
             ),
           ]),
@@ -944,7 +948,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   MemberProfile _profile(Store s) => memberProfileOf(
         s,
-        look: {..._look, 'tag': _tag.text},
+        look: {..._look, 'tag': _tag.text, 'edition': _edition},
         name: _name.text,
         signature: _sig,
         dob: _dob,
@@ -960,10 +964,18 @@ class _ProfilePageState extends State<ProfilePage> {
         child: Text(t, style: pixel(10, color: Pal.muted)),
       );
 
-  Widget _chips(List<String> values, String current, ValueChanged<String> pick, {Map<String, String> labels = const {}}) =>
+  Widget _hint(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(t, style: ui(13, color: Pal.muted, height: 1.3)),
+      );
+
+  Widget _chips(List<String> values, String current, ValueChanged<String> pick,
+          {Map<String, String> labels = const {}, Widget Function(String v)? sample}) =>
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final v in values)
           ChoiceChip(
+            avatar: sample?.call(v),
+            showCheckmark: sample == null,
             label: Text(labels[v] ?? (v[0].toUpperCase() + v.substring(1))),
             selected: current == v,
             onSelected: (_) {
@@ -1030,6 +1042,7 @@ class _ProfilePageState extends State<ProfilePage> {
           onChanged: (c) => _set('color', c.toARGB32()),
         ),
       _label('FINISH'),
+      _hint('What the card is made of.'),
       _swatches(s, cardFinishes, (_look['finish'] ?? 'gradient').toString(), 'finish', finishLabel),
       _label('SHINE'),
       Slider(
@@ -1040,7 +1053,9 @@ class _ProfilePageState extends State<ProfilePage> {
         onChanged: (v) => _set('shine', v),
       ),
       _label('THICKNESS'),
-      _chips(cardThickness, (_look['thick'] ?? 'standard').toString(), (v) => _set('thick', v)),
+      _hint('The side of the card, the part you see when it tilts.'),
+      _chips(cardThickness, (_look['thick'] ?? 'standard').toString(), (v) => _set('thick', v),
+          sample: (v) => EdgeSample(v, color: s.tint)),
       _label('LIGHT'),
       _chips(cardLights, (_look['light'] ?? 'studio').toString(), (v) => _set('light', v), labels: const {
         'studio': 'Studio',
@@ -1051,6 +1066,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _label('TEXTURE'),
       _swatches(s, cardTextures, (_look['texture'] ?? 'none').toString(), 'texture', textureLabel),
       _label('EDITION'),
+      _hint('A shine on top of any finish. ${editionBlurb[_edition] ?? ''}.'),
       _chips(cardEditions, _edition, (v) => setState(() => _edition = v)),
       _label('WAX SEAL'),
       _chips(cardSeals, (_look['seal'] ?? 'none').toString(), (v) => _set('seal', v)),
@@ -1288,7 +1304,7 @@ class ArchivedPage extends StatelessWidget {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: Text('Archived', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
+        title: const Text('ARCHIVED'),
       ),
       body: ListenableBuilder(
         listenable: store,

@@ -795,6 +795,22 @@ class Store extends ChangeNotifier {
         },
       };
 
+  /// Only the pictures from a backup, only where a card has none now.
+  Future<int> fillPicturesFrom(Map<String, dynamic> b) async {
+    final list = b['cards'];
+    if (list is! List) return 0;
+    var n = 0;
+    for (final e in list.whereType<Map>()) {
+      final i = all.indexWhere((c) => c.id == e['id']);
+      if (i >= 0) n += fillPictures(all[i].data, e['data']);
+    }
+    if (n > 0) {
+      await _saveCards();
+      notifyListeners();
+    }
+    return n;
+  }
+
   /// Restores a backup. Cards with the same id are replaced, others added.
   Future<int> restore(Map<String, dynamic> b) async {
     var n = 0;

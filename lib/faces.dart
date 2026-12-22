@@ -26,7 +26,7 @@ const finishLabel = <String, String>{
   'frost': 'FROSTED',
   'metal': 'BRUSHED',
   'chrome': 'MIRROR',
-  'holo': 'HOLO',
+  'holo': 'PRISM', // Holo is an edition; this is the rainbow material
   'pearl': 'PEARL',
   'carbon': 'CARBON',
 };
@@ -94,8 +94,14 @@ Color faceInk(CardItem c) {
     default:
       // a gradient from a light colour into a dark one (yellow into black):
       // the name crosses both, so the ink is picked for the middle of it
-      if (onColor(c.main) != onColor(c.second)) {
-        return onColor(Color.lerp(c.main, c.second, 0.5)!);
+      // the one that still reads at its worst spot, not just in the middle
+      // (the gradient fades past the second colour, towards black: cardGradient)
+      final end = Color.lerp(Colors.black, c.second, 0.8)!;
+      if (onColor(c.main) != onColor(end)) {
+        double worst(Color ink) => [Color.lerp(c.main, c.second, 0.5)!, Color.lerp(c.main, c.second, 0.65)!, end]
+            .map((x) => contrastRatio(ink, x))
+            .reduce((a, b) => a < b ? a : b);
+        return worst(Colors.white) >= worst(Colors.black) ? Colors.white : Colors.black;
       }
       return onColor(c.main);
   }
@@ -536,4 +542,27 @@ Uint8List? cardBgBytes(CardItem c) {
 int _screenPx(BuildContext context) {
   final mq = MediaQuery.of(context);
   return (mq.size.width * mq.devicePixelRatio).round().clamp(320, 1600).toInt();
+}
+
+/// A card's name on one line: a long one shrinks a little to fit, and is only
+/// cut off when it would get too small to read across a counter.
+class FitName extends StatelessWidget {
+  const FitName(this.c, this.size, {super.key});
+  final CardItem c;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final p = TextPainter(
+          text: TextSpan(text: c.name, style: nameStyle(c, size, Colors.white)),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final k = p.width <= box.maxWidth ? 1.0 : (box.maxWidth / p.width * 0.99).clamp(0.6, 1.0);
+        p.dispose();
+        return Text(c.name,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle(c, size * k, nameInk(c)));
+      });
 }

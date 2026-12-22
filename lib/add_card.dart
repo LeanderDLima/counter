@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -18,7 +17,6 @@ import 'material.dart';
 import 'extras.dart' show usualKinds;
 import 'faces.dart';
 import 'fields.dart';
-import 'files.dart';
 import 'pixel.dart';
 import 'quickadd.dart';
 import 'sounds.dart';
@@ -31,7 +29,6 @@ import 'cardbg.dart';
 import 'reminders.dart';
 import 'card_view.dart' show openCard;
 import 'store.dart';
-import 'summary.dart';
 import 'theme.dart';
 import 'types.dart';
 import 'widgets.dart';
@@ -2131,7 +2128,8 @@ class _AddCardPageState extends State<AddCardPage> {
           child: Text('Tilt the preview above to see it. Matte barely shines, mirror a lot.',
               style: ui(13, color: Pal.muted)),
         ),
-        _choice('THICKNESS', cardThickness, _thick, (v) => setState(() => _thick = v)),
+        _choice('THICKNESS · THE SIDE YOU SEE AS IT TILTS', cardThickness, _thick, (v) => setState(() => _thick = v),
+            sample: (v) => EdgeSample(v, color: v == _thick ? onColor(_main) : _main)),
         _choice('LIGHT', cardLights, _light, (v) => setState(() => _light = v)),
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -2392,54 +2390,6 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
-  Widget _logoPicker() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(children: [
-        Container(
-          width: 64,
-          height: 80,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: Pal.surface2,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Pal.line),
-          ),
-          child: _logo.isEmpty
-              ? Center(child: Text('LOGO', style: pixel(8, color: Pal.muted)))
-              : Image.file(File(_logo),
-                  fit: BoxFit.cover, cacheWidth: 48, filterQuality: FilterQuality.none),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('A logo for the ticket (the cinema, the band, the venue). Shown pixelated.',
-                style: ui(13, color: Pal.muted, height: 1.35)),
-            const SizedBox(height: 8),
-            Row(children: [
-              Expanded(
-                child: SoftButton(
-                  label: _logo.isEmpty ? 'Pick a logo' : 'Change',
-                  height: 44,
-                  onPressed: () async {
-                    final x = await ImagePicker().pickImage(source: ImageSource.gallery);
-                    if (x == null) return;
-                    final f = await saveCardFile(_id, 'logo_${x.name}', await x.readAsBytes());
-                    if (mounted) setState(() => _logo = f['path'] as String);
-                  },
-                ),
-              ),
-              if (_logo.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                SoftButton(label: 'Remove', height: 44, onPressed: () => setState(() => _logo = '')),
-              ],
-            ]),
-          ]),
-        ),
-      ]),
-    );
-  }
-
   /// Your own picture on the front: upload, fit, and pick how pixelly.
   Widget _bgPicker() {
     Future<void> pick() async {
@@ -2605,7 +2555,8 @@ class _AddCardPageState extends State<AddCardPage> {
     ]);
   }
 
-  Widget _choice(String title, List<String> values, String current, ValueChanged<String> set) {
+  Widget _choice(String title, List<String> values, String current, ValueChanged<String> set,
+      {Widget Function(String v)? sample}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2627,8 +2578,10 @@ class _AddCardPageState extends State<AddCardPage> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: v == current ? _main : Pal.line),
                 ),
-                child: Text(v.toUpperCase(),
-                    style: pixel(9, color: v == current ? onColor(_main) : Pal.ink)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (sample != null) ...[sample(v), const SizedBox(width: 8)],
+                  Text(v.toUpperCase(), style: pixel(9, color: v == current ? onColor(_main) : Pal.ink)),
+                ]),
               ),
             ),
         ]),
@@ -2882,11 +2835,11 @@ class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(t.title.replaceAll('.', ''),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ui(16, weight: FontWeight.w800, color: Colors.white, spacing: -0.3)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(t.title.replaceAll('.', ''),
+                          maxLines: 1, style: ui(16, weight: FontWeight.w800, color: Colors.white, spacing: -0.3)),
+                    ),
                     const SizedBox(height: 3),
                     Text(_typeShort[t.id] ?? t.blurb,
                         textAlign: TextAlign.center,

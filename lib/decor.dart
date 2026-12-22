@@ -189,7 +189,13 @@ class _WaxPainter extends CustomPainter {
 List<Map<String, dynamic>> mineOf(CardItem c) {
   final l = c.data['mine'];
   if (l is! List) return const [];
-  return l.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).take(2).toList();
+  return l
+      .whereType<Map>()
+      // a photo sticker whose picture is missing is skipped, not drawn
+      .where((m) => m['k'] != 'img' || m['b'] is String)
+      .map((m) => Map<String, dynamic>.from(m))
+      .take(2)
+      .toList();
 }
 
 /// One custom sticker, on a white postage-stamp frame like the built-in ones.
@@ -336,6 +342,16 @@ Offset defaultPlace(String key) {
       return const Offset(0.33, 0.44);
   }
 }
+
+/// The member card keeps its numbers bottom right, so its seal and stickers
+/// sit in the open space above them instead of on top.
+Offset memberPlace(String key) => switch (key) {
+      'seal' => const Offset(0.9, 0.42),
+      's0' => const Offset(0.75, 0.36),
+      's1' => const Offset(0.61, 0.24),
+      's2' => const Offset(0.47, 0.17),
+      _ => defaultPlace(key),
+    };
 
 /// How each thing leans before anyone changes it, in degrees.
 double defaultTurn(String key) =>

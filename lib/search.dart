@@ -165,6 +165,7 @@ class _SearchPageState extends State<SearchPage>
       _Cmd('Restore a backup', '/restore', () => widget.act.command('restore')),
       _Cmd('Import from Catima or a wallet pass', '/import', () => widget.act.command('import')),
       _Cmd('Monthly statement', '/statement', () => widget.act.command('statement')),
+      _Cmd('Your year on one receipt', '/year', () => widget.act.command('year')),
       _Cmd('1-bit mode', '/1bit', () => widget.act.command('ultra')),
       _Cmd('1-bit mode', '/ultra', () => widget.act.command('ultra')),
       _Cmd('Grid view', '/grid', () => s.put('layout', 'grid')),

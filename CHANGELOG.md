@@ -18,6 +18,25 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 - Write tap-to-open NFC tags from COUNTER itself: hold a blank tag to the back of the phone, no NFC Tools needed (added 16 Dec)
 
+## Next release
+
+- Fixed: card pictures could disappear after a few days. The clean-up of unused pictures misread about half of the file names and deleted pictures that were still in use.
+- Unused pictures now wait 30 days in a bin before they go, and a picture that can't be read is tried again next time instead of being forgotten.
+- Settings > Backup > Bring back lost pictures: takes only the missing pictures out of an older .counter backup. Nothing else in the wallet changes.
+- Fixed: the Foil and Polychrome editions never drew. They do now, so cards that use them look different.
+- Member card: tapping an edition shows on the preview straight away, and each finish and edition says what it does.
+- Member card: the golf score is big, in the terminal font, on the black stripe.
+- The Holo finish is now called Prism, so "Holo" is only the edition.
+- Thickness: a small side view on each choice, and the card tips over for a moment when you change it.
+- Your year on one receipt: on Today from 20 December to 7 January, in Statement any time, or type /year.
+- Today says happy birthday, and happy new year.
+- Undo last visit, in the card's menu, for 12 hours.
+- Text on two-colour cards is easier to read, and long names shrink before they get cut off.
+- Stats: the last line of each tile no longer gets cut off, and the points chart says that red is spent.
+- Small phones: nothing runs off the edge any more on Stats, layouts, tickets, stamp boards or the intro.
+- Fixed: a photo sticker whose picture is missing no longer breaks the card.
+- Tests: every main page and card type is opened at three phone sizes on each build, and a layout that doesn't fit fails it.
+
 ## 2.8.0 — 16 Dec 2026
 
 - Fixed: opening COUNTER from an NFC tag, a shortcut or the widget no longer pops search and the keyboard over the card when Open in search is on. A link always goes straight where it points.

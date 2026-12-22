@@ -103,12 +103,12 @@ Future<Map<String, dynamic>?> pickAndSave(
     if (choice == 'image') {
       final x = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (x == null) return null;
-      return saveCardFile(cardId, x.name, await x.readAsBytes());
+      return await saveCardFile(cardId, x.name, await x.readAsBytes());
     }
     final res = await FilePicker.pickFiles();
     if (res.isEmpty) return null;
     final f = res.first;
-    return saveCardFile(cardId, f.name, await f.xFile.readAsBytes());
+    return await saveCardFile(cardId, f.name, await f.xFile.readAsBytes());
   } catch (_) {
     return null;
   }

@@ -52,6 +52,13 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                 sub: store.opt('cardOrder') == 'manual' ? 'Pins don\'t work in your own card order' : null),
             item(Icons.folder_outlined, c.s('folder').isEmpty ? 'Put in a folder' : 'Folder: ${c.s('folder')}',
                 () => go(() => _folder(context, store, c))),
+            // opened by mistake: only offered while it's fresh
+            if (c.lastUsed != null &&
+                DateTime.now().millisecondsSinceEpoch - c.lastUsed! < const Duration(hours: 12).inMilliseconds)
+              item(Icons.undo_rounded, 'Undo last visit', () => go(() async {
+                    await store.unmarkUsed(c);
+                    if (context.mounted) say(context, '> NOT COUNTED. NEVER HAPPENED.');
+                  }), sub: 'Counted at ${clockLabel(DateTime.fromMillisecondsSinceEpoch(c.lastUsed!))}'),
             item(vault ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
                 vault ? 'Take out of the vault' : 'Hide in the vault',
                 () => go(() async {

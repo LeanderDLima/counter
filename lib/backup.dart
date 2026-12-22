@@ -12,7 +12,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'files.dart';
-import 'platform.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -295,6 +294,35 @@ Future<void> runRestore(BuildContext context, Store store) async {
   final bytes = await _pickBytes();
   if (bytes == null || !context.mounted) return;
   await importCounterBytes(context, store, bytes);
+}
+
+/// Pictures only, from an older .counter backup: fills in the ones a card has
+/// lost and leaves everything else exactly as it is now.
+Future<void> runPictureRescue(BuildContext context, Store store) async {
+  final bytes = await _pickBytes();
+  if (bytes == null || !context.mounted) return;
+  if (!isCounterFile(bytes)) {
+    _say(context, '> THAT ISN\'T A .COUNTER FILE.');
+    return;
+  }
+  String? pw;
+  if (isEncryptedCounter(bytes)) {
+    pw = await _password(context, confirm: false);
+    if (pw == null || !context.mounted) return;
+  }
+  try {
+    final n = await _busy(context, '> LOOKING FOR PICTURES…', () async {
+      final json = pw == null ? readPlainCounter(bytes) : await decryptBackup(bytes, pw);
+      return store.fillPicturesFrom(jsonDecode(json) as Map<String, dynamic>);
+    });
+    if (context.mounted) {
+      _say(context, n == 0 ? '> NOTHING MISSING THAT THIS BACKUP HAS.' : '> $n ${n == 1 ? 'PICTURE' : 'PICTURES'} BACK.');
+    }
+  } on SecretBoxAuthenticationError {
+    if (context.mounted) _say(context, '> WRONG PASSWORD.');
+  } catch (_) {
+    if (context.mounted) _say(context, '> COULDN\'T OPEN THAT FILE. NOTHING CHANGED.');
+  }
 }
 
 /// Opens a .counter file: everything, or a single shared card.

@@ -39,7 +39,8 @@ CardItem memberItem(Store s, [Map<String, dynamic>? look, String? pattern]) {
       if (l['shine'] != null) 'shine': l['shine'],
       if (l['light'] != null) 'light': l['light'],
       if (l['thick'] != null) 'thick': l['thick'],
-      'edition': s.opt('memberEdition'),
+      // the one being tried in the editor, or the saved one
+      'edition': l['edition'] ?? s.opt('memberEdition'),
       'seal': l['seal'] ?? 'none',
       if (l['stickers'] is List) 'stickers': l['stickers'],
       if (l['bg'] is String && (l['bg'] as String).isNotEmpty) 'bg': l['bg'],
@@ -569,16 +570,27 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
           final ball = Offset.lerp(_ball, _hole, sink)!;
           final size = 14 * (1 - sink * 0.85);
           return Stack(clipBehavior: Clip.none, children: [
+            // the scoreboard, lit up in the card's black stripe
             Positioned(
-              left: 12,
-              right: 12,
-              top: 2,
-              child: Row(children: [
-                Text(on ? 'HOLE ${_score + 1}' : 'TURN ON TILT TO PLAY', style: pixel(7, color: alpha(ink, 0.85))),
-                const Spacer(),
-                Text('SUNK $_score · BEST ${widget.store.number('memberGameBest')}',
-                    style: pixel(7, color: alpha(ink, 0.6))),
-              ]),
+              left: 14,
+              right: 14,
+              top: -38,
+              height: 30,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  width: math.max(w - 28, 250),
+                  child: Row(children: [
+                    Text(on ? 'HOLE ${_score + 1}' : 'TURN ON TILT TO PLAY', style: mono(26, color: _led, height: 1)),
+                    const Spacer(),
+                    if (on) ...[
+                      Text('SUNK $_score', style: mono(26, color: Pal.ink, height: 1)),
+                      const SizedBox(width: 14),
+                      Text('BEST ${widget.store.number('memberGameBest')}', style: mono(26, color: _led, height: 1)),
+                    ],
+                  ]),
+                ),
+              ),
             ),
             // walls
             for (final r in _walls)
@@ -652,6 +664,9 @@ class _TiltGameState extends State<_TiltGame> with TickerProviderStateMixin {
     }));
   }
 }
+
+/// Scoreboard amber.
+const _led = Color(0xFFFFC145);
 
 /// The member card you hold in Settings: tilts as one object, follows your
 /// finger, and flips over with a double tap to show its back.
