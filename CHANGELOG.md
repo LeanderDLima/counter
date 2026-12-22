@@ -21,6 +21,10 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Tear the ticket: drag along the perforation to tear off the stub, and it drops into the scrapbook (added 22 Dec)
 - Card ageing, off by default: cards you use a lot slowly pick up light scuffs and worn edges (added 22 Dec)
 
+## Next release
+
+- The "your 2026, on one receipt" strip is gone from Today. The year receipt is still in Statement.
+
 ## 2.10.0 — 22 Dec 2026
 
 - Share a ticket as a picture: three looks (Ticket, Poster, Receipt), tall or square, drawn from how you dressed the ticket. It says I'M GOING before and I WAS THERE after. The barcode and booking reference are never on it, and seats only if you switch them on.

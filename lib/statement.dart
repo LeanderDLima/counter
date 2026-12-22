@@ -32,15 +32,6 @@ DateTime lastMonth() {
 
 bool _inMonth(DateTime d, DateTime m) => d.year == m.year && d.month == m.month;
 
-/// Around new year (20 December to 7 January) Today offers the whole year:
-/// the year to show, or null.
-int? yearReady(Store s) {
-  final n = DateTime.now();
-  final y = n.month == 12 && n.day >= 20 ? n.year : (n.month == 1 && n.day <= 7 ? n.year - 1 : null);
-  if (y == null) return null;
-  return s.usage.any((e) => DateTime.fromMillisecondsSinceEpoch(e.value).year == y) ? y : null;
-}
-
 /// Shows at the counter in month [m].
 int showsIn(Store s, DateTime m) =>
     s.usage.where((e) => _inMonth(DateTime.fromMillisecondsSinceEpoch(e.value), m)).length;
