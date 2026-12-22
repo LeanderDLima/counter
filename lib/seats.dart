@@ -119,7 +119,10 @@ String codeOwner(CardItem c, int i) {
 
 /// ‹ 2 OF 4 · M-13 ›
 class CodePager extends StatelessWidget {
-  const CodePager({super.key, required this.card, required this.index, required this.ink, required this.onGo, this.size = 9});
+  const CodePager({super.key, required this.card, required this.index, required this.ink, required this.onGo, this.size = 9, this.seat = true});
+
+  /// Say whose seat it is too (off where the seat is already shown).
+  final bool seat;
   final CardItem card;
   final int index;
   final Color ink;
@@ -143,7 +146,7 @@ class CodePager extends StatelessWidget {
       Flexible(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(codeOwner(card, index).toUpperCase(), maxLines: 1, style: pixel(size, color: ink)),
+          child: Text(seat ? codeOwner(card, index).toUpperCase() : '${index + 1} OF $n', maxLines: 1, style: pixel(size, color: ink)),
         ),
       ),
       arrow(Icons.chevron_right_rounded, 'The next person', index + 1),

@@ -1,0 +1,1 @@
+Runs much cooler: card pages, Add and Search do far less background work and look the same. Share as a picture sits right under the ticket. The year strip is gone from Today.

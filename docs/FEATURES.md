@@ -4,7 +4,7 @@ One page, so nothing exists that nobody knows about. Keep it up to date:
 anything added to the app gets a line here in the same change, and anything
 removed loses its line.
 
-Last checked against the code: version 2.10 (December 2026).
+Last checked against the code: version 2.11 (December 2026).
 
 ## Cards
 - **Six types:** Points (value, earn rate, reward ladder, history), Stamps (pixel stamp book, your usual order, pace to a freebie), Membership (weekly goal, streak, cost per visit, locker code), Gift card (balance, spends, split the bill), ID (library and student cards, due dates, expiry), Ticket.

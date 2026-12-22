@@ -117,7 +117,7 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG already released; bump VERSION to publish"; exit 0; fi
           # stable releases carry only the real app; the DEV app lives on test pre-releases
           gh release create "$TAG" COUNTER.apk --latest \
-            --title "COUNTER $VER" \
+            --title "COUNTER ${VER%.0}" \
             --notes "Download COUNTER.apk below. On your phone: tap it, open it, and allow installing from your browser when asked. See CHANGELOG.md for what's new."
 
       # Test builds from the check branch: published as a pre-release so they're easy

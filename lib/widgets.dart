@@ -17,6 +17,7 @@ import 'editions.dart';
 import 'faces.dart' show finishOf, textureOf, shineOf, lightOf, thicknessOf, CardSurface, subInk, nameInk;
 import 'material.dart';
 import 'perf.dart';
+import 'slowloop.dart';
 import 'theme.dart';
 import 'types.dart';
 import 'platform.dart';
@@ -548,22 +549,19 @@ class Pulse extends StatefulWidget {
   State<Pulse> createState() => _PulseState();
 }
 
-class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900))
-    ..repeat(reverse: true);
-
+class _PulseState extends State<Pulse> with SlowLoopState {
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  late final loop = SlowLoop(const Duration(milliseconds: 900), reverse: true);
 
   @override
   Widget build(BuildContext context) {
-    return ScaleTransition(
-      scale: Tween(begin: 0.94, end: 1.06).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut)),
-      child: widget.child,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: loop,
+        builder: (context, child) =>
+            Transform.scale(scale: 0.94 + 0.12 * Curves.easeInOut.transform(loop.value), child: child),
+        child: widget.child,
+      ),
     );
   }
 }
@@ -706,46 +704,21 @@ class LiveGradient extends StatefulWidget {
   State<LiveGradient> createState() => _LiveGradientState();
 }
 
-class _LiveGradientState extends State<LiveGradient>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(seconds: 11));
+class _LiveGradientState extends State<LiveGradient> with SlowLoopState {
+  @override
+  late final loop = SlowLoop(const Duration(seconds: 11), reverse: true);
 
   @override
-  void initState() {
-    super.initState();
-    Perf.calmChanges.addListener(_sync);
-    _sync();
-  }
-
-  void _sync() {
-    if (!mounted) return;
-    final run = widget.animate && !Perf.calm;
-    if (run && !_c.isAnimating) _c.repeat(reverse: true);
-    if (!run && _c.isAnimating) _c.stop();
-  }
-
-  @override
-  void didUpdateWidget(covariant LiveGradient old) {
-    super.didUpdateWidget(old);
-    _sync();
-  }
-
-  @override
-  void dispose() {
-    Perf.calmChanges.removeListener(_sync);
-    _c.dispose();
-    super.dispose();
-  }
+  bool get loopWanted => widget.animate;
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.borderRadius),
       child: AnimatedBuilder(
-        animation: _c,
+        animation: loop,
         builder: (context, child) {
-          final t = Curves.easeInOut.transform(_c.value);
+          final t = Curves.easeInOut.transform(loop.value);
           return Stack(fit: StackFit.passthrough, children: [
             Positioned.fill(
               child: DecoratedBox(
@@ -1894,7 +1867,9 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
         if (sx.abs() > 0.0004 || sy.abs() > 0.0004) {
           _tx += sx;
           _ty += sy;
-          if (!_glide.isActive) _glide.start();
+          // under about a third of a pixel nobody can see it move: let it add
+          // up first, or a hand's tiny shake keeps the whole screen redrawing
+          if (!_glide.isActive && ((_tx - _x).abs() > 0.004 || (_ty - _y).abs() > 0.004)) _glide.start();
         }
       }, onError: (_) {});
     } catch (_) {}

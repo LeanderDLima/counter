@@ -22,6 +22,7 @@ import 'faces.dart';
 import 'material.dart' show TextureLayer;
 import 'fields.dart';
 import 'perf.dart';
+import 'slowloop.dart';
 import 'reminders.dart';
 import 'platform.dart';
 import 'fullscreen.dart';
@@ -878,6 +879,15 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                     ],
                   ]),
                   if (c.type == 'ticket') ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SoftButton(
+                          label: _isOver(c) ? 'Share "I was there" as a picture' : 'Share "I\'m going" as a picture',
+                          onPressed: () => openTicketPicture(context, store, c)),
+                    ),
+                  ],
+                  if (c.type == 'ticket') ...[
                     const SizedBox(height: 10),
                     Row(children: [
                       Icon(c.isPast ? Icons.lock_rounded : Icons.lock_clock_outlined, size: 14, color: Pal.muted),
@@ -1604,13 +1614,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           const SizedBox(height: 12),
           TicketExtras(store: store, card: c),
           _actions(c),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: SoftButton(
-                label: _isOver(c) ? 'Share "I was there" as a picture' : 'Share "I\'m going" as a picture',
-                onPressed: () => openTicketPicture(context, store, c)),
-          ),
           const SizedBox(height: 12),
           _details(c),
         ];
@@ -2127,7 +2130,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final hasCode = now.code.trim().isNotEmpty;
     final pager = codes.length < 2
         ? null
-        : CodePager(card: c, index: _person, ink: ink, onGo: (i) {
+        : CodePager(card: c, index: _person, ink: ink, seat: false, onGo: (i) {
             buzz('click');
             setState(() => _person = i);
           });
@@ -2605,29 +2608,24 @@ class _LiveDot extends StatefulWidget {
   State<_LiveDot> createState() => _LiveDotState();
 }
 
-class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
-
+class _LiveDotState extends State<_LiveDot> with SlowLoopState {
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  late final loop = SlowLoop(const Duration(milliseconds: 1100), restAt: 0);
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: 12,
       height: 12,
-      child: AnimatedBuilder(
-        animation: _c,
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+        animation: loop,
         builder: (context, _) => Stack(alignment: Alignment.center, children: [
           Container(
-            width: 7 + 6 * _c.value,
-            height: 7 + 6 * _c.value,
+            width: 7 + 6 * loop.value,
+            height: 7 + 6 * loop.value,
             decoration: BoxDecoration(
-              color: alpha(widget.color, 0.5 * (1 - _c.value)),
+              color: alpha(widget.color, 0.5 * (1 - loop.value)),
               shape: BoxShape.circle,
             ),
           ),
@@ -2637,7 +2635,7 @@ class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin 
             decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
           ),
         ]),
-      ),
+      )),
     );
   }
 }
@@ -2651,17 +2649,9 @@ class _LiveChip extends StatefulWidget {
   State<_LiveChip> createState() => _LiveChipState();
 }
 
-class _LiveChipState extends State<_LiveChip>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1200))
-    ..repeat(reverse: true);
-
+class _LiveChipState extends State<_LiveChip> with SlowLoopState {
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  late final loop = SlowLoop(const Duration(milliseconds: 1200), reverse: true, restAt: 1);
 
   @override
   Widget build(BuildContext context) {
@@ -2673,9 +2663,11 @@ class _LiveChipState extends State<_LiveChip>
         border: Border.all(color: alpha(Colors.white, 0.2)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        FadeTransition(
-          opacity: _c,
-          child: Container(width: 8, height: 8, color: widget.color),
+        RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: loop,
+            builder: (context, _) => Container(width: 8, height: 8, color: alpha(widget.color, loop.value)),
+          ),
         ),
         const SizedBox(width: 8),
         Text(widget.label, style: pixel(9)),
@@ -2960,32 +2952,24 @@ class _Chest extends StatefulWidget {
   State<_Chest> createState() => _ChestState();
 }
 
-class _ChestState extends State<_Chest> with TickerProviderStateMixin {
-  late final AnimationController _shake = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1400));
+class _ChestState extends State<_Chest> with SingleTickerProviderStateMixin, SlowLoopState {
+  // it wiggles for a moment, then sits still until the next one
+  @override
+  late final loop = SlowLoop(const Duration(milliseconds: 1400), fps: 60, movesUntil: 0.3, restAt: 0);
+
+  @override
+  bool get loopWanted => widget.ready && widget.motion;
   late final AnimationController _burst = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1600), value: 1);
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.ready && widget.motion) _shake.repeat();
-  }
-
-  @override
   void didUpdateWidget(covariant _Chest old) {
     super.didUpdateWidget(old);
-    if (widget.ready && widget.motion && !_shake.isAnimating) _shake.repeat();
-    if (!widget.ready && _shake.isAnimating) {
-      _shake.stop();
-      _shake.value = 0;
-    }
     if (widget.redeemed > old.redeemed && widget.motion) _burst.forward(from: 0);
   }
 
   @override
   void dispose() {
-    _shake.dispose();
     _burst.dispose();
     super.dispose();
   }
@@ -2994,11 +2978,11 @@ class _ChestState extends State<_Chest> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final c = widget.color;
     return AnimatedBuilder(
-      animation: Listenable.merge([_shake, _burst]),
+      animation: Listenable.merge([loop, _burst]),
       builder: (context, _) {
         final bursting = _burst.value < 1;
         // wiggle in short bursts, rest in between
-        final t = _shake.value;
+        final t = loop.value;
         final wiggle = widget.ready && t < 0.3 ? math.sin(t / 0.3 * math.pi * 6) * 0.08 : 0.0;
         return SizedBox(
           height: 120,

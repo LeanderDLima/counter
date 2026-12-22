@@ -21,8 +21,11 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Tear the ticket: drag along the perforation to tear off the stub, and it drops into the scrapbook (added 22 Dec)
 - Card ageing, off by default: cards you use a lot slowly pick up light scuffs and worn edges (added 22 Dec)
 
-## Next release
+## 2.11.0 — 22 Dec 2026
 
+- Much cooler: slow glows, pulses and blinking dots redraw the screen 30 times a second instead of 120, and look the same. Card pages, Add and Search now rest after 10 seconds without a touch like the rest of the app; before, they never stopped.
+- A card in your hand no longer redraws for shakes too small to see.
+- Tickets: "Share as a picture" sits right under Flip, Copy and Edit.
 - The "your 2026, on one receipt" strip is gone from Today. The year receipt is still in Statement.
 
 ## 2.10.0 — 22 Dec 2026
