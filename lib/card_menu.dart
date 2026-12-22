@@ -8,6 +8,7 @@ import 'card_view.dart';
 import 'home.dart';
 import 'lock.dart';
 import 'platform.dart';
+import 'sharepic.dart';
 import 'sounds.dart';
 import 'store.dart';
 import 'tapshare.dart';
@@ -72,6 +73,9 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                       }
                     }),
                 sub: vault ? null : 'Only shows after fingerprint, face or PIN'),
+            if (c.type == 'ticket')
+              item(Icons.image_outlined, 'Share as a picture', () => go(() => openTicketPicture(context, store, c)),
+                  sub: 'For stories and chats. The barcode is never on it'),
             item(Icons.contactless_outlined, 'Tap phones to share', () => go(() => showNfcShare(context, store, c)),
                 sub: 'Hold the backs together. NFC, no internet'),
             item(Icons.qr_code_2_rounded, 'Share to another phone', () => go(() => showShareQr(context, c)),

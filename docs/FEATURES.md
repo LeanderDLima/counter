@@ -4,7 +4,7 @@ One page, so nothing exists that nobody knows about. Keep it up to date:
 anything added to the app gets a line here in the same change, and anything
 removed loses its line.
 
-Last checked against the code: version 2.7 (December 2026).
+Last checked against the code: after version 2.9 (December 2026).
 
 ## Cards
 - **Six types:** Points (value, earn rate, reward ladder, history), Stamps (pixel stamp book, your usual order, pace to a freebie), Membership (weekly goal, streak, cost per visit, locker code), Gift card (balance, spends, split the bill), ID (library and student cards, due dates, expiry), Ticket.
@@ -34,6 +34,8 @@ Last checked against the code: version 2.7 (December 2026).
 - Status board (doors, start, end, leave-by time), seats on a room map, calendar month view.
 - Live ticket notification with a progress bar (Android 16 style).
 - Dim mode mid-show, a note the evening before.
+- **Group tickets:** a code for each person on one ticket, swiped at the gate. Added from screenshots, a PDF, the camera or typed.
+- **Share as a picture:** Ticket, Poster or Receipt look, tall or square. Never shows the barcode or booking reference.
 - Scrapbook of past tickets, with a line in pen on the back.
 
 ## Today, Stats, Statement
@@ -41,6 +43,7 @@ Last checked against the code: version 2.7 (December 2026).
 - **Stats:** your numbers over time, plus a usage log.
 - **Monthly statement:** last month as a receipt (on the 1st, in Stats, or `/statement`).
 - **Your year:** the whole year on one receipt. On Today 20 Dec to 7 Jan, the YEAR button in Statement, or `/year`.
+- Share the month or year receipt as a picture, numbers and names optional.
 - Today marks your birthday and New Year.
 - **RECENT** filter for cards used lately.
 
@@ -52,6 +55,7 @@ Last checked against the code: version 2.7 (December 2026).
 ## Sharing, backup, import
 - Tap phones (NFC) to pass one or more cards, with no internet; the share web page for people without COUNTER.
 - .counter backups (optional password, AES), weekly automatic backups to a folder you pick, a printable PDF backup, copy everything as CSV.
+- Opening a backup: add only what's missing, or replace everything (asks first, undo for 10 seconds).
 - Bring back lost pictures: fills only the missing pictures from an older backup.
 - Unused pictures wait 30 days in a bin before they are deleted.
 - Undo last visit, in the card menu, for 12 hours.

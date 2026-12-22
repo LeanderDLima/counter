@@ -27,7 +27,7 @@ import 'backup.dart';
 import 'bulk.dart';
 import 'cardbg.dart';
 import 'reminders.dart';
-import 'card_view.dart' show openCard;
+import 'card_view.dart' show openCard, textDialog;
 import 'store.dart';
 import 'theme.dart';
 import 'types.dart';
@@ -175,6 +175,9 @@ class _AddCardPageState extends State<AddCardPage> {
   String _kind = 'movie';
   List<String> _seatList = [];
 
+  /// The other people's codes on a group ticket (the first one is [_code]).
+  final List<TicketCode> _others = [];
+
   Store get store => widget.store;
   bool get _editing => widget.editing != null;
 
@@ -254,6 +257,7 @@ class _AddCardPageState extends State<AddCardPage> {
       if (e.type == 'ticket') {
         _kind = e.s('kind', 'movie');
         _seatList = seatListOf(e);
+        _others.addAll(codesOf(e).skip(1));
       }
       if (e.type == 'points') {
         final r = e.n('rate'), er = e.n('earn');
@@ -601,6 +605,13 @@ class _AddCardPageState extends State<AddCardPage> {
           }
         }
         data['seatList'] = _seatList;
+        if (_others.isEmpty) {
+          data.remove('codes');
+        } else {
+          data['codes'] = [for (final x in _others) {'c': x.code, 'f': x.format}];
+          // the ticket says ADMIT 4 by itself
+          if (_f['admit']!.text.trim().isEmpty) data['admit'] = _others.length + 1;
+        }
         if (_seatList.isEmpty) {
           data.remove('seats');
         } else {
@@ -1317,6 +1328,140 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   // ---------- step 2: details ----------
+  /// Adds codes for the other people, skipping any that are here already.
+  void _addOthers(List<ScanResult> found) {
+    final fresh = <ScanResult>[];
+    for (final r in found) {
+      if (r.code == _code.text.trim() || _others.any((x) => x.code == r.code) || fresh.any((x) => x.code == r.code)) continue;
+      fresh.add(r);
+    }
+    buzz('click');
+    setState(() {
+      // no main code yet: the first one found is it
+      if (_code.text.trim().isEmpty && fresh.isNotEmpty) {
+        _code.text = fresh.first.code;
+        _format = fresh.first.format;
+        fresh.removeAt(0);
+      }
+      _others.addAll([for (final r in fresh) (code: r.code, format: r.format)]);
+    });
+  }
+
+  Future<void> _addPeople() async {
+    final how = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (s) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final (icon, id, label, sub) in const [
+            (Icons.photo_library_outlined, 'shots', 'Screenshots', 'Pick them all at once'),
+            (Icons.picture_as_pdf_outlined, 'pdf', 'A PDF', 'Finds the code on each page'),
+            (Icons.qr_code_scanner_rounded, 'camera', 'Camera', 'One at a time'),
+            (Icons.keyboard_outlined, 'type', 'Type it', 'The number on the ticket'),
+          ])
+            ListTile(
+              leading: Icon(icon),
+              title: Text(label, style: ui(16)),
+              subtitle: Text(sub, style: ui(13, color: Pal.muted)),
+              onTap: () => Navigator.pop(s, id),
+            ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (how == null || !mounted) return;
+    var found = <ScanResult>[];
+    try {
+      switch (how) {
+        case 'shots':
+          final shots = await ImagePicker().pickMultiImage(limit: 20);
+          if (shots.isEmpty || !mounted) return;
+          found = await working(context, '> READING ${shots.length} ${shots.length == 1 ? 'PICTURE' : 'PICTURES'}…', () async {
+            return [
+              for (final x in shots)
+                if (await scanImageFile(x.path) case final r?) r,
+            ];
+          });
+        case 'pdf':
+          final l = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+          if (l.isEmpty) return;
+          final bytes = await l.first.xFile.readAsBytes();
+          if (!mounted) return;
+          found = await working(context, '> READING THE PDF…', () => scanPdfAll(bytes));
+        case 'camera':
+          final r = await Navigator.of(context)
+              .push<ScanResult>(MaterialPageRoute<ScanResult>(builder: (_) => const ScanPage()));
+          if (r == null) return;
+          found = [r];
+        case 'type':
+          final t = await textDialog(context, 'THEIR TICKET NUMBER', 'e.g. VX-48214');
+          if (t == null || t.trim().isEmpty) return;
+          found = [ScanResult(t.trim(), _code.text.trim().isEmpty ? 'qr' : _format)];
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    if (found.isEmpty) {
+      say(context, '> NO BARCODE THERE. A SHARPER SCREENSHOT USUALLY DOES IT.');
+      return;
+    }
+    final before = _others.length + (_code.text.trim().isEmpty ? 0 : 1);
+    _addOthers(found);
+    final n = _others.length + 1 - before;
+    say(context, n == 0 ? '> ALREADY ON THIS TICKET.' : '> $n ${n == 1 ? 'CODE' : 'CODES'} ADDED.');
+  }
+
+  /// A code for each person, on the one ticket.
+  Widget _groupCodes() {
+    Widget line(int i, String code, {VoidCallback? remove}) => Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [
+            SizedBox(width: 26, child: Text('$i', style: pixel(11, color: readable(_main)))),
+            Expanded(child: Text(code, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(20))),
+            if (_seatList.length == _others.length + 1)
+              Text(_seatList[i - 1], style: pixel(9, color: Pal.muted)),
+            if (remove == null)
+              const SizedBox(width: 40, height: 40)
+            else
+              IconButton(
+                tooltip: 'Take this code off',
+                onPressed: remove,
+                icon: const Icon(Icons.close_rounded, size: 18, color: Pal.muted),
+              ),
+          ]),
+        );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 8, 10),
+      decoration: BoxDecoration(
+        color: Pal.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Pal.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('GOING TOGETHER?', style: pixel(10, color: Pal.muted)),
+        const SizedBox(height: 6),
+        Text(_others.isEmpty
+                ? 'Keep everyone\'s code on this one ticket and swipe through them at the gate.'
+                : 'Swipe through these at the gate.',
+            style: ui(14, color: Pal.muted, height: 1.35)),
+        const SizedBox(height: 8),
+        if (_others.isNotEmpty) ...[
+          line(1, _code.text.trim().isEmpty ? 'No code yet' : _code.text.trim()),
+          for (final (i, x) in _others.indexed)
+            line(i + 2, x.code, remove: () => setState(() => _others.removeAt(i))),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _addPeople,
+            icon: Icon(Icons.group_add_outlined, size: 20, color: readable(_main)),
+            label: Text(_others.isEmpty ? 'ADD THEIR CODES' : 'ADD MORE', style: pixel(10, color: readable(_main))),
+          ),
+        ),
+      ]),
+    );
+  }
+
   /// Two numbers side by side, with the rate worked out live underneath.
   Widget _pair(String title, String k1, String l1, String h1, String k2, String l2, String h2, String line) {
     return Padding(
@@ -1645,6 +1790,7 @@ class _AddCardPageState extends State<AddCardPage> {
               color: _main,
               onChanged: (l) => setState(() => _seatList = l),
             ),
+          _groupCodes(),
           for (final f in kind.fields)
             f.lines > 1
                 ? Padding(

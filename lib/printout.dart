@@ -53,7 +53,6 @@ Future<Uint8List> _build(Store store) async {
   final doc = pw.Document(title: 'COUNTER printout', author: 'COUNTER');
   final now = DateTime.now();
   pw.Widget cell(CardItem c) {
-    final square = isSquare(c.format);
     final pin = c.s('pin');
     final lines = <String>[
       typeOf(c.type).label + (c.type == 'ticket' ? ' · ${ticketKindOf(c).label}' : ''),
@@ -61,19 +60,30 @@ Future<Uint8List> _build(Store store) async {
       if (pin.isNotEmpty) 'PIN $pin',
       if (c.note.isNotEmpty) c.note,
     ];
-    pw.Widget code;
-    try {
-      code = pw.BarcodeWidget(
-        barcode: barcodeFor(c.format),
-        data: c.code,
-        width: square ? 90 : 200,
-        height: square ? 90 : 50,
-        drawText: !square,
-        textStyle: const pw.TextStyle(fontSize: 8),
-      );
-    } catch (_) {
-      code = pw.Text(c.code, style: const pw.TextStyle(fontSize: 12));
+    pw.Widget draw(TicketCode x) {
+      final square = isSquare(x.format);
+      try {
+        return pw.Column(children: [
+          pw.BarcodeWidget(
+            barcode: barcodeFor(x.format),
+            data: x.code,
+            width: square ? 90 : 200,
+            height: square ? 90 : 50,
+            drawText: !square,
+            textStyle: const pw.TextStyle(fontSize: 8),
+          ),
+          if (square) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(x.code, style: const pw.TextStyle(fontSize: 7)),
+          ],
+        ]);
+      } catch (_) {
+        return pw.Text(x.code, style: const pw.TextStyle(fontSize: 12));
+      }
     }
+
+    // a group ticket prints everyone's code
+    final code = pw.Wrap(spacing: 14, runSpacing: 10, children: [for (final x in codesOf(c)) draw(x)]);
     return pw.Container(
       padding: const pw.EdgeInsets.all(10),
       decoration: pw.BoxDecoration(
@@ -92,10 +102,6 @@ Future<Uint8List> _build(Store store) async {
         for (final l in lines) pw.Text(l, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey800)),
         pw.SizedBox(height: 8),
         pw.Center(child: code),
-        if (square) ...[
-          pw.SizedBox(height: 4),
-          pw.Center(child: pw.Text(c.code, style: const pw.TextStyle(fontSize: 7))),
-        ],
       ]),
     );
   }

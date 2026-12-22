@@ -811,30 +811,53 @@ class Store extends ChangeNotifier {
     return n;
   }
 
-  /// Restores a backup. Cards with the same id are replaced, others added.
-  Future<int> restore(Map<String, dynamic> b) async {
-    var n = 0;
+  /// The cards in a backup, all read before anything here changes: a damaged
+  /// file throws and leaves the wallet as it was.
+  static List<CardItem> cardsIn(Map<String, dynamic> b) {
     final list = b['cards'];
-    if (list is List) {
-      for (final e in list) {
-        if (e is! Map) continue;
-        final c = CardItem.fromJson(Map<String, dynamic>.from(e));
-        final i = all.indexWhere((x) => x.id == c.id);
-        if (i >= 0) {
-          all[i] = c;
-        } else {
-          all.add(c);
-        }
-        n++;
-      }
+    if (list is! List) return [];
+    return [for (final e in list.whereType<Map>()) CardItem.fromJson(Map<String, dynamic>.from(e))];
+  }
+
+  /// Already here: the same card, or another one with the same number.
+  bool hasCard(CardItem c) {
+    String bare(String x) => x.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+    final code = bare(c.code);
+    return all.any((x) => x.id == c.id || (code.isNotEmpty && x.type == c.type && bare(x.code) == code));
+  }
+
+  /// "Add to my wallet": only the cards that aren't here yet. Yours, and your
+  /// settings, stay exactly as they are.
+  Future<int> addMissing(Map<String, dynamic> b) async {
+    final missing = <CardItem>[];
+    for (final c in cardsIn(b)) {
+      if (!hasCard(c) && !missing.any((x) => x.id == c.id)) missing.add(c);
     }
+    if (missing.isNotEmpty) await addAll(missing);
+    return missing.length;
+  }
+
+  /// "Replace my wallet": the phone ends up holding what the backup holds.
+  /// Settings and the member card only change if the backup has them.
+  Future<int> restore(Map<String, dynamic> b) async {
+    final cards = cardsIn(b);
+    all
+      ..clear()
+      ..addAll(cards);
+    final n = cards.length;
     final st = b['settings'];
     if (st is Map) {
+      settings
+        ..clear()
+        ..addAll(defaultSettings);
       st.forEach((k, v) {
         if (k is String && v is Object && defaultSettings.containsKey(k)) {
           settings[k] = v;
         }
       });
+      _applyGlobals();
+      Sfx.i.enabled = flag('sounds');
+      Sfx.i.configure(opt('soundSet'), number('volume'));
       await _p.setString('settings', jsonEncode(settings));
     }
     final pr = b['profile'];

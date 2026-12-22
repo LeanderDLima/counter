@@ -17,8 +17,10 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
-  (Icons.schedule_rounded, 'Times on a clock', "Reminder time and quiet hours open a clock and take exact minutes, like 22:30 or 07:15."),
-  (Icons.speed_rounded, 'Smoother on older phones', "Password backups seal without freezing the screen, and card pictures use far less memory."),
+  (Icons.image_outlined, 'Share it as a picture', "Turn a ticket into a picture for stories and chats, in three looks. The barcode is never on it. Your month and year receipts too."),
+  (Icons.group_outlined, 'One ticket for everyone', "Keep the whole group's codes on one ticket and swipe through them at the gate."),
+  (Icons.restore_page_outlined, 'Add or replace', "Opening a backup asks first: only add what's missing, or go back to exactly what's in it. Replacing can be undone."),
+  (Icons.photo_library_outlined, 'Card pictures stay put', "Some card pictures disappeared after a few days. Fixed. Settings > Backup can bring lost ones back from an older backup."),
 ];
 
 Future<void> showWhatsNew(BuildContext context, Store store) {

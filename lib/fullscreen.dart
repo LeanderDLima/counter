@@ -19,13 +19,13 @@ import 'perf.dart';
 
 /// Full screen: just the code, huge, on paper, with what the person at the
 /// counter needs to see. Tap anywhere to close.
-void openFullCode(BuildContext context, Store store, CardItem c) {
+void openFullCode(BuildContext context, Store store, CardItem c, {int person = 0, ValueChanged<int>? onPerson}) {
   buzz('click');
   Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: true,
     transitionDuration: const Duration(milliseconds: 380),
     reverseTransitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (_, a, b) => _FullCode(store: store, c: c),
+    pageBuilder: (_, a, b) => _FullCode(store: store, c: c, person: person, onPerson: onPerson),
     transitionsBuilder: (_, a, b, child) {
       final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
       return FadeTransition(
@@ -37,7 +37,11 @@ void openFullCode(BuildContext context, Store store, CardItem c) {
 }
 
 class _FullCode extends StatefulWidget {
-  const _FullCode({required this.store, required this.c});
+  const _FullCode({required this.store, required this.c, this.person = 0, this.onPerson});
+
+  /// Group tickets: whose code to start on, and who it ended on.
+  final int person;
+  final ValueChanged<int>? onPerson;
   final Store store;
   final CardItem c;
 
@@ -57,6 +61,17 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   // tap the code: the whole screen goes white with a black code, which any
   // scanner reads; tap it again for the colours
   bool _plain = false;
+
+  late int _person = widget.person;
+  bool _forward = true;
+  void _goTo(int i) {
+    if (i < 0 || i >= codesOf(widget.c).length || i == _person) return;
+    buzz('click');
+    _forward = i > _person;
+    setState(() => _person = i);
+    widget.onPerson?.call(i);
+  }
+
   bool _payHeld = false;
   // slide up or down along either edge to set the brightness
   double _level = 1;
@@ -216,7 +231,11 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final c = widget.c;
     final store = widget.store;
-    final square = isSquare(c.format);
+    final codes = codesOf(c);
+    if (_person >= codes.length) _person = 0;
+    final now = codes[_person];
+    final group = codes.length > 1;
+    final square = isSquare(now.format);
     final w = c.date('when');
     final seats = c.type == 'ticket' ? seatListOf(c) : const <String>[];
     final paper = _plain ? Colors.white : codePaperOf(c);
@@ -227,6 +246,13 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
       onPointerDown: (_) => _poke(),
       child: GestureDetector(
       onTap: () => Navigator.of(context).pop(),
+      // a group ticket: swipe anywhere for the next person's code
+      onHorizontalDragEnd: !group
+          ? null
+          : (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v.abs() > 120) _goTo(_person + (v < 0 ? 1 : -1));
+            },
       child: Scaffold(
         backgroundColor: _plain ? Colors.white : Colors.black,
         body: Stack(children: [
@@ -292,21 +318,35 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                       width: size.width - 44,
                       child: GestureDetector(
                   // tapping the code switches colours instead of closing
-                  onTap: c.code.isEmpty
+                  onTap: now.code.isEmpty
                       ? null
                       : () {
                           buzz('click');
                           setState(() => _plain = !_plain);
                           _sync();
                         },
+                  child: AnimatedSwitcher(
+                  duration: Duration(milliseconds: store.flag('motion') ? 240 : 0),
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: Offset((child.key == ValueKey(_person)) == _forward ? 0.35 : -0.35, 0),
+                        end: Offset.zero,
+                      ).animate(a),
+                      child: child,
+                    ),
+                  ),
                   child: Container(
+                  key: ValueKey(_person),
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: paper,
                     borderRadius: BorderRadius.circular(28),
                     boxShadow: _plain ? null : [BoxShadow(color: alpha(c.main, 0.5), blurRadius: 60)],
                   ),
-                  child: c.code.isEmpty
+                  child: now.code.isEmpty
                       ? SizedBox(
                           height: 120,
                           child: Center(
@@ -314,8 +354,8 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                                   style: pixel(10, color: Colors.black))),
                         )
                       : BarcodeView(
-                          code: c.code,
-                          format: c.format,
+                          code: now.code,
+                          format: now.format,
                           // a QR is drawn at 1.9x this, so this keeps it inside the paper
                           height: square ? (size.width - 124) / 1.9 : 150,
                           quiet: store.number('quiet').toDouble(),
@@ -323,20 +363,23 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                           numberSize: 20,
                           ink: ink,
                           paper: paper,
-                          onNumberTap: () => showCashierNumber(context, c.code, ink, paper),
+                          onNumberTap: () => showCashierNumber(context, now.code, ink, paper),
                         ),
+                      ),
                       ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (c.code.isNotEmpty)
+                if (group)
+                  Center(child: CodePager(card: c, index: _person, ink: fg, onGo: _goTo, size: 13)),
+                if (now.code.isNotEmpty)
                   Text(_plain ? 'TAP THE CODE FOR COLOUR · TAP THE NUMBER FOR THE CASHIER' : 'SCANNER NOT WORKING? TAP THE CODE FOR BLACK ON WHITE',
                       textAlign: TextAlign.center,
                       style: pixel(7, color: alpha(fg, 0.55))),
                 const SizedBox(height: 12),
-                if (seats.isNotEmpty)
+                if (seats.isNotEmpty && !(group && seats.length == codes.length))
                   // every seat on one line, made smaller if there are a lot
                   FittedBox(
                     fit: BoxFit.scaleDown,

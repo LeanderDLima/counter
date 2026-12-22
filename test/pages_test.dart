@@ -12,7 +12,10 @@ import 'package:counter/home.dart';
 import 'package:counter/onboarding.dart';
 import 'package:counter/search.dart' show SearchActions;
 import 'package:counter/settings.dart';
+import 'package:counter/seats.dart';
+import 'package:counter/sharepic.dart';
 import 'package:counter/statement.dart';
+import 'package:counter/fullscreen.dart';
 import 'package:counter/stats.dart';
 import 'package:counter/store.dart';
 import 'package:counter/theme.dart';
@@ -83,10 +86,15 @@ void main() {
     'add': (s) => AddCardPage(store: s),
     'year': (s) => Builder(
         builder: (c) => TextButton(onPressed: () => openYear(c, s), child: const Text('go'))),
+    'group code': (s) => Builder(
+        builder: (c) => TextButton(
+            onPressed: () => openFullCode(c, s, s.all.firstWhere((x) => codesOf(x).length > 1), person: 1),
+            child: const Text('go'))),
+    'edit group ticket': (s) => AddCardPage(store: s, editing: s.all.firstWhere((x) => codesOf(x).length > 1)),
     'onboarding': (s) => Onboarding(store: s, onDone: (_) {}),
   };
 
-  Future<void> open(WidgetTester t, String label, Size size, double text, Widget page, Store s) async {
+  Future<void> open(WidgetTester t, String label, Size size, double text, Widget page, Store s, {List<String> then = const []}) async {
     t.view.devicePixelRatio = 2;
     t.view.physicalSize = size * 2;
     addTearDown(t.view.reset);
@@ -118,6 +126,11 @@ void main() {
       await t.pump();
       list.position.jumpTo(0);
     }
+    if (label.startsWith('edit group')) {
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('DETAILS'));
+      await t.pump(const Duration(seconds: 1));
+    }
     Future<void> shot(String n) async {
       if (_shots == null) return;
       await t.runAsync(() async {
@@ -145,6 +158,13 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       await shot('$i');
     }
+    for (final (i, tap) in then.indexed) {
+      await t.tap(find.text(tap).first);
+      for (var k = 0; k < 4; k++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
+      await shot('tap$i');
+    }
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 6));
     FlutterError.onError = old;
@@ -166,6 +186,14 @@ void main() {
         await open(t, 'card ${c.type} ${size.key}', size.value.$1, size.value.$2,
             CardView(store: s, cardId: c.id), s);
       }
+    });
+    testWidgets('ticket pictures, ${size.key}', (t) async {
+      final s = (await t.runAsync(() => _wallet(big: size.value.$2 > 1)))!;
+      for (final (n, c) in s.all.where((c) => c.type == 'ticket').indexed) {
+        await open(t, 'picture $n ${size.key}', size.value.$1, size.value.$2, ticketPicture(s, c), s, then: ['POSTER', 'RECEIPT', 'SQUARE', 'TICKET', 'POSTER']);
+        if (n == 3) break;
+      }
+      await open(t, 'year picture ${size.key}', size.value.$1, size.value.$2, pages['year']!(s), s, then: ['Share as a picture', 'NUMBERS', 'NAMES']);
     });
     testWidgets('an empty wallet, ${size.key}', (t) async {
       final s = (await t.runAsync(() => _wallet(empty: true, big: size.value.$2 > 1)))!;

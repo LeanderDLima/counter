@@ -325,10 +325,119 @@ Future<void> runPictureRescue(BuildContext context, Store store) async {
   }
 }
 
+/// Puts the files inside a backup onto the phone and points its cards at them.
+Future<void> _unpackFiles(Map<String, dynamic> b, bool Function(CardItem) wanted) async {
+  final blobs = b['blobs'] is Map ? Map<String, dynamic>.from(b['blobs'] as Map) : <String, dynamic>{};
+  final list = b['cards'];
+  if (list is! List) return;
+  for (final e in list) {
+    if (e is! Map) continue;
+    final data = e['data'];
+    if (data is! Map || !wanted(CardItem.fromJson(Map<String, dynamic>.from(e)))) continue;
+    final id = e['id'].toString();
+    final files = data['files'];
+    if (files is List) {
+      final out = <Map<String, dynamic>>[];
+      for (final f in files.whereType<Map>()) {
+        final blob = blobs[f['path']];
+        if (blob is String) {
+          out.add(await saveCardFile(id, (f['name'] ?? 'file').toString(), base64Decode(blob)));
+        }
+      }
+      data['files'] = out;
+    }
+    final logo = data['logo'];
+    if (logo is String && blobs[logo] is String) {
+      final r = await saveCardFile(id, 'logo.png', base64Decode(blobs[logo] as String));
+      data['logo'] = r['path'];
+    } else {
+      data.remove('logo');
+    }
+  }
+}
+
+String _count(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
+
+/// Add to the wallet, or make the wallet match the file? Null if they back out.
+Future<String?> _addOrReplace(BuildContext context, Store store, Map<String, dynamic> b) {
+  final cards = Store.cardsIn(b);
+  final tickets = cards.where((c) => c.type == 'ticket').length;
+  final fresh = cards.where((c) => !store.hasCard(c)).length;
+  // what replacing would take off this phone
+  final gone = store.all.where((c) => !cards.any((x) => x.id == c.id)).toList();
+  final has = [_count(cards.length - tickets, 'card'), _count(tickets, 'ticket')].join(' and ');
+  Widget choice(BuildContext s, IconData i, String t, String sub, VoidCallback onTap) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+        leading: Icon(i, color: store.tint),
+        title: Text(t, style: ui(17, weight: FontWeight.w700)),
+        subtitle: Text(sub, style: ui(14, color: Pal.muted, height: 1.35)),
+        onTap: onTap,
+      );
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (s) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('OPENING A BACKUP', style: pixel(12, color: store.tint)),
+              const SizedBox(height: 6),
+              Text('It has $has.', style: ui(15, color: Pal.muted)),
+            ]),
+          ),
+          choice(
+              s,
+              Icons.library_add_outlined,
+              'Add to my wallet',
+              fresh == 0
+                  ? 'You already have everything in it, so nothing would change'
+                  : 'Adds ${fresh == cards.length ? 'all of them' : 'the $fresh you don\'t have'}. Your cards and settings stay as they are',
+              () => Navigator.pop(s, 'add')),
+          choice(
+              s,
+              Icons.restore_page_outlined,
+              'Replace my wallet',
+              'This phone goes back to exactly what\'s in the backup',
+              () async {
+                final yes = await showDialog<bool>(
+                  context: s,
+                  builder: (d) => AlertDialog(
+                    title: Text('REPLACE YOUR WALLET?', style: pixel(13)),
+                    content: Text(
+                        [
+                          if (gone.isNotEmpty)
+                            '${_count(gone.length, 'card')} or tickets on this phone '
+                                '${gone.length == 1 ? 'isn\'t' : 'aren\'t'} in the backup and will go: '
+                                '${gone.take(3).map((c) => c.data['vault'] == true ? 'a hidden card' : c.name).join(', ')}'
+                                '${gone.length > 3 ? ' and ${gone.length - 3} more' : ''}.',
+                          'Changes you made since the backup are lost'
+                              '${b['settings'] is Map ? ', and your settings go back too' : ''}.',
+                        ].join('\n\n'),
+                        style: ui(15, color: Pal.muted, height: 1.4)),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(d, true),
+                          child: Text('Replace', style: ui(15, color: Pal.warn))),
+                    ],
+                  ),
+                );
+                if (yes == true && s.mounted) Navigator.pop(s, 'replace');
+              }),
+          const SizedBox(height: 10),
+        ]),
+      ),
+    ),
+  );
+}
+
 /// Opens a .counter file: everything, or a single shared card.
 Future<void> importCounterBytes(BuildContext context, Store store, Uint8List bytes) async {
   if (!isCounterFile(bytes)) {
-    _say(context, 'THAT FILE IS NOT A .COUNTER FILE');
+    _say(context, '> THAT ISN\'T A .COUNTER FILE.');
     return;
   }
   String? pw;
@@ -337,44 +446,60 @@ Future<void> importCounterBytes(BuildContext context, Store store, Uint8List byt
     if (pw == null || !context.mounted) return;
   }
   try {
-    final n = await _busy(context, pw == null ? 'OPENING…' : 'DECRYPTING…', () async {
+    final b = await _busy(context, pw == null ? '> OPENING…' : '> UNSEALING…', () async {
       final json = pw == null ? readPlainCounter(bytes) : await decryptBackup(bytes, pw);
-      final b = jsonDecode(json) as Map<String, dynamic>;
-      final blobs = b['blobs'] is Map ? Map<String, dynamic>.from(b['blobs'] as Map) : {};
-      final list = b['cards'];
-      if (list is List) {
-        for (final e in list) {
-          if (e is! Map) continue;
-          final id = e['id'].toString();
-          final data = e['data'];
-          if (data is! Map) continue;
-          final files = data['files'];
-          if (files is List) {
-            final out = <Map<String, dynamic>>[];
-            for (final f in files.whereType<Map>()) {
-              final blob = blobs[f['path']];
-              if (blob is String) {
-                out.add(await saveCardFile(id, (f['name'] ?? 'file').toString(), base64Decode(blob)));
-              }
-            }
-            data['files'] = out;
-          }
-          final logo = data['logo'];
-          if (logo is String && blobs[logo] is String) {
-            final r = await saveCardFile(id, 'logo.png', base64Decode(blobs[logo] as String));
-            data['logo'] = r['path'];
-          } else {
-            data.remove('logo');
-          }
-        }
+      return jsonDecode(json) as Map<String, dynamic>;
+    });
+    if (!context.mounted) return;
+    final cards = Store.cardsIn(b);
+    // one card someone sent: just add it. An empty wallet has nothing to lose.
+    final single = b['settings'] is! Map && b['profile'] is! Map && cards.length == 1;
+    final how = single
+        ? 'add'
+        : store.all.isEmpty
+            ? 'replace'
+            : await _addOrReplace(context, store, b);
+    if (how == null || !context.mounted) return;
+    if (how == 'add') {
+      final n = await _busy(context, '> ADDING…', () async {
+        await _unpackFiles(b, (c) => !store.hasCard(c));
+        return store.addMissing(b);
+      });
+      if (context.mounted) {
+        _say(context,
+            n == 0 ? '> ALREADY IN YOUR WALLET. NOTHING CHANGED.' : '> ADDED ${_count(n, 'card').toUpperCase()}.');
       }
+      return;
+    }
+    // the wallet as it is now, in case this was the wrong file
+    final before = store.all.isEmpty ? null : jsonEncode(store.toBackup());
+    final had = {for (final c in store.all) c.id};
+    final n = await _busy(context, '> RESTORING…', () async {
+      await _unpackFiles(b, (_) => true);
       return store.restore(b);
     });
-    if (context.mounted) _say(context, n == 1 ? 'CARD ADDED' : 'IMPORTED $n CARDS');
+    // files of cards that are gone wait until the undo is over
+    Future<void>.delayed(const Duration(seconds: 20), () {
+      for (final id in had) {
+        if (store.byId(id) == null) deleteCardFiles(id);
+      }
+    });
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 10),
+      persist: false,
+      content: Text('> RESTORED ${_count(n, 'card').toUpperCase()}.', style: mono(18, color: Pal.ink)),
+      action: before == null
+          ? null
+          : SnackBarAction(
+              label: 'UNDO',
+              textColor: store.tint,
+              onPressed: () => store.restore(jsonDecode(before) as Map<String, dynamic>)),
+    ));
   } on SecretBoxAuthenticationError {
-    if (context.mounted) _say(context, 'WRONG PASSWORD');
+    if (context.mounted) _say(context, '> WRONG PASSWORD.');
   } catch (_) {
-    if (context.mounted) _say(context, 'COULD NOT OPEN THAT FILE');
+    if (context.mounted) _say(context, '> COULDN\'T OPEN THAT FILE. NOTHING CHANGED.');
   }
 }
 

@@ -13,13 +13,22 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 
 - F-Droid submission (signing key is set up, so this is ready to start)
 - iPhone: free web version (PWA, Add to Home Screen, no widget/NFC/live notification); a real iOS app needs Apple's $99/year account
-- Import choice for full backups: "Add to my wallet" (only adds missing cards, never overwrites a card or your settings) or "Replace my wallet" (phone matches the backup exactly, asks to confirm first). A single shared card is just added
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
 - Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
 - Write tap-to-open NFC tags from COUNTER itself: hold a blank tag to the back of the phone, no NFC Tools needed (added 16 Dec)
+- Coupons: a card type for one-time codes, with a countdown to the expiry, stamped USED and filed away once used (added 22 Dec)
+- Hand-over mode: the phone stays locked on one card until you unlock it (added 22 Dec)
+- Tear the ticket: drag along the perforation to tear off the stub, and it drops into the scrapbook (added 22 Dec)
+- Card ageing, off by default: cards you use a lot slowly pick up light scuffs and worn edges (added 22 Dec)
 
 ## Next release
 
+- Share a ticket as a picture: three looks (Ticket, Poster, Receipt), tall or square, drawn from how you dressed the ticket. It says I'M GOING before and I WAS THERE after. The barcode and booking reference are never on it, and seats only if you switch them on.
+- Share your month or year receipt as a picture, with the numbers and names hidden if you like.
+- Group tickets: everyone's code on one ticket. Add them from several screenshots at once, a PDF with a page each, the camera or by typing, then swipe through them at the gate. Prints and phone-to-phone sharing include them all.
+- Opening a backup asks first: "Add to my wallet" only adds what's missing, "Replace my wallet" goes back to exactly what's in it, says what would go, and can be undone for ten seconds. A single shared card is just added, and never overwrites yours.
+- A damaged backup can't leave the wallet half changed.
+- Cards in the vault show as "Hidden card" on the statement.
 - Fixed: card pictures could disappear after a few days. The clean-up of unused pictures misread about half of the file names and deleted pictures that were still in use.
 - Unused pictures now wait 30 days in a bin before they go, and a picture that can't be read is tried again next time instead of being forgotten.
 - Settings > Backup > Bring back lost pictures: takes only the missing pictures out of an older .counter backup. Nothing else in the wallet changes.
@@ -36,6 +45,12 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Small phones: nothing runs off the edge any more on Stats, layouts, tickets, stamp boards or the intro.
 - Fixed: a photo sticker whose picture is missing no longer breaks the card.
 - Tests: every main page and card type is opened at three phone sizes on each build, and a layout that doesn't fit fails it.
+
+## 2.9.0 — 16 Dec 2026
+
+- Reminder times and quiet hours are picked on a clock, to the minute.
+- Smoother on older phones: password backups seal on a separate thread, and card pictures use far less memory.
+- The visit stamp from 2.8 is gone. Visits are counted quietly.
 
 ## 2.8.0 — 16 Dec 2026
 

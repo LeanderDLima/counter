@@ -14,3 +14,4 @@ pubspec.lock
 /android/
 /ios/
 site/shots/raw/
+__pycache__/

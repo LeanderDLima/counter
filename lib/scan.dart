@@ -126,6 +126,17 @@ Future<({Uint8List page, ScanResult result})?> scanPdfBytes(Uint8List bytes) asy
   return null;
 }
 
+/// Every different code on a PDF's first pages: tickets for a group often
+/// come as one PDF with a page each.
+Future<List<ScanResult>> scanPdfAll(Uint8List bytes) async {
+  final out = <ScanResult>[];
+  for (final page in await Launch.i.pdfPages(bytes)) {
+    final r = await scanImageBytes(page);
+    if (r != null && !out.any((x) => x.code == r.code)) out.add(r);
+  }
+  return out;
+}
+
 Future<ScanResult?> scanImageFile(String path) async {
   try {
     return await scanImageBytes(await File(path).readAsBytes());

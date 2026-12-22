@@ -177,6 +177,10 @@ Future<void> seedDemo(Store s) async {
         'rating': 'PG15 · English',
         'seatList': ['M-12', 'M-13', 'M-14'],
         'seats': 'M-12 · M-13 · M-14',
+        'codes': [
+          {'c': 'VOX-48214-MOE', 'f': 'qr'},
+          {'c': 'VOX-48215-MOE', 'f': 'qr'},
+        ],
         'admit': 3,
         'runtime': 151,
         'doors': 20,

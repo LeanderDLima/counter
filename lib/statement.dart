@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'editions.dart';
+import 'sharepic.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'today.dart';
 import 'platform.dart';
+import 'widgets.dart' show BigButton;
 
 // ---------------------------------------------------------------------------
 // The monthly statement: a long receipt for last month, worked out on the
@@ -103,8 +105,9 @@ class _StatementPageState extends State<_StatementPage> {
         child: Text('-- $t --', textAlign: TextAlign.center, style: mono(18, color: _faded)),
       );
 
-  @override
-  Widget build(BuildContext context) {
+  /// The receipt itself. For a picture, [nums] off prints # for every figure
+  /// and [names] off leaves out where and what.
+  Widget _paper({bool nums = true, bool names = true}) {
     final m = _m;
     final prev = _year ? DateTime(m.year - 1, m.month) : DateTime(m.year, m.month - 1);
     final uses = store.usage.where((e) => _within(DateTime.fromMillisecondsSinceEpoch(e.value), m)).toList();
@@ -139,8 +142,6 @@ class _StatementPageState extends State<_StatementPage> {
     final added = store.all.where((c) => _within(DateTime.fromMillisecondsSinceEpoch(c.created), m)).length;
     final shownEver = totalShows(store);
     final next = editionUnlock.entries.where((e) => e.value > shownEver).toList();
-    final now = DateTime.now();
-    final canNext = _year ? m.year < now.year : DateTime(m.year, m.month + 1).isBefore(DateTime(now.year, now.month + 1));
     final months = List<int>.filled(12, 0);
     if (_year) {
       for (final e in uses) {
@@ -152,6 +153,105 @@ class _StatementPageState extends State<_StatementPage> {
       return DateTime(d.year, d.month, d.day);
     }).toSet().length;
     final stamps = store.all.fold<int>(0, (a, c) => a + c.n('redeemed').toInt());
+
+    // a card in the vault stays hidden here too
+    String nameOf(CardItem c) => c.data['vault'] == true ? 'Hidden card' : c.name;
+    String mask(String x) => nums ? x : x.replaceAll(RegExp(r'\d+'), '##');
+    Widget row(String l, String r, {bool strong = false, String? sub}) =>
+        _row(l, mask(r), strong: strong, sub: sub == null ? null : mask(sub));
+    return ClipPath(
+  clipper: const TornPaper(),
+  child: Container(
+    color: paperOf(store),
+    padding: const EdgeInsets.fromLTRB(22, 26, 22, 30),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('COUNTER', textAlign: TextAlign.center, style: pixel(16, color: _ink)),
+      Text(_year ? 'YOUR YEAR' : 'MONTHLY STATEMENT', textAlign: TextAlign.center, style: mono(20, color: _ink)),
+      Text(_year ? '${m.year}' : '${_monthsLong[m.month - 1]} ${m.year}',
+          textAlign: TextAlign.center, style: mono(_year ? 56 : 26, color: _ink, height: _year ? 1 : null)),
+      Text(_year ? 'NO. ${m.year}-${mask('$total')}' : 'NO. ${m.year}${two(m.month)}-${mask(two(total % 100))}',
+          textAlign: TextAlign.center, style: mono(15, color: _faded)),
+      const SizedBox(height: 10),
+      const _Rule(),
+      _head('AT THE COUNTER'),
+      row('Times shown', '$total', strong: true,
+          sub: before == 0
+              ? null
+              : total >= before
+                  ? '${total - before} more than ${_year ? prev.year : _monthsLong[prev.month - 1].toLowerCase()}'
+                  : '${before - total} fewer than ${_year ? prev.year : _monthsLong[prev.month - 1].toLowerCase()}'),
+      if (_year && total > 0) ...[
+        const SizedBox(height: 4),
+        _MonthBars(months),
+        const SizedBox(height: 8),
+        row('Days out with a card', '$days'),
+        row('Busiest month', _monthsLong[months.indexOf(months.reduce(math.max))]),
+      ],
+      if (busiest >= 0) row('Busiest day', daysShort[busiest]),
+      if (added > 0) row('Cards added', '$added'),
+      if (top.isNotEmpty) ...[
+        _head('MOST USED'),
+        for (final (i, e) in top.take(_year ? 5 : 3).indexed) row(names ? nameOf(e.key) : 'Card ${i + 1}', '${e.value}×'),
+      ],
+      if (spent > 0) ...[
+        _head('GIFT CARDS'),
+        row('Spent', '$currencyLabel ${fmtNum(spent)}'),
+      ],
+      if (_year && stamps > 0) ...[
+        _head('ON THE HOUSE'),
+        // stamp cards keep a count, not dates, so this one is all time
+        row('Free ones claimed', '$stamps', sub: 'since you started'),
+      ],
+      if (tickets.isNotEmpty) ...[
+        _head('NIGHTS OUT'),
+        for (final (i, c) in tickets.indexed) row(names ? nameOf(c) : 'Ticket ${i + 1}', '${c.date('when')!.day} ${monthsShort[c.date('when')!.month - 1]}'),
+      ],
+      if (store.flag('unlockEditions')) ...[
+        _head('EDITIONS'),
+        row('Shown ever', '$shownEver'),
+        if (next.isNotEmpty)
+          row('Next: ${next.first.key}', '${next.first.value - shownEver} to go')
+        else
+          row('All editions', 'open'),
+      ],
+      const SizedBox(height: 10),
+      const _Rule(),
+      const SizedBox(height: 10),
+      if (total == 0)
+        Text(_year ? 'A QUIET YEAR. NOTHING SHOWN.' : 'A QUIET MONTH. NOTHING SHOWN.', textAlign: TextAlign.center, style: mono(18, color: _ink)),
+      Text('WORKED OUT ON THIS PHONE', textAlign: TextAlign.center, style: mono(16, color: _faded)),
+      Text('NOTHING LEFT IT', textAlign: TextAlign.center, style: mono(16, color: _faded)),
+      const SizedBox(height: 8),
+      Text(_year ? '* SEE YOU IN ${m.year + 1} *' : '* THANK YOU *', textAlign: TextAlign.center, style: mono(20, color: _ink)),
+    ]),
+  ),
+);
+  }
+
+  void _share() {
+    buzz('click');
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PicturePage(
+        store: store,
+        fileName: _year ? 'my ${_m.year}' : '${_monthsLong[_m.month - 1].toLowerCase()} ${_m.year}',
+        toggles: const [('nums', 'NUMBERS', true), ('names', 'NAMES', true)],
+        styles: [
+          PicStyle('RECEIPT', (o) => Container(
+                color: Pal.bg,
+                padding: const EdgeInsets.all(22),
+                child: _paper(nums: o.has('nums'), names: o.has('names')),
+              )),
+        ],
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _m;
+    final prev = _year ? DateTime(m.year - 1, m.month) : DateTime(m.year, m.month - 1);
+    final now = DateTime.now();
+    final canNext = _year ? m.year < now.year : DateTime(m.year, m.month + 1).isBefore(DateTime(now.year, now.month + 1));
 
     return Scaffold(
       backgroundColor: Pal.bg,
@@ -184,73 +284,9 @@ class _StatementPageState extends State<_StatementPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
         children: [
-          ClipPath(
-            clipper: const _Torn(),
-            child: Container(
-              color: paperOf(store),
-              padding: const EdgeInsets.fromLTRB(22, 26, 22, 30),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('COUNTER', textAlign: TextAlign.center, style: pixel(16, color: _ink)),
-                Text(_year ? 'YOUR YEAR' : 'MONTHLY STATEMENT', textAlign: TextAlign.center, style: mono(20, color: _ink)),
-                Text(_year ? '${m.year}' : '${_monthsLong[m.month - 1]} ${m.year}',
-                    textAlign: TextAlign.center, style: mono(_year ? 56 : 26, color: _ink, height: _year ? 1 : null)),
-                Text(_year ? 'NO. ${m.year}-$total' : 'NO. ${m.year}${two(m.month)}-${two(total % 100)}',
-                    textAlign: TextAlign.center, style: mono(15, color: _faded)),
-                const SizedBox(height: 10),
-                const _Rule(),
-                _head('AT THE COUNTER'),
-                _row('Times shown', '$total', strong: true,
-                    sub: before == 0
-                        ? null
-                        : total >= before
-                            ? '${total - before} more than ${_year ? prev.year : _monthsLong[prev.month - 1].toLowerCase()}'
-                            : '${before - total} fewer than ${_year ? prev.year : _monthsLong[prev.month - 1].toLowerCase()}'),
-                if (_year && total > 0) ...[
-                  const SizedBox(height: 4),
-                  _MonthBars(months),
-                  const SizedBox(height: 8),
-                  _row('Days out with a card', '$days'),
-                  _row('Busiest month', _monthsLong[months.indexOf(months.reduce(math.max))]),
-                ],
-                if (busiest >= 0) _row('Busiest day', daysShort[busiest]),
-                if (added > 0) _row('Cards added', '$added'),
-                if (top.isNotEmpty) ...[
-                  _head('MOST USED'),
-                  for (final e in top.take(_year ? 5 : 3)) _row(e.key.name, '${e.value}×'),
-                ],
-                if (spent > 0) ...[
-                  _head('GIFT CARDS'),
-                  _row('Spent', '$currencyLabel ${fmtNum(spent)}'),
-                ],
-                if (_year && stamps > 0) ...[
-                  _head('ON THE HOUSE'),
-                  // stamp cards keep a count, not dates, so this one is all time
-                  _row('Free ones claimed', '$stamps', sub: 'since you started'),
-                ],
-                if (tickets.isNotEmpty) ...[
-                  _head('NIGHTS OUT'),
-                  for (final c in tickets) _row(c.name, '${c.date('when')!.day} ${monthsShort[c.date('when')!.month - 1]}'),
-                ],
-                if (store.flag('unlockEditions')) ...[
-                  _head('EDITIONS'),
-                  _row('Shown ever', '$shownEver'),
-                  if (next.isNotEmpty)
-                    _row('Next: ${next.first.key}', '${next.first.value - shownEver} to go')
-                  else
-                    _row('All editions', 'open'),
-                ],
-                const SizedBox(height: 10),
-                const _Rule(),
-                const SizedBox(height: 10),
-                if (total == 0)
-                  Text(_year ? 'A QUIET YEAR. NOTHING SHOWN.' : 'A QUIET MONTH. NOTHING SHOWN.', textAlign: TextAlign.center, style: mono(18, color: _ink)),
-                Text('WORKED OUT ON THIS PHONE', textAlign: TextAlign.center, style: mono(16, color: _faded)),
-                Text('NOTHING LEFT IT', textAlign: TextAlign.center, style: mono(16, color: _faded)),
-                const SizedBox(height: 8),
-                Text(_year ? '* SEE YOU IN ${m.year + 1} *' : '* THANK YOU *', textAlign: TextAlign.center, style: mono(20, color: _ink)),
-              ]),
-            ),
-          ),
+          _paper(),
+          const SizedBox(height: 16),
+          BigButton(label: 'Share as a picture', height: 56, color: store.tint, onPressed: _share),
         ],
       ),
     );
@@ -283,30 +319,6 @@ class _Rule extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text('=' * 80,
       maxLines: 1, overflow: TextOverflow.clip, style: mono(16, color: _faded));
-}
-
-class _Torn extends CustomClipper<Path> {
-  const _Torn();
-
-  @override
-  Path getClip(Size size) {
-    const tooth = 10.0, depth = 7.0;
-    final p = Path()..moveTo(0, depth);
-    for (var x = 0.0; x < size.width; x += tooth) {
-      p.lineTo(x + tooth / 2, 0);
-      p.lineTo(math.min(x + tooth, size.width), depth);
-    }
-    p.lineTo(size.width, size.height - depth);
-    for (var x = size.width; x > 0; x -= tooth) {
-      p.lineTo(x - tooth / 2, size.height);
-      p.lineTo(math.max(x - tooth, 0), size.height - depth);
-    }
-    p.close();
-    return p;
-  }
-
-  @override
-  bool shouldReclip(covariant _Torn old) => false;
 }
 
 /// Twelve printed columns, January to December.

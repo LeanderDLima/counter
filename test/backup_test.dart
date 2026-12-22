@@ -4,8 +4,10 @@ import 'dart:typed_data';
 
 import 'package:counter/backup.dart';
 import 'package:counter/scan.dart';
+import 'package:counter/seats.dart';
 import 'package:counter/store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 CardItem sample() => CardItem(
       id: 'c1',
@@ -22,6 +24,8 @@ CardItem sample() => CardItem(
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('a card survives a round trip through JSON unchanged', () {
     final c = sample();
     final back = CardItem.fromJson(
@@ -55,6 +59,59 @@ void main() {
     expect(isCounterFile(junk), isFalse);
     expect(isPdf(junk), isFalse);
     expect(isPdf(Uint8List.fromList(utf8.encode('%PDF-1.7 ...'))), isTrue);
+  });
+
+  group('opening a backup', () {
+    Map<String, dynamic> file() => jsonDecode(jsonEncode({
+          'cards': [
+            (sample()..name = 'Old name').toJson(),
+            (sample()..code = '999').toJson()..['id'] = 'c2',
+          ],
+          'settings': {'gloss': false},
+        })) as Map<String, dynamic>;
+    Future<Store> phone() async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await Store.load();
+      await s.addAll([sample(), CardItem.fromJson(sample().toJson()..['id'] = 'mine'..['code'] = '777')]);
+      return s;
+    }
+
+    test('add only brings what is missing, and changes nothing else', () async {
+      final s = await phone();
+      final gloss = s.settings['gloss'];
+      expect(await s.addMissing(file()), 1);
+      expect(s.all.map((c) => c.id), ['c1', 'mine', 'c2']);
+      expect(s.byId('c1')!.name, 'Nesto');
+      expect(s.settings['gloss'], gloss);
+      expect(await s.addMissing(file()), 0);
+    });
+
+    test('replace makes the phone match the backup, and can be undone', () async {
+      final s = await phone();
+      s.memberSince = 1;
+      final before = jsonEncode(s.toBackup());
+      expect(await s.restore(file()), 2);
+      expect(s.all.map((c) => c.id), ['c1', 'c2']);
+      expect(s.byId('c1')!.name, 'Old name');
+      expect(s.settings['gloss'], false);
+      await s.restore(jsonDecode(before) as Map<String, dynamic>);
+      expect(jsonEncode(s.toBackup()), before);
+    });
+
+    test('a damaged backup changes nothing', () async {
+      final s = await phone();
+      final bad = file();
+      ((bad['cards'] as List)[1] as Map).remove('id');
+      await expectLater(s.restore(bad), throwsA(anything));
+      expect(s.all.map((c) => c.id), ['c1', 'mine']);
+    });
+  });
+
+  test('a group ticket keeps everyone\'s code, also when shared', () {
+    final c = CardItem.fromJson(sample().toJson()..['type'] = 'ticket');
+    c.data['codes'] = [{'c': 'B', 'f': 'qr'}, {'c': 'C', 'f': 'aztec'}];
+    expect(codesOf(c).map((x) => x.code), ['1234 5678', 'B', 'C']);
+    expect(codesOf(decodeShared(encodeShared(c), 'new')!).map((x) => x.code), ['1234 5678', 'B', 'C']);
   });
 
   test('a Catima export becomes cards', () {
