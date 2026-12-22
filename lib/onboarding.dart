@@ -381,7 +381,10 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           tween: Tween(begin: 0, end: 1),
           duration: const Duration(milliseconds: 1500),
           curve: Curves.easeInOut,
-          builder: (context, v, _) => SizedBox(width: 112, height: 112, child: CustomPaint(painter: LogoPainter(v))),
+          builder: (context, v, _) {
+            final d = MediaQuery.of(context).size.height < 680 ? 92.0 : 112.0;
+            return SizedBox(width: d, height: d, child: CustomPaint(painter: LogoPainter(v)));
+          },
         ),
       ),
       const SizedBox(height: 18),

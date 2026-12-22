@@ -9,6 +9,7 @@ import 'pixel.dart';
 import 'sounds.dart';
 import 'store.dart';
 import 'summary.dart';
+import 'seats.dart' show codesOf;
 import 'theme.dart';
 import 'types.dart';
 import 'widgets.dart';
@@ -140,7 +141,7 @@ class _SearchPageState extends State<SearchPage>
     // a number matches however it's spaced: "1785 1000" finds 17851000
     final digits = q.replaceAll(RegExp(r'[\s-]'), '');
     if (digits.length >= 3 && RegExp(r'^[0-9a-z]+$').hasMatch(digits) &&
-        c.code.replaceAll(RegExp(r'[\s-]'), '').toLowerCase().contains(digits)) {
+        codesOf(c).any((x) => x.code.replaceAll(RegExp(r'[\s-]'), '').toLowerCase().contains(digits))) {
       return true;
     }
     return q.split(RegExp(r'\s+')).every(hay.contains);
@@ -165,6 +166,7 @@ class _SearchPageState extends State<SearchPage>
       _Cmd('Restore a backup', '/restore', () => widget.act.command('restore')),
       _Cmd('Import from Catima or a wallet pass', '/import', () => widget.act.command('import')),
       _Cmd('Monthly statement', '/statement', () => widget.act.command('statement')),
+      _Cmd('Your year on one receipt', '/year', () => widget.act.command('year')),
       _Cmd('1-bit mode', '/1bit', () => widget.act.command('ultra')),
       _Cmd('1-bit mode', '/ultra', () => widget.act.command('ultra')),
       _Cmd('Grid view', '/grid', () => s.put('layout', 'grid')),

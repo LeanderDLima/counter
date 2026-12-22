@@ -128,9 +128,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
   void _sync() {
     if (!mounted) return;
     // the sheen sits still and only moves when you tilt the phone
-    const animated = false;
-    if (animated && !_t.isAnimating) _t.repeat();
-    if (!animated && _t.isAnimating) _t.stop();
+    if (_t.isAnimating) _t.stop();
   }
 
   @override
@@ -249,7 +247,7 @@ class _EditionLayerState extends State<EditionLayer> with SingleTickerProviderSt
                 child: LayoutBuilder(builder: (context, box) {
                   final w = box.maxWidth, h = box.maxHeight;
                   Widget at(String key, Widget child) {
-                    final f = placeOf(c, key) ?? defaultPlace(key);
+                    final f = placeOf(c, key) ?? (c.type == 'member' ? memberPlace(key) : defaultPlace(key));
                     return Positioned(left: f.dx * w - 20, top: f.dy * h - 20,
                         child: SizedBox(width: 40, height: 40, child: Center(child: withFx(child, fxOf(c, key), k: decorScale(h)))));
                   }
@@ -289,7 +287,9 @@ class _FoilRings extends CustomPainter {
     canvas.drawRect(r, Paint()
       ..blendMode = BlendMode.screen
       ..shader = ui.Gradient.linear(Offset.zero, Offset(w, h),
-          const [Color(0x332D5BFF), Color(0x1A9CC4FF), Color(0x302D5BFF)]));
+          const [Color(0x332D5BFF), Color(0x1A9CC4FF), Color(0x302D5BFF)],
+          // three colours or more must say where each one sits, or nothing draws
+          const [0, 0.5, 1]));
     // ...pressed with fine rings, like a record, that swing round as you tilt
     final ring = Offset(w * (0.15 - tilt.dx * 0.9), h * (1.15 - tilt.dy * 0.7));
     canvas.drawRect(r, Paint()
@@ -311,7 +311,7 @@ class _FoilRings extends CustomPainter {
         ..shader = ui.Gradient.linear(
           Offset(x - bw, 0),
           Offset(x + bw, h * 0.35),
-          const [Color(0x00CFE3FF), Color(0x44CFE3FF), Color(0x99F2F8FF), Color(0x44CFE3FF), Color(0x00CFE3FF)],
+          const [Color(0x00CFE3FF), Color(0x33CFE3FF), Color(0x70F2F8FF), Color(0x33CFE3FF), Color(0x00CFE3FF)],
           const [0, 0.38, 0.5, 0.62, 1],
         ),
     );
@@ -389,7 +389,7 @@ class _PolySheen extends CustomPainter {
             Color(0x99FF4040), Color(0x99FFD23F), Color(0x9944E07A),
             Color(0x9940C8FF), Color(0x998A5CFF), Color(0x99FF4FD8), Color(0x99FF4040),
           ],
-          null,
+          const [0, 1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6, 1],
           TileMode.repeated,
         ),
     );
@@ -410,45 +410,6 @@ class _PolySheen extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PolySheen old) => old.tilt != tilt;
-}
-
-class _HoloFacets extends CustomPainter {
-  _HoloFacets(this.t, this.tilt);
-  final double t;
-  final Offset tilt;
-
-  static const _cols = [
-    Color(0xFFFF9EC4), Color(0xFFFFE39E), Color(0xFFA8FFD0), Color(0xFF9ED8FF), Color(0xFFD1A8FF),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.shortestSide / 3.2;
-    final h = s * 0.866;
-    final shift = t * 5 + tilt.dx * 3 + tilt.dy * 2;
-    final p = Paint()..blendMode = BlendMode.softLight;
-    var row = 0;
-    for (var y = -h; y < size.height + h; y += h, row++) {
-      var i = 0;
-      for (var x = -s + (row.isOdd ? s / 2 : 0); x < size.width + s; x += s / 2, i++) {
-        final up = (i + row).isEven;
-        final path = Path();
-        if (up) {
-          path..moveTo(x, y + h)..lineTo(x + s / 2, y)..lineTo(x + s, y + h);
-        } else {
-          path..moveTo(x, y)..lineTo(x + s, y)..lineTo(x + s / 2, y + h);
-        }
-        path.close();
-        final k = ((x + y) / s * 0.35 + shift + (up ? 0.5 : 0)) % _cols.length;
-        final a = _cols[k.floor() % _cols.length], b = _cols[(k.floor() + 1) % _cols.length];
-        p.color = Color.lerp(a, b, k - k.floor())!.withValues(alpha: 0.85);
-        canvas.drawPath(path, p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _HoloFacets old) => old.t != t || old.tilt != tilt;
 }
 
 class _Glitch extends CustomPainter {

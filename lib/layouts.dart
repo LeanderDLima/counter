@@ -62,7 +62,11 @@ class LayoutPicker extends StatelessWidget {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                             color: Colors.black, borderRadius: BorderRadius.circular(12)),
-                        child: _preview(id, cols),
+                        child: id == 'data' || id == 'minimal'
+                            ? ClipRect(
+                                child: SingleChildScrollView(
+                                    physics: const NeverScrollableScrollPhysics(), child: _preview(id, cols)))
+                            : _preview(id, cols),
                       ),
                     ),
                     const SizedBox(height: 8),

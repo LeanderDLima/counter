@@ -1,0 +1,1 @@
+Fixed: card pictures could disappear after a few days. Share tickets and receipts as pictures. Group tickets: everyone's code on one ticket. Opening a backup asks whether to add or replace. Foil and Polychrome editions now draw. Your year on one receipt. Better on small phones.

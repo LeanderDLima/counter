@@ -8,6 +8,7 @@ import 'card_view.dart';
 import 'home.dart';
 import 'lock.dart';
 import 'platform.dart';
+import 'sharepic.dart';
 import 'sounds.dart';
 import 'store.dart';
 import 'tapshare.dart';
@@ -52,6 +53,13 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                 sub: store.opt('cardOrder') == 'manual' ? 'Pins don\'t work in your own card order' : null),
             item(Icons.folder_outlined, c.s('folder').isEmpty ? 'Put in a folder' : 'Folder: ${c.s('folder')}',
                 () => go(() => _folder(context, store, c))),
+            // opened by mistake: only offered while it's fresh
+            if (c.lastUsed != null &&
+                DateTime.now().millisecondsSinceEpoch - c.lastUsed! < const Duration(hours: 12).inMilliseconds)
+              item(Icons.undo_rounded, 'Undo last visit', () => go(() async {
+                    await store.unmarkUsed(c);
+                    if (context.mounted) say(context, '> NOT COUNTED. NEVER HAPPENED.');
+                  }), sub: 'Counted at ${clockLabel(DateTime.fromMillisecondsSinceEpoch(c.lastUsed!))}'),
             item(vault ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
                 vault ? 'Take out of the vault' : 'Hide in the vault',
                 () => go(() async {
@@ -65,6 +73,9 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                       }
                     }),
                 sub: vault ? null : 'Only shows after fingerprint, face or PIN'),
+            if (c.type == 'ticket')
+              item(Icons.image_outlined, 'Share as a picture', () => go(() => openTicketPicture(context, store, c)),
+                  sub: 'For stories and chats. The barcode is never on it'),
             item(Icons.contactless_outlined, 'Tap phones to share', () => go(() => showNfcShare(context, store, c)),
                 sub: 'Hold the backs together. NFC, no internet'),
             item(Icons.qr_code_2_rounded, 'Share to another phone', () => go(() => showShareQr(context, c)),

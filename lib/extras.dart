@@ -1,10 +1,8 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'pixel.dart';
 import 'seats.dart';
 import 'store.dart';
 import 'summary.dart';
@@ -748,7 +746,7 @@ class PointsHistory extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 6),
-          Text('LAST ${last.length} CHANGES · GREEN EARNED, RED SPENT', style: pixel(7, color: Pal.faint)),
+          Text('LAST ${last.length} CHANGES · RED IS SPENT', style: pixel(7, color: Pal.faint)),
         ]),
       ),
     );

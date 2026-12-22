@@ -97,6 +97,60 @@ List<String> seatListOf(CardItem c) {
   return parseSeatText(c.s('seats'));
 }
 
+/// One person's way in.
+typedef TicketCode = ({String code, String format});
+
+/// Every code on a ticket: the main one, then one for each other person.
+List<TicketCode> codesOf(CardItem c) {
+  final l = c.data['codes'];
+  return [
+    (code: c.code, format: c.format),
+    if (c.type == 'ticket' && l is List)
+      for (final e in l.whereType<Map>())
+        if ('${e['c'] ?? ''}'.isNotEmpty) (code: '${e['c']}', format: '${e['f'] ?? 'qr'}'),
+  ];
+}
+
+/// Whose code this is: their seat when there's one each, or just "2 OF 4".
+String codeOwner(CardItem c, int i) {
+  final n = codesOf(c).length, seats = seatListOf(c);
+  return '${i + 1} OF $n${seats.length == n ? ' · ${seats[i]}' : ''}';
+}
+
+/// ‹ 2 OF 4 · M-13 ›
+class CodePager extends StatelessWidget {
+  const CodePager({super.key, required this.card, required this.index, required this.ink, required this.onGo, this.size = 9});
+  final CardItem card;
+  final int index;
+  final Color ink;
+  final double size;
+  final ValueChanged<int> onGo;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = codesOf(card).length;
+    Widget arrow(IconData i, String tip, int to) => IconButton(
+          tooltip: tip,
+          onPressed: to < 0 || to >= n ? null : () => onGo(to),
+          icon: Icon(i, size: size * 2.6),
+          color: ink,
+          disabledColor: alpha(ink, 0.2),
+          padding: EdgeInsets.zero,
+          constraints: BoxConstraints.tightFor(width: size * 4, height: 40),
+        );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      arrow(Icons.chevron_left_rounded, 'The person before', index - 1),
+      Flexible(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(codeOwner(card, index).toUpperCase(), maxLines: 1, style: pixel(size, color: ink)),
+        ),
+      ),
+      arrow(Icons.chevron_right_rounded, 'The next person', index + 1),
+    ]);
+  }
+}
+
 /// 'M-12 to M-14', 'M12, M13' → ['M-12', 'M-13', 'M-14'].
 List<String> parseSeatText(String s) {
   final re = RegExp(r'([A-Za-z]{1,2})\s*-?\s*(\d{1,3})');

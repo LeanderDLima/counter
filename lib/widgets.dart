@@ -802,7 +802,12 @@ class BigButton extends StatelessWidget {
           mainAxisAlignment:
               arrow ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
           children: [
-            Text(label, style: ui(17, weight: FontWeight.w800, color: fg)),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, style: ui(17, weight: FontWeight.w800, color: fg)),
+              ),
+            ),
             if (arrow) Icon(Icons.arrow_forward_rounded, color: fg),
           ],
         ),
@@ -1482,7 +1487,7 @@ class _MemberCardState extends State<MemberCard> {
           ),
         ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        padding: w < 330 ? const EdgeInsets.fromLTRB(16, 12, 16, 10) : const EdgeInsets.fromLTRB(18, 16, 18, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1528,8 +1533,13 @@ class _MemberCardState extends State<MemberCard> {
             const SizedBox(height: 10),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               if (!sigOnly) signature(w * 0.4),
-              const Spacer(),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const SizedBox(width: 8),
+              // shrinks to fit a narrow card instead of running off it
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomRight,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 if (stats.isNotEmpty)
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     for (var i = 0; i < stats.length; i++) ...[
@@ -1539,7 +1549,9 @@ class _MemberCardState extends State<MemberCard> {
                   ]),
                 const SizedBox(height: 4),
                 Text('$number · 0 BYTES UPLOADED', style: pixel(6, color: alpha(fg, 0.8))),
-              ]),
+                  ]),
+                ),
+              ),
             ]),
           ],
         ),
@@ -1827,6 +1839,24 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
   void didUpdateWidget(covariant TiltCard old) {
     super.didUpdateWidget(old);
     if (old.enabled != widget.enabled) _restart();
+    final a = old.card, b = widget.card;
+    if (a != null && b != null && thicknessOf(a) != thicknessOf(b)) _showSide();
+  }
+
+  /// You picked another thickness: tip the card for a moment so its side
+  /// shows, then hand it back to the sensor.
+  Timer? _peek;
+  void _showSide() {
+    if (!widget.enabled) return;
+    _peek?.cancel();
+    _dragging = true;
+    _tx = 0.35;
+    _ty = 0.8;
+    Perf.touch();
+    if (!_glide.isActive) _glide.start();
+    _peek = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) _dragEnd();
+    });
   }
 
   void _restart() {
@@ -1872,6 +1902,7 @@ class _TiltCardState extends State<TiltCard> with WidgetsBindingObserver, Single
 
   @override
   void dispose() {
+    _peek?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _tabOn?.removeListener(_tabChanged);
     _sub?.cancel();
@@ -2118,4 +2149,32 @@ class _TermLineState extends State<TermLine> {
   @override
   Widget build(BuildContext context) => Text('${widget.line}${_on ? ' \u2588' : '  '}',
       style: mono(widget.size, color: Pal.ink, height: 1.05));
+}
+
+
+/// A card seen from its side, as thick as it really is: thin, standard, thick.
+class EdgeSample extends StatelessWidget {
+  const EdgeSample(this.thick, {super.key, required this.color});
+  final String thick;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = switch (thick) { 'thin' => 2.0, 'thick' => 9.0, _ => 5.0 };
+    return SizedBox(
+      width: 22,
+      height: 14,
+      child: Center(
+        child: Container(
+          width: 22,
+          height: h,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(h / 3),
+            border: Border.all(color: alpha(Colors.white, 0.45), width: 0.8),
+          ),
+        ),
+      ),
+    );
+  }
 }

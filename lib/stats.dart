@@ -136,13 +136,16 @@ class _StatsPageState extends State<StatsPage> {
               ],
               _periods(),
               const SizedBox(height: 12),
-              GridView.count(
+              GridView(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.12,
+                // as tall as what's in them, whatever the phone or text size
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: 82 + MediaQuery.textScalerOf(context).scale(96),
+                ),
                 children: [
                   _kpi('SHOWS', '${cur.length}', _delta(cur.length, prev.length), 'times at the counter',
                       _bars(counts.length > 30 ? counts.sublist(counts.length - 30) : counts)),
@@ -433,7 +436,7 @@ class _StatsPageState extends State<StatsPage> {
     final top = counts.fold<int>(1, math.max);
     return LayoutBuilder(builder: (context, box) {
       final n = counts.length;
-      final gap = n > 20 ? 2.0 : 3.0;
+      final gap = n > 20 ? (box.maxWidth < 130 ? 1.0 : 2.0) : 3.0;
       final bw = ((box.maxWidth - gap * (n - 1)) / n).floorToDouble().clamp(2.0, 14.0);
       return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         for (var i = 0; i < n; i++) ...[
@@ -459,7 +462,10 @@ class _StatsPageState extends State<StatsPage> {
       ]);
 
   /// The last 7 days, warming up through the streak.
-  Widget _streakRow(Set<DateTime> days, DateTime today) => Row(children: [
+  Widget _streakRow(Set<DateTime> days, DateTime today) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.bottomLeft,
+      child: Row(children: [
         for (var i = 6; i >= 0; i--) ...[
           Container(
             width: 16,
@@ -470,7 +476,7 @@ class _StatsPageState extends State<StatsPage> {
                 : Pal.line,
           ),
         ],
-      ]);
+      ]));
 
   /// Every card in the wallet as a chip of its own colour; dim if it stayed in the drawer.
   Widget _cardDots(List<CardItem> wallet, Set<String> used) => Wrap(spacing: 4, runSpacing: 4, children: [

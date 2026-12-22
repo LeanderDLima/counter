@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
@@ -15,8 +14,8 @@ import 'card_face.dart';
 import 'files.dart';
 import 'sounds.dart';
 import 'stamps.dart';
-import 'pixel.dart';
 import 'seats.dart';
+import 'sharepic.dart';
 import 'editions.dart' show TiltScope;
 import 'extras.dart';
 import 'faces.dart';
@@ -138,6 +137,9 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
 
   bool _big = false;
   bool _flipped = false;
+
+  /// Whose code is showing, on a group ticket.
+  int _person = 0;
   /// R-01: this card's own reminders, just above its files. Only on cards
   /// that have a date to be reminded about. Pick the timing from chips, see
   /// on a little timeline when you'll hear about it, and keep a note in pen.
@@ -862,7 +864,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         child: SoftButton(
                             label: 'Copy',
                             onPressed: () {
-                              Clipboard.setData(ClipboardData(text: c.code));
+                              Clipboard.setData(ClipboardData(text: codesOf(c)[_person.clamp(0, codesOf(c).length - 1)].code));
                               say(context, '> COPIED. PASTE AWAY.');
                             })),
                     // a ticket in the scrapbook is kept as it was, for good
@@ -1602,6 +1604,13 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           const SizedBox(height: 12),
           TicketExtras(store: store, card: c),
           _actions(c),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SoftButton(
+                label: _isOver(c) ? 'Share "I was there" as a picture' : 'Share "I\'m going" as a picture',
+                onPressed: () => openTicketPicture(context, store, c)),
+          ),
           const SizedBox(height: 12),
           _details(c),
         ];
@@ -2088,8 +2097,21 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             store.put('hintCodeDone', true);
             setState(() {});
           }
-          openFullCode(context, store, c);
+          openFullCode(context, store, c, person: _person, onPerson: (i) {
+            if (mounted) setState(() => _person = i);
+          });
         },
+        // group tickets: swipe to the next person
+        onHorizontalDragEnd: codesOf(c).length < 2
+            ? null
+            : (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v.abs() < 120) return;
+                final to = _person + (v < 0 ? 1 : -1);
+                if (to < 0 || to >= codesOf(c).length) return;
+                buzz('click');
+                setState(() => _person = to);
+              },
         child: code,
       );
 
@@ -2098,15 +2120,30 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final w = c.date('when');
     final admit = c.n('admit').toInt();
     final ink = codeInkOf(c), paper = codePaperOf(c);
-    final square = isSquare(c.format);
-    final hasCode = c.code.trim().isNotEmpty;
+    final codes = codesOf(c);
+    if (_person >= codes.length) _person = 0;
+    final now = codes[_person];
+    final square = isSquare(now.format);
+    final hasCode = now.code.trim().isNotEmpty;
+    final pager = codes.length < 2
+        ? null
+        : CodePager(card: c, index: _person, ink: ink, onGo: (i) {
+            buzz('click');
+            setState(() => _person = i);
+          });
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text('SHOW AT THE DOOR', style: pixel(8, color: alpha(ink, 0.6))),
         const SizedBox(height: 4),
-        Text(seatListOf(c).isEmpty ? c.name : seatListOf(c).join(' · '),
+        // on a group ticket, the seat of whoever's code is showing
+        Text(
+            seatListOf(c).isEmpty
+                ? c.name
+                : codes.length > 1 && seatListOf(c).length == codes.length
+                    ? seatListOf(c)[_person]
+                    : seatListOf(c).join(' · '),
             style: ui(24, weight: FontWeight.w800, color: ink, height: 1.05)),
         const SizedBox(height: 4),
         Text(
@@ -2192,8 +2229,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                       SizedBox(
                         width: 132,
                         child: _tapFull(c, BarcodeView(
-                          code: c.code,
-                          format: c.format,
+                          code: now.code,
+                          format: now.format,
                           height: 60,
                           numberSize: 8,
                           quiet: 4,
@@ -2203,25 +2240,33 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         )),
                       ),
                       const SizedBox(width: 10),
-                      Expanded(child: info),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          info,
+                          if (pager != null) pager,
+                        ]),
+                      ),
                     ])
                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       info,
                       const SizedBox(height: 10),
                       _tapFull(c, BarcodeView(
-                        code: c.code,
-                        format: c.format,
+                        code: now.code,
+                        format: now.format,
                         height: _big ? 120 : 80,
                         quiet: 6,
                         ink: ink,
                         paper: paper,
                         hideNumber: store.flag('hideNumbers'),
                       )),
+                      if (pager != null) Center(child: pager),
                     ]),
         ),
       ]),
     );
   }
+
+  bool _isOver(CardItem c) => c.date('when')?.isBefore(DateTime.now()) ?? false;
 
   Widget _actions(CardItem c) {
     final w = c.date('when');
@@ -2512,13 +2557,16 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         ],
         if (tiles.isNotEmpty) ...[
           const SizedBox(height: 20),
-          GridView.count(
-            crossAxisCount: 2,
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 2.1,
+            // room for a two-line venue, whatever the phone or text size
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 28 + MediaQuery.textScalerOf(context).scale(58),
+            ),
             children: tiles,
           ),
         ],
@@ -2756,7 +2804,11 @@ class StampPass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const perRow = 5;
+    // four to a row on a narrow phone, five otherwise
+    return LayoutBuilder(builder: (context, box) => _board(box.maxWidth < 236 ? 4 : 5));
+  }
+
+  Widget _board(int perRow) {
     final rows = (total / perRow).ceil();
     return Column(children: [
       for (var r = 0; r < rows; r++) ...[
