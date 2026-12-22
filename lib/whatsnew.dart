@@ -17,6 +17,7 @@ int get whatsNewVersion {
 }
 
 const _items = <(IconData, String, String)>[
+  (Icons.ac_unit_rounded, 'Runs cooler', "Card pages, Add and Search do far less work in the background. They look just the same."),
   (Icons.image_outlined, 'Share it as a picture', "Turn a ticket into a picture for stories and chats, in three looks. The barcode is never on it. Your month and year receipts too."),
   (Icons.group_outlined, 'One ticket for everyone', "Keep the whole group's codes on one ticket and swipe through them at the gate."),
   (Icons.restore_page_outlined, 'Add or replace', "Opening a backup asks first: only add what's missing, or go back to exactly what's in it. Replacing can be undone."),

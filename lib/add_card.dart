@@ -20,6 +20,7 @@ import 'fields.dart';
 import 'pixel.dart';
 import 'quickadd.dart';
 import 'sounds.dart';
+import 'slowloop.dart';
 import 'stamps.dart';
 import 'scan.dart';
 import 'seats.dart';
@@ -2909,13 +2910,16 @@ const _typeShort = <String, String>{
   'ticket': 'A countdown, your seats, a keepsake',
 };
 
-class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
+class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixin, SlowLoopState {
   // in: each tile rises, grows and fades in, one after another
   late final AnimationController _c = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 650));
   // then the icons breathe, each slightly out of step with the others
-  late final AnimationController _idle = AnimationController(
-      vsync: this, duration: Duration(milliseconds: 2600 + 230 * widget.index));
+  @override
+  late final loop = SlowLoop(Duration(milliseconds: 2600 + 230 * widget.index), reverse: true);
+
+  @override
+  bool get loopWanted => widget.motion && _c.isCompleted;
 
   @override
   void initState() {
@@ -2925,9 +2929,7 @@ class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
     } else {
       Future<void>.delayed(Duration(milliseconds: 70 * widget.index), () {
         if (!mounted) return;
-        _c.forward().whenComplete(() {
-          if (mounted && widget.motion) _idle.repeat(reverse: true);
-        });
+        _c.forward().whenComplete(syncLoop);
       });
     }
   }
@@ -2935,7 +2937,6 @@ class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
   @override
   void dispose() {
     _c.dispose();
-    _idle.dispose();
     super.dispose();
   }
 
@@ -2947,10 +2948,10 @@ class _TypeTileState extends State<_TypeTile> with TickerProviderStateMixin {
     return Pressable(
       onTap: widget.onTap,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_c, _idle]),
+        animation: Listenable.merge([_c, loop]),
         builder: (context, _) {
           final v = Curves.easeOutCubic.transform(_c.value);
-          final bob = Curves.easeInOut.transform(_idle.value);
+          final bob = Curves.easeInOut.transform(loop.value);
           return Opacity(
             opacity: v,
             child: Transform.translate(

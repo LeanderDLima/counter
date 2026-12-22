@@ -16,6 +16,7 @@ import 'types.dart';
 import 'widgets.dart';
 import 'platform.dart';
 import 'perf.dart';
+import 'slowloop.dart';
 
 /// Full screen: just the code, huge, on paper, with what the person at the
 /// counter needs to see. Tap anywhere to close.
@@ -52,8 +53,7 @@ class _FullCode extends StatefulWidget {
 class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   // the background drifts slowly, like lyrics in a music app; it rests in
   // battery saver and when Animations are off
-  late final AnimationController _drift =
-      AnimationController(vsync: this, duration: const Duration(seconds: 12));
+  late final _drift = SlowLoop(const Duration(seconds: 12));
   // and swells once, behind the code, as it opens
   late final AnimationController _swell =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
@@ -211,8 +211,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
   void _sync() {
     if (!mounted) return;
     final run = widget.store.flag('motion') && !Perf.saverQuiet && !_resting && !_plain;
-    if (run && !_drift.isAnimating) _drift.repeat();
-    if (!run && _drift.isAnimating) _drift.stop();
+    _drift.run(run);
   }
 
   @override

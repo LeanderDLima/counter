@@ -341,22 +341,6 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         rule(),
       ]);
     }
-    if (yearReady(store) case final int y) {
-      body.addAll([
-        GestureDetector(
-          onTap: () => openYear(context, store, y),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-            color: _ink,
-            child: Row(children: [
-              Expanded(child: Text('YOUR $y, ON ONE RECEIPT', style: m(19, color: paperOf(store)))),
-              Text('OPEN >', style: m(19, color: paperOf(store))),
-            ]),
-          ),
-        ),
-        rule(),
-      ]);
-    }
     if (statementReady(store)) {
       // the first week of a month: last month's statement is waiting
       body.addAll([

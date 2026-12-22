@@ -9,7 +9,7 @@ import 'dart:ui' as dui;
 
 import 'editions.dart';
 import 'material.dart';
-import 'perf.dart';
+import 'slowloop.dart';
 import 'pixel.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -425,47 +425,17 @@ class _Holo extends StatefulWidget {
   State<_Holo> createState() => _HoloState();
 }
 
-class _HoloState extends State<_Holo> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 6));
-
-  // the shift is slow (6 s a loop), so 30 redraws a second look the same as
-  // 120 and cost a quarter of the work
-  final _shown = ValueNotifier<double>(0);
-  final _clock = Stopwatch()..start();
-  void _step() {
-    if (_clock.elapsedMilliseconds < 33) return;
-    _clock.reset();
-    _shown.value = _c.value;
-  }
+class _HoloState extends State<_Holo> with SlowLoopState {
+  @override
+  late final loop = SlowLoop(const Duration(seconds: 6));
 
   @override
-  void initState() {
-    super.initState();
-    _c.addListener(_step);
-    Perf.calmChanges.addListener(_sync);
-    _sync();
-  }
-
-  void _sync() {
-    if (!mounted) return;
-    final run = widget.animate && !Perf.calm;
-    if (run && !_c.isAnimating) _c.repeat();
-    if (!run && _c.isAnimating) _c.stop();
-  }
-
-  @override
-  void dispose() {
-    Perf.calmChanges.removeListener(_sync);
-    _c.dispose();
-    _shown.dispose();
-    super.dispose();
-  }
+  bool get loopWanted => widget.animate;
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<double>(
-      valueListenable: _shown,
+      valueListenable: loop,
       builder: (context, v, _) => DecoratedBox(
         decoration: BoxDecoration(
           gradient: SweepGradient(

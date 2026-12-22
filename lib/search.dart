@@ -2,6 +2,7 @@ import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
 import 'perf.dart';
+import 'slowloop.dart';
 import 'package:flutter/services.dart';
 
 import 'konami.dart';
@@ -64,19 +65,18 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with SlowLoopState, WidgetsBindingObserver {
   static bool showing = false; // so coming back to the app doesn't stack a second search
   final _q = TextEditingController();
   final _focus = FocusNode();
   String? _type;
-  late final AnimationController _drift = AnimationController(
-      vsync: this, duration: const Duration(seconds: 8));
+  @override
+  late final loop = SlowLoop(const Duration(seconds: 8), reverse: true);
 
   @override
   void initState() {
     super.initState();
     _type = widget.initialType;
-    if (!Perf.saverQuiet) _drift.repeat(reverse: true);
     showing = true;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -113,7 +113,6 @@ class _SearchPageState extends State<SearchPage>
   void dispose() {
     showing = false;
     WidgetsBinding.instance.removeObserver(this);
-    _drift.dispose();
     _q.dispose();
     _focus.dispose();
     super.dispose();
@@ -225,9 +224,9 @@ class _SearchPageState extends State<SearchPage>
               child: Opacity(
                 opacity: v,
                 child: AnimatedBuilder(
-                  animation: _drift,
+                  animation: loop,
                   builder: (context, _) {
-                    final t = Curves.easeInOut.transform(_drift.value);
+                    final t = Curves.easeInOut.transform(loop.value);
                     return DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: RadialGradient(

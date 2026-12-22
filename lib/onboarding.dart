@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'pixel.dart';
 import 'backup.dart' show runRestore;
 import 'settings.dart' show SignatureControls;
+import 'slowloop.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -50,9 +51,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
 
   late final AnimationController _print = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1600));
-  late final AnimationController _bloom = AnimationController(
-      vsync: this, duration: const Duration(seconds: 8))
-    ..repeat(reverse: true);
+  late final _bloom = SlowLoop(const Duration(seconds: 8), reverse: true)..run(true);
 
   @override
   void initState() {

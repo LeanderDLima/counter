@@ -4,7 +4,7 @@ One page, so nothing exists that nobody knows about. Keep it up to date:
 anything added to the app gets a line here in the same change, and anything
 removed loses its line.
 
-Last checked against the code: version 2.10 (December 2026).
+Last checked against the code: version 2.11 (December 2026).
 
 ## Cards
 - **Six types:** Points (value, earn rate, reward ladder, history), Stamps (pixel stamp book, your usual order, pace to a freebie), Membership (weekly goal, streak, cost per visit, locker code), Gift card (balance, spends, split the bill), ID (library and student cards, due dates, expiry), Ticket.
@@ -42,7 +42,7 @@ Last checked against the code: version 2.10 (December 2026).
 - **Today:** a daily receipt with tickets today, what's due, this week, wallet totals and the card you'll probably need.
 - **Stats:** your numbers over time, plus a usage log.
 - **Monthly statement:** last month as a receipt (on the 1st, in Stats, or `/statement`).
-- **Your year:** the whole year on one receipt. On Today 20 Dec to 7 Jan, the YEAR button in Statement, or `/year`.
+- **Your year:** the whole year on one receipt. The YEAR button in Statement, or `/year`.
 - Share the month or year receipt as a picture, numbers and names optional.
 - Today marks your birthday and New Year.
 - **RECENT** filter for cards used lately.
