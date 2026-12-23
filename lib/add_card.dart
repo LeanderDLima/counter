@@ -90,6 +90,7 @@ class _AddCardPageState extends State<AddCardPage> {
 
   final _name = TextEditingController();
   final _code = TextEditingController();
+  final _codeFocus = FocusNode();
   final _note = TextEditingController();
   final Map<String, TextEditingController> _f = {
     for (final k in <String>{
@@ -308,6 +309,7 @@ class _AddCardPageState extends State<AddCardPage> {
     _shakeSub?.cancel();
     _name.dispose();
     _code.dispose();
+    _codeFocus.dispose();
     _note.dispose();
     for (final c in _f.values) {
       c.dispose();
@@ -1229,6 +1231,18 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   // ---------- step 1: code ----------
+  /// Puts the cursor in the number box and brings the keyboard up.
+  void _typeIt() {
+    buzz('click');
+    // still focused after the keyboard was swiped away: focusing again does
+    // nothing by itself, so ask for the keyboard directly
+    if (_codeFocus.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    } else {
+      _codeFocus.requestFocus();
+    }
+  }
+
   Widget _codeStep() {
     final hasCode = _code.text.trim().isNotEmpty;
     Widget source(List<String> icon, String label, VoidCallback onTap) => Expanded(
@@ -1265,7 +1279,7 @@ class _AddCardPageState extends State<AddCardPage> {
           const SizedBox(width: 10),
           source(iconScan, 'CAMERA', _scan),
           const SizedBox(width: 10),
-          source(iconPlus, 'TYPE IT', () {}),
+          source(iconPlus, 'TYPE IT', _typeIt),
         ]),
         Align(
           alignment: Alignment.centerRight,
@@ -1277,6 +1291,7 @@ class _AddCardPageState extends State<AddCardPage> {
         const SizedBox(height: 14),
         TextField(
           controller: _code,
+          focusNode: _codeFocus,
           onChanged: (_) => setState(() {}),
           style: pixel(16, color: Colors.white, spacing: 1),
           decoration: InputDecoration(

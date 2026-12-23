@@ -24,7 +24,7 @@ Last checked against the code: version 2.11 (December 2026).
 - Battery saver (auto, on or off) with your own list of what it turns off, including switching to 1-bit.
 
 ## At the till
-- Full-screen code with a living background, max brightness, keep awake.
+- Full-screen code with a living background, max brightness, keep awake. Tap the code on a card's page or in the list.
 - Big cashier number in groups of four (tap for full screen), barcode rotation, white border.
 - Optional tap-to-pay block while a card is shown.
 - Hide numbers in lists.

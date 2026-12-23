@@ -18,6 +18,7 @@ import 'demo.dart';
 import 'extras.dart';
 import 'card_face.dart';
 import 'faces.dart';
+import 'fullscreen.dart';
 import 'gestures.dart';
 import 'today.dart';
 import 'whatsnew.dart';
@@ -650,6 +651,17 @@ class _CardsPageState extends State<CardsPage> {
     super.dispose();
   }
 
+  /// The last card of a type or folder can go while you're filtering by it
+  /// (deleted, archived, moved). Its chip goes too, so go back to all cards
+  /// instead of leaving an empty page with no way out.
+  void _dropEmptyFilter() {
+    if (_folder != null && !store.folders.contains(_folder)) _folder = null;
+    if (_filter == null) return;
+    final types = {for (final c in store.activeCards) if (c.type != 'ticket') c.type};
+    final chips = types.length > 1 || store.folders.isNotEmpty;
+    if (!chips || (_filter != _recent && !types.contains(_filter))) _filter = null;
+  }
+
   List<CardItem> _visible() {
     // RECENT: the cards you've shown in the last 30 days, most recent first.
     // A view only: your own order and the pins stay as they are
@@ -714,6 +726,7 @@ class _CardsPageState extends State<CardsPage> {
     return ShownBuilder(
       listenable: store,
       builder: (context, _) {
+        _dropEmptyFilter();
         final cards = _visible();
         final layout = store.opt('layout');
         if (layout == 'minimal') {
@@ -841,7 +854,7 @@ class _CardsPageState extends State<CardsPage> {
                         store: store,
                         c: cards[i],
                         onTap: () {
-                          _used(cards[i]);
+                          if (store.flag('countOnOpen')) _used(cards[i]);
                           openCard(context, store, cards[i]);
                         },
                         onLongPress: () => _actions(cards[i]),
@@ -1206,12 +1219,16 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
           ? Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               child: Column(children: [
-                BarcodeView(
-                  code: c.code,
-                  format: c.format,
-                  height: 78,
-                  quiet: store.number('quiet').toDouble(),
-                  hideNumber: store.flag('hideNumbers'),
+                // tap the code for full screen, the same as on the card's page
+                GestureDetector(
+                  onTap: c.code.trim().isEmpty ? null : () => openFullCode(context, store, c),
+                  child: BarcodeView(
+                    code: c.code,
+                    format: c.format,
+                    height: 78,
+                    quiet: store.number('quiet').toDouble(),
+                    hideNumber: store.flag('hideNumbers'),
+                  ),
                 ),
                 if (alert != null) ...[
                   const SizedBox(height: 10),

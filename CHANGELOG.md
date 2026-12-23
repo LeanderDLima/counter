@@ -21,6 +21,14 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Tear the ticket: drag along the perforation to tear off the stub, and it drops into the scrapbook (added 22 Dec)
 - Card ageing, off by default: cards you use a lot slowly pick up light scuffs and worn edges (added 22 Dec)
 
+## Next release
+
+- Fixed: the TYPE IT button when adding a card did nothing. It opens the keyboard now.
+- Fixed: the grid counted a visit even with Count when opened switched off.
+- Fixed: removing the last card of a type or folder while filtering by it could leave an empty page with no way back.
+- Tap a card's code in the list and it goes full screen, the same as on the card's own page.
+- Tests: those four are checked on every build.
+
 ## 2.11.0 — 22 Dec 2026
 
 - Much cooler: slow glows, pulses and blinking dots redraw the screen 30 times a second instead of 120, and look the same. Card pages, Add and Search now rest after 10 seconds without a touch like the rest of the app; before, they never stopped.
