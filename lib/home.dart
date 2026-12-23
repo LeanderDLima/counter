@@ -1211,54 +1211,59 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
       ),
     );
 
-    final body = AnimatedSize(
-      duration: Duration(milliseconds: motion ? 380 : 0),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: open
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              child: Column(children: [
-                // tap the code for full screen, the same as on the card's page
-                GestureDetector(
-                  onTap: c.code.trim().isEmpty ? null : () => openFullCode(context, store, c),
-                  child: BarcodeView(
-                    code: c.code,
-                    format: c.format,
-                    height: 78,
-                    quiet: store.number('quiet').toDouble(),
-                    hideNumber: store.flag('hideNumbers'),
-                  ),
+    final inside = open
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          child: Column(children: [
+            // tap the code for full screen, the same as on the card's page
+            GestureDetector(
+              onTap: c.code.trim().isEmpty ? null : () => openFullCode(context, store, c),
+              child: BarcodeView(
+                code: c.code,
+                format: c.format,
+                height: 78,
+                quiet: store.number('quiet').toDouble(),
+                hideNumber: store.flag('hideNumbers'),
+              ),
+            ),
+            if (alert != null) ...[
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Tag('⚠ $alert', color: alpha(Colors.black, 0.4), fg: Colors.white),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Row(children: [
+              if (c.type == 'stamps')
+                Expanded(
+                  child: _quick('+1 STAMP', () {
+                    buzz('click');
+                    store.update(c, (x) {
+                      final t = x.n('total', 10).toInt();
+                      final s = x.n('stamps').toInt();
+                      x.data['stamps'] = s >= t ? t : s + 1;
+                    });
+                  }),
                 ),
-                if (alert != null) ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Tag('⚠ $alert', color: alpha(Colors.black, 0.4), fg: Colors.white),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Row(children: [
-                  if (c.type == 'stamps')
-                    Expanded(
-                      child: _quick('+1 STAMP', () {
-                        buzz('click');
-                        store.update(c, (x) {
-                          final t = x.n('total', 10).toInt();
-                          final s = x.n('stamps').toInt();
-                          x.data['stamps'] = s >= t ? t : s + 1;
-                        });
-                      }),
-                    ),
-                  if (c.type == 'stamps') const SizedBox(width: 8),
-                  Expanded(
-                    child: _quick('OPEN ›', () => openCard(context, store, c)),
-                  ),
-                ]),
-              ]),
-            )
-          : const SizedBox(width: double.infinity),
-    );
+              if (c.type == 'stamps') const SizedBox(width: 8),
+              Expanded(
+                child: _quick('OPEN ›', () => openCard(context, store, c)),
+              ),
+            ]),
+          ]),
+        )
+      : const SizedBox(width: double.infinity);
+    // with Animations off it just opens: Flutter doesn't allow a resize that
+    // takes no time at all
+    final body = !motion
+        ? inside
+        : AnimatedSize(
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: inside,
+          );
 
     return AnimatedBuilder(
       animation: _in,

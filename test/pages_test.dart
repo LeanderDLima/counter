@@ -23,30 +23,12 @@ import 'package:counter/tickets.dart';
 import 'package:counter/today.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-final _shots = Platform.environment['SHOTS'];
+import 'fonts.dart';
 
-Future<void> _fonts() async {
-  for (final (family, file) in [
-    ('InterTight', 'InterTight-Variable.ttf'),
-    ('Silkscreen', 'Silkscreen-Regular.ttf'),
-    ('VT323', 'VT323-Regular.ttf'),
-    ('CounterDirham', 'CounterDirham.ttf'),
-    ('CounterDirhamPixel', 'CounterDirhamPixel.ttf'),
-    ('CounterDirhamVT', 'CounterDirhamVT.ttf'),
-  ]) {
-    final bytes = File('assets/fonts/$file').readAsBytesSync();
-    await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
-  }
-  // icons, when the SDK's copy is around (only matters for the pictures)
-  final icons = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
-  if (icons.existsSync()) {
-    await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())))).load();
-  }
-}
+final _shots = Platform.environment['SHOTS'];
 
 Future<Store> _wallet({bool big = false, bool empty = false}) async {
   SharedPreferences.setMockInitialValues({});
@@ -63,7 +45,7 @@ final _act = SearchActions(
     openCard: (_) {}, goTab: (_) {}, addCard: ({type, scan = false}) {}, copyCsv: () {}, command: (_) {});
 
 void main() {
-  setUpAll(_fonts);
+  setUpAll(loadFonts);
 
   const sizes = {
     'small': (Size(320, 640), 1.0),

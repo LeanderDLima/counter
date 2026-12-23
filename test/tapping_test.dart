@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fonts.dart';
+
 CardItem _card(String id, String type, String name) => CardItem(
     id: id, type: type, name: name, code: '10002000$id', format: 'code128', color: 0xFFE5484D, created: 1);
 
@@ -56,6 +58,8 @@ Widget _cards(Store s) => Scaffold(
         onVault: () {}));
 
 void main() {
+  setUpAll(loadFonts);
+
   testWidgets('TYPE IT brings up the keyboard', (t) async {
     final s = await _store(t);
     await _show(t, s, AddCardPage(store: s, type: 'points'));

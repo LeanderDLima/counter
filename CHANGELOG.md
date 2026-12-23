@@ -26,8 +26,9 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Fixed: the TYPE IT button when adding a card did nothing. It opens the keyboard now.
 - Fixed: the grid counted a visit even with Count when opened switched off.
 - Fixed: removing the last card of a type or folder while filtering by it could leave an empty page with no way back.
+- Fixed: with Animations off, opening a card in the list no longer trips over a resize that takes no time.
 - Tap a card's code in the list and it goes full screen, the same as on the card's own page.
-- Tests: those four are checked on every build.
+- Tests: all of these are checked on every build.
 
 ## 2.11.0 — 22 Dec 2026
 
