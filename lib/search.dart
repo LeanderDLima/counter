@@ -266,7 +266,7 @@ class _SearchPageState extends State<SearchPage>
                   height: 56,
                   decoration: BoxDecoration(
                     color: alpha(Pal.surface2, 0.85),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(Round.box),
                     border: Border.all(color: alpha(acc, 0.6), width: 1.5),
                     boxShadow: [
                       BoxShadow(color: alpha(acc, 0.35), blurRadius: 30)
@@ -399,7 +399,7 @@ class _SearchPageState extends State<SearchPage>
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? Pal.ink : alpha(Pal.surface, 0.7),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(Round.pill),
             border: Border.all(color: on ? Pal.ink : Pal.line),
           ),
           child: Text(label,
@@ -418,7 +418,7 @@ class _SearchPageState extends State<SearchPage>
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
                 color: alpha(Pal.surface, 0.8),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Round.tile),
                 border: Border.all(color: Pal.line)),
             child: Row(children: [
               Expanded(child: Text(c.label, style: ui(16, weight: FontWeight.w700))),
@@ -438,7 +438,7 @@ class _SearchPageState extends State<SearchPage>
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: alpha(Pal.surface, 0.82),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: alpha(c.main, 0.45)),
           ),
           child: Row(children: [

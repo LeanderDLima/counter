@@ -85,6 +85,12 @@ Last checked against the code: version 2.11 (December 2026).
 - **CI:** builds every push, runs the tests, proves no internet permission, publishes test and stable releases.
 - **Website** with the share page; F-Droid store listing files (fastlane).
 
+## One look (keep it this way)
+- Two ways in: cards and their codes zoom in, every other page fades and rises. Search opens over whatever is there. All of them just open with Animations off.
+- Every tab starts with `TabTitle`, every message goes through `say()`, corners come from `Round`.
+- Buttons are written like words, pixel capitals are for labels.
+
 ## Removed
+- The little codes on panels, like S-02 (removed after 2.11). Cards keep theirs.
 - BYTE, a hidden pixel pet that nothing opened any more (removed in 2.8).
 - The visit stamp from 2.8 (removed in 2.9): visits are counted quietly again.

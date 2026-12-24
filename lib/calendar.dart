@@ -85,7 +85,7 @@ class _CalendarStripState extends State<CalendarStrip> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: Pal.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(Round.panel),
         border: Border.all(color: Pal.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -130,7 +130,7 @@ class _CalendarStripState extends State<CalendarStrip> {
                           : upcoming.map((e) => '${dateLabel(e.when).toUpperCase()} ${e.label.toUpperCase()}').join('  ·  '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: pixel(7, color: Pal.muted)),
+                      style: pixel(8, color: Pal.muted)),
                 )
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const SizedBox(height: 6),
@@ -161,7 +161,7 @@ class _CalendarStripState extends State<CalendarStrip> {
                               margin: const EdgeInsets.all(2),
                               decoration: BoxDecoration(
                                 color: isSel ? store.tint : (evs.isNotEmpty ? Pal.surface2 : Colors.transparent),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(Round.tile),
                                 border: isToday ? Border.all(color: Colors.white, width: 1.5) : null,
                               ),
                               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [

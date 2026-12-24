@@ -309,7 +309,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: filled ? _ink : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Round.box),
           border: Border.all(color: filled ? _ink : _edge, width: 1.5),
         ),
         child: Text(label, style: pixel(12, color: filled ? Colors.black : _ink)),
@@ -317,12 +317,10 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     );
   }
 
-  Widget _tag(String id, String label) => Row(children: [
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-            decoration: BoxDecoration(color: _ink, borderRadius: BorderRadius.circular(5)),
-            child: Text(id, style: pixel(9, color: Colors.black))),
-        const SizedBox(width: 10),
+  // the same little square and label as the sections in Settings
+  Widget _tag(String label) => Row(children: [
+        Container(width: 6, height: 6, color: _c),
+        const SizedBox(width: 8),
         Expanded(child: Text(label, style: pixel(10, color: Pal.muted))),
       ]);
 
@@ -334,11 +332,11 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
         fillColor: _tile,
         counterText: '',
         border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _edge)),
+            borderRadius: BorderRadius.circular(Round.tile), borderSide: const BorderSide(color: _edge)),
         enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _edge)),
+            borderRadius: BorderRadius.circular(Round.tile), borderSide: const BorderSide(color: _edge)),
         focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _c, width: 2)),
+            borderRadius: BorderRadius.circular(Round.tile), borderSide: BorderSide(color: _c, width: 2)),
       );
 
   Widget _body() {
@@ -396,7 +394,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       // what COUNTER does: one quiet panel, three short lines
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(Round.panel)),
         child: Column(children: [
           for (var i = 0; i < tiles.length; i++)
             _Blink(
@@ -457,7 +455,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       ['plastic', 'I CARRY PLASTIC CARDS'],
     ];
     return ListView(children: [
-      _tag('Q-01', 'QUICK, HONEST QUESTION'),
+      _tag('QUICK, HONEST QUESTION'),
       const SizedBox(height: 18),
       TypeText('HOW MANY APPS ON YOUR PHONE EXIST JUST TO SHOW A BARCODE?',
           style: t(40, color: Pal.ink), delay: 100, speed: 18),
@@ -475,7 +473,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
               constraints: const BoxConstraints(minHeight: 60),
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(16), border: Border.all(color: _edge)),
+              decoration: BoxDecoration(color: _tile, borderRadius: BorderRadius.circular(Round.box), border: Border.all(color: _edge)),
               child: Row(children: [
                 Text('> ', style: t(30, color: _c)),
                 Expanded(child: Text(answers[i][1], style: t(30, color: Pal.ink))),
@@ -520,7 +518,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: ListView(children: [
-          _tag('M-01', 'YOUR MEMBER CARD'),
+          _tag('YOUR MEMBER CARD'),
           const SizedBox(height: 14),
           TypeText('WHAT SHOULD WE CALL YOU?', style: t(48, color: Pal.ink), delay: 80),
           Text('OPTIONAL. STORED ON THIS PHONE ONLY.', style: t(22, color: alpha(_c, 0.75))),
@@ -545,7 +543,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: ListView(children: [
-          _tag('M-02', 'PICK YOUR FACE'),
+          _tag('PICK YOUR FACE'),
           const SizedBox(height: 14),
           GridView.count(
             shrinkWrap: true,
@@ -583,7 +581,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             ],
           ),
           const SizedBox(height: 22),
-          _tag('M-03', 'PICK A PATTERN'),
+          _tag('PICK A PATTERN'),
           const SizedBox(height: 12),
           GridView.count(
             shrinkWrap: true,
@@ -626,7 +624,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             ],
           ),
           const SizedBox(height: 22),
-          _tag('M-03B', 'YOUR CARD SO FAR'),
+          _tag('YOUR CARD SO FAR'),
           const SizedBox(height: 12),
           IgnorePointer(child: MemberCard(p: _profile, retro: true, animate: false)),
         ]),
@@ -651,7 +649,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: _tile,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: on ? _ink : _edge, width: on ? 2 : 1),
           ),
           child: Row(children: [
@@ -672,7 +670,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: ListView(children: [
-          _tag('M-02', 'HOW SHOULD IT LOOK?'),
+          _tag('HOW SHOULD IT LOOK?'),
           const SizedBox(height: 14),
           TypeText('PICK ONE.', style: t(48, color: Pal.ink), delay: 80),
           const SizedBox(height: 18),
@@ -682,7 +680,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             'COLOUR, DEPTH, CARDS YOU CAN TILT.',
             DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(Round.tag),
                 gradient: LinearGradient(colors: [_c, partnerOf(_c)]),
               ),
             ),
@@ -694,7 +692,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
             DecoratedBox(
               decoration: BoxDecoration(
                 color: Colors.black,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(Round.tag),
                 border: Border.all(color: _ink, width: 2),
               ),
               child: Center(child: Text('C', style: t(30))),
@@ -714,7 +712,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: ListView(children: [
-          _tag('M-04', 'PICK YOUR COLOUR'),
+          _tag('PICK YOUR COLOUR'),
           const SizedBox(height: 8),
           Text('THE WHOLE SCREEN FOLLOWS. SO WILL THE APP.', style: t(22, color: alpha(_c, 0.75))),
           const SizedBox(height: 18),
@@ -737,7 +735,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: ListView(children: [
-          _tag('M-05', 'SIGN YOUR CARD'),
+          _tag('SIGN YOUR CARD'),
           const SizedBox(height: 14),
           TypeText('DRAW WITH YOUR FINGER.', style: t(40, color: Pal.ink), delay: 80),
           Text('IT COMES OUT PIXELATED. LIKE EVERYTHING HERE. OR SKIP IT.',
@@ -861,7 +859,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
       AnimatedOpacity(
         opacity: _morph ? 0 : 1,
         duration: const Duration(milliseconds: 400),
-        child: _tag('M-06', 'CARD ISSUED'),
+        child: _tag('CARD ISSUED'),
       ),
       const SizedBox(height: 14),
       // the welcome slides in above, gently pushing the card down rather than

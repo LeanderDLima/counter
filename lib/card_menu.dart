@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,10 +65,8 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                       if (!vault && !await authenticate('Hide ${c.name} in the vault')) return;
                       await store.update(c, (x) => x.data['vault'] = !vault);
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(vault
-                                ? 'BACK IN YOUR CARDS'
-                                : 'HIDDEN · OPEN THE VAULT IN SETTINGS OR TYPE /VAULT')));
+                        say(context,
+                            vault ? '> BACK IN YOUR CARDS.' : '> HIDDEN. OPEN THE VAULT IN SETTINGS OR TYPE /VAULT.');
                       }
                     }),
                 sub: vault ? null : 'Only shows after fingerprint, face or PIN'),
@@ -85,8 +82,7 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
             item(Icons.add_to_home_screen_rounded, 'Add to home screen', () => go(() async {
                   final ok = await Launch.i.pinShortcut(c);
                   if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('YOUR LAUNCHER DOESN\'T ALLOW PINNED SHORTCUTS')));
+                    say(context, '> YOUR HOME SCREEN APP DOESN\'T ALLOW CARD SHORTCUTS.');
                   }
                 })),
             item(Icons.widgets_outlined,
@@ -96,10 +92,11 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                   await store.put('widgetCard', on ? c.id : '');
                   await Launch.i.updateWidget(store);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(on
-                            ? 'ON THE WIDGET · LONG-PRESS YOUR HOME SCREEN → WIDGETS → COUNTER TO ADD IT'
-                            : 'THE WIDGET PICKS FOR YOU AGAIN')));
+                    say(context,
+                        on
+                            ? '> ON THE WIDGET.\n> NOT THERE YET? LONG-PRESS YOUR HOME SCREEN, WIDGETS, COUNTER.'
+                            : '> THE WIDGET PICKS FOR YOU AGAIN.',
+                        length: Duration(seconds: on ? 6 : 4));
                   }
                 }),
                 sub: 'Its barcode, right on your home screen'),
@@ -125,15 +122,8 @@ void showCardMenu(BuildContext context, Store store, CardItem c) {
                   final on = c.data['archived'] != true;
                   await store.setArchived(c, on);
                   if (context.mounted) {
-                    final bar = ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      duration: const Duration(seconds: 5),
-                      content: Text(on ? 'ARCHIVED · FIND IT IN SETTINGS' : 'BACK IN YOUR WALLET'),
-                      action: on
-                          ? SnackBarAction(
-                              label: 'UNDO', textColor: c.main, onPressed: () => store.setArchived(c, false))
-                          : null,
-                    ));
-                    Timer(const Duration(seconds: 5), bar.close);
+                    say(context, on ? '> ARCHIVED. FIND IT IN SETTINGS.' : '> BACK IN YOUR WALLET.',
+                        length: const Duration(seconds: 5), undo: on ? () => store.setArchived(c, false) : null);
                   }
                 }), sub: 'Out of sight, not deleted'),
             item(Icons.delete_outline, 'Delete', () => go(() async {
@@ -154,7 +144,7 @@ Future<void> _folder(BuildContext context, Store store, CardItem c) async {
   final v = await showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text('FOLDER', style: pixel(13)),
+      title: Text('FOLDER', style: pixel(12)),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(
           controller: ctl,
@@ -192,7 +182,7 @@ void _nfc(BuildContext context, CardItem c) {
   showDialog<void>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text('NFC TAG', style: pixel(13)),
+      title: Text('NFC TAG', style: pixel(12)),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
             'Stick a cheap NFC tag by your gym door or in your wallet. Write this link to it as a URI record '

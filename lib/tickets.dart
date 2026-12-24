@@ -62,24 +62,11 @@ class _TicketsPageState extends State<TicketsPage> {
             // before they scroll in, a few at a time, instead of every stub at
             // once when the tab opens (which is what made it stutter)
             cacheExtent: 900,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
             children: [
-              Row(children: [
-                Expanded(
-                  child: Text('Tickets',
-                      style: ui(34,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
-                          spacing: -1)),
-                ),
-                IconButton(
-                  tooltip: 'Add a ticket',
-                  onPressed: () => openAddCard(context, store, type: 'ticket'),
-                  icon: PixelArt(iconPlus, size: 20, ink: Pal.ink),
-                ),
+              TabTitle('Tickets', sub: 'Cinema, concerts, events. They file themselves away after.', actions: [
+                TabAction(iconPlus, 'Add a ticket', () => openAddCard(context, store, type: 'ticket')),
               ]),
-              Text('Cinema, concerts, events. They file themselves away after.',
-                  style: ui(15, color: Pal.muted)),
               const SizedBox(height: 18),
               CalendarStrip(store: store),
               if (up.isEmpty && past.isEmpty)
@@ -164,7 +151,7 @@ class _TicketsPageState extends State<TicketsPage> {
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: Pal.surface,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(Round.box),
                             ),
                             child: Row(children: [
                               CardChip.of(c, size: 42),

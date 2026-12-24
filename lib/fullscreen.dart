@@ -22,18 +22,13 @@ import 'slowloop.dart';
 /// counter needs to see. Tap anywhere to close.
 void openFullCode(BuildContext context, Store store, CardItem c, {int person = 0, ValueChanged<int>? onPerson}) {
   buzz('click');
+  final motion = store.flag('motion');
   Navigator.of(context).push(PageRouteBuilder<void>(
     opaque: true,
-    transitionDuration: const Duration(milliseconds: 380),
-    reverseTransitionDuration: const Duration(milliseconds: 260),
+    transitionDuration: Duration(milliseconds: motion ? 420 : 0),
+    reverseTransitionDuration: Duration(milliseconds: motion ? 300 : 0),
     pageBuilder: (_, a, b) => _FullCode(store: store, c: c, person: person, onPerson: onPerson),
-    transitionsBuilder: (_, a, b, child) {
-      final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-      return FadeTransition(
-        opacity: t,
-        child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(t), child: child),
-      );
-    },
+    transitionsBuilder: (_, a, b, child) => cardZoom(a, child),
   ));
 }
 
@@ -342,7 +337,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: paper,
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(Round.panel),
                     boxShadow: _plain ? null : [BoxShadow(color: alpha(c.main, 0.5), blurRadius: 60)],
                   ),
                   child: now.code.isEmpty
@@ -376,7 +371,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                 if (now.code.isNotEmpty)
                   Text(_plain ? 'TAP THE CODE FOR COLOUR · TAP THE NUMBER FOR THE CASHIER' : 'SCANNER NOT WORKING? TAP THE CODE FOR BLACK ON WHITE',
                       textAlign: TextAlign.center,
-                      style: pixel(7, color: alpha(fg, 0.55))),
+                      style: pixel(8, color: alpha(fg, 0.55))),
                 const SizedBox(height: 12),
                 if (seats.isNotEmpty && !(group && seats.length == codes.length))
                   // every seat on one line, made smaller if there are a lot
@@ -402,7 +397,7 @@ class _FullCodeState extends State<_FullCode> with TickerProviderStateMixin {
                       style: ui(15, color: alpha(fg, 0.55))),
                 const Spacer(),
                 Text('SLIDE AN EDGE FOR BRIGHTNESS · TAP ANYWHERE ELSE TO CLOSE',
-                    textAlign: TextAlign.center, style: pixel(7, color: alpha(fg, 0.4))),
+                    textAlign: TextAlign.center, style: pixel(8, color: alpha(fg, 0.4))),
               ]),
             ),
           ),
@@ -467,7 +462,7 @@ void showCashierNumber(BuildContext context, String code, Color ink, Color paper
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('FOR THE CASHIER', textAlign: TextAlign.center, style: pixel(11, color: alpha(ink, 0.6))),
+              Text('FOR THE CASHIER', textAlign: TextAlign.center, style: pixel(10, color: alpha(ink, 0.6))),
               Expanded(
                 child: Center(
                   child: FittedBox(

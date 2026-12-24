@@ -503,7 +503,7 @@ class _TabBar extends StatelessWidget {
                             decoration: BoxDecoration(
                               // the selected tab wears your accent
                               color: i == index ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                              borderRadius: BorderRadius.circular(15),
+                              borderRadius: BorderRadius.circular(Round.pill),
                             ),
                             alignment: Alignment.center,
                             child: PixelArt(
@@ -707,13 +707,8 @@ class _CardsPageState extends State<CardsPage> {
       // a new edition: this beats the usual "counted" bar
       buzz('heavy');
       sfx('stamp');
-      final m = ScaffoldMessenger.of(context);
-      m.hideCurrentSnackBar();
-      final bar = m.showSnackBar(SnackBar(
-        duration: const Duration(seconds: 5),
-        content: Text('NEW EDITION UNLOCKED · ${earned.toUpperCase()} · TRY IT IN EDIT → LOOK'),
-      ));
-      Timer(const Duration(seconds: 5), bar.close);
+      say(context, '> NEW EDITION: ${earned.toUpperCase()}. TRY IT IN EDIT, LOOK.',
+          length: const Duration(seconds: 5));
       return;
     }
     // counted quietly: no stamp or bar over the card
@@ -750,26 +745,15 @@ class _CardsPageState extends State<CardsPage> {
           child: CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     if (store.flag('statusStrip')) ...[
                       StatusStrip(store: store),
                       const SizedBox(height: 14),
                     ],
-                    Row(children: [
-                      Expanded(
-                        child: Text('Cards',
-                            style: ui(34,
-                                weight: FontWeight.w800,
-                                color: Colors.white,
-                                spacing: -1)),
-                      ),
-                      IconButton(
-                        tooltip: 'Add a card',
-                        onPressed: () => openAddCard(context, store),
-                        icon: PixelArt(iconPlus, size: 20, ink: Pal.ink),
-                      ),
+                    TabTitle('Cards', actions: [
+                      TabAction(iconPlus, 'Add a card', () => openAddCard(context, store)),
                     ]),
                     const SizedBox(height: 10),
                     _SearchBar(store: store, onTap: () => widget.onSearch(type: _filter)),
@@ -781,7 +765,7 @@ class _CardsPageState extends State<CardsPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
                             color: alpha(Pal.good, 0.1),
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(Round.box),
                             border: Border.all(color: alpha(Pal.good, 0.5)),
                           ),
                           child: Row(children: [
@@ -967,7 +951,7 @@ class _CardsPageState extends State<CardsPage> {
         padding: const EdgeInsets.symmetric(horizontal: 22),
         decoration: BoxDecoration(
           color: open ? alpha(c.main, 0.35) : Pal.surface2,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(Round.panel),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(open ? Icons.open_in_full_rounded : Icons.more_horiz_rounded, color: Colors.white),
@@ -995,7 +979,7 @@ class _CardsPageState extends State<CardsPage> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? store.tint : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.pill),
             border: Border.all(color: on ? store.tint : Pal.line),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1028,7 +1012,7 @@ class _CardsPageState extends State<CardsPage> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? Theme.of(context).colorScheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.pill),
             border: Border.all(color: on ? Theme.of(context).colorScheme.primary : Pal.line),
           ),
           child: Text(label, style: pixel(9, color: on ? Theme.of(context).colorScheme.onPrimary : Pal.ink)),
@@ -1055,7 +1039,7 @@ class _SearchBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: Pal.surface2,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: Pal.line),
           ),
           child: Row(children: [
@@ -1068,7 +1052,7 @@ class _SearchBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                     border: Border.all(color: Pal.line),
-                    borderRadius: BorderRadius.circular(4)),
+                    borderRadius: BorderRadius.circular(Round.tag)),
                 child: Text('/', style: mono(18, color: Pal.muted)),
               ),
           ]),
@@ -1156,7 +1140,7 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [a, b]),
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: BorderRadius.circular(Round.tag),
               ),
             ),
           const SizedBox(width: 14),
@@ -1285,14 +1269,14 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
             duration: const Duration(milliseconds: 300),
             decoration: BoxDecoration(
               color: Pal.surface,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(Round.panel),
               border: Border.all(color: open ? alpha(a, 0.75) : Colors.transparent),
               boxShadow: open
                   ? [BoxShadow(color: alpha(a, 0.3), blurRadius: 40, offset: const Offset(0, 14))]
                   : null,
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(21),
+              borderRadius: BorderRadius.circular(Round.panel - 1),
               child: Stack(children: [
                 Positioned.fill(
                   child: AnimatedOpacity(
@@ -1326,7 +1310,7 @@ class _CardRowState extends State<_CardRow> with SingleTickerProviderStateMixin 
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: alpha(Colors.black, 0.32),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(Round.tile),
             border: Border.all(color: alpha(Colors.white, 0.25)),
           ),
           child: Text(label, style: pixel(10, color: Colors.white)),
@@ -1351,7 +1335,7 @@ class _Way extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.all(big ? 18 : 14),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(Round.box)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Icon(icon, color: fg, size: big ? 30 : 22),
           SizedBox(width: big ? 14 : 10),
@@ -1420,7 +1404,7 @@ class _Empty extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: Pal.line),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1434,7 +1418,7 @@ class _Empty extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: () => openBulkAdd(context, store),
                 icon: const Icon(Icons.collections_outlined, size: 18),
-                label: const Text('ADD SEVERAL AT ONCE'),
+                label: const Text('Add several at once'),
               ),
             ),
           ]),
@@ -1461,7 +1445,7 @@ class _Empty extends StatelessWidget {
                         width: double.infinity,
                         decoration: BoxDecoration(
                           color: Pal.panel,
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(Round.panel),
                           border: Border.all(color: Pal.surface2),
                         ),
                         child: Center(
@@ -1495,29 +1479,23 @@ class _Empty extends StatelessWidget {
 void deleteWithUndo(BuildContext context, Store store, CardItem c) {
   store.delete(c.id);
   sfx('back');
-  final m = ScaffoldMessenger.of(context);
-  m.hideCurrentSnackBar();
-  final bar = m.showSnackBar(SnackBar(
-    duration: const Duration(seconds: 6),
-    content: Text('${c.name.toUpperCase()} DELETED'),
-    action: SnackBarAction(label: 'UNDO', textColor: Pal.warn, onPressed: () => store.undoDelete()),
-  ));
-  Timer(const Duration(seconds: 6), bar.close);
+  say(context, '> ${c.name.toUpperCase()} DELETED.',
+      length: const Duration(seconds: 6), undo: () => store.undoDelete());
 }
 
 Future<bool> confirmDelete(BuildContext context, String name) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text('DELETE ${name.toUpperCase()}?', style: pixel(13)),
-      content: Text('It is only stored on this phone, so this cannot be undone.',
+      title: Text('DELETE ${name.toUpperCase()}?', style: pixel(12)),
+      content: Text('It\'s only on this phone. You get a few seconds to undo, then it\'s gone.',
           style: ui(15, color: Pal.muted)),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
         TextButton(
             onPressed: () => Navigator.pop(d, true),
-            child: Text('Delete', style: ui(15, color: Pal.warn))),
+            child: Text('Delete', style: ui(15, weight: FontWeight.w700, color: Pal.warn))),
       ],
     ),
   );
@@ -1585,7 +1563,7 @@ class _DataLine extends StatelessWidget {
       Text(bits.join(' · '),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: pixel(7, color: fg == null ? Pal.faint : alpha(fg!, 0.7))),
+          style: pixel(8, color: fg == null ? Pal.faint : alpha(fg!, 0.7))),
     ]);
   }
 }
@@ -1613,7 +1591,7 @@ class _GridTile extends StatelessWidget {
             right: 8,
             child: Container(
               padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: alpha(Colors.black, 0.45), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: alpha(Colors.black, 0.45), borderRadius: BorderRadius.circular(Round.tag)),
               child: const Icon(Icons.push_pin, size: 12, color: Colors.white),
             ),
           ),

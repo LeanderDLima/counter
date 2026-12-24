@@ -248,7 +248,7 @@ class _StatementPageState extends State<_StatementPage> {
       backgroundColor: Pal.bg,
       appBar: AppBar(
         backgroundColor: Pal.bg,
-        title: Text('STATEMENT', style: pixel(13)),
+        title: const Text('STATEMENT'),
         actions: [
           TextButton(
             onPressed: () {

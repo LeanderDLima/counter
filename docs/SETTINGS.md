@@ -42,7 +42,7 @@ If every suggestion below were taken: about 45.
 | View | Blur when switching tabs | Soft blur on tab change | Merge into Visuals |
 | View | Real glass | Glass cards blur what's behind | Merge into Visuals |
 | Home & tabs | Status strip | Clock and OFFLINE line at the top | Keep |
-| Home & tabs | Card IDs | Codes like C-01 on cards and panels | Keep |
+| Home & tabs | Card IDs | Codes like C-01 on cards | Keep |
 | Home & tabs | Swipe actions | Swipe right to open, left for more | Keep |
 | Cards | Count when opened | Opening counts a visit | Keep |
 | Cards | Earn editions | A game that unlocks editions (off by default) | Remove |

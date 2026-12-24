@@ -150,7 +150,7 @@ class _FieldsEditorState extends State<FieldsEditor> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: type == t.key ? widget.color : Pal.surface,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(Round.tile),
                       border: Border.all(color: type == t.key ? widget.color : Pal.line),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -316,7 +316,7 @@ class _FieldsEditorState extends State<FieldsEditor> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text('SAVE AS TEMPLATE', style: pixel(13)),
+        title: Text('SAVE AS TEMPLATE', style: pixel(12)),
         content: TextField(
           controller: name,
           autofocus: true,
@@ -334,7 +334,7 @@ class _FieldsEditorState extends State<FieldsEditor> {
     final t = await Templates.load();
     if (!mounted) return;
     setState(() => _templates = t);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('TEMPLATE SAVED')));
+    say(context, '> TEMPLATE SAVED.');
   }
 
   void _useTemplate(Map<String, dynamic> t) {
@@ -360,7 +360,7 @@ class _FieldsEditorState extends State<FieldsEditor> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: Text('YOUR OWN FIELDS', style: pixel(11, color: Pal.muted))),
+        Expanded(child: Text('YOUR OWN FIELDS', style: pixel(10, color: Pal.muted))),
         if (fields.isNotEmpty)
           TextButton(onPressed: _saveTemplate, child: Text('SAVE AS TEMPLATE', style: pixel(8, color: widget.color))),
       ]),
@@ -387,7 +387,7 @@ class _FieldsEditorState extends State<FieldsEditor> {
           padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
           decoration: BoxDecoration(
             color: Pal.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: Pal.line),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -397,7 +397,7 @@ class _FieldsEditorState extends State<FieldsEditor> {
               Expanded(
                 child: Text('${fields[i]['name']}'.toUpperCase(), style: pixel(9, color: Colors.white)),
               ),
-              Text(fieldTypes[fields[i]['type']] ?? '', style: pixel(7, color: Pal.faint)),
+              Text(fieldTypes[fields[i]['type']] ?? '', style: pixel(8, color: Pal.faint)),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert_rounded, size: 18, color: Pal.muted),
                 onSelected: (a) {
@@ -427,11 +427,11 @@ class _FieldsEditorState extends State<FieldsEditor> {
       OutlinedButton.icon(
         onPressed: _add,
         icon: const Icon(Icons.add_rounded),
-        label: Text('ADD A FIELD', style: pixel(9)),
+        label: const Text('Add a field'),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(50),
           side: const BorderSide(color: Pal.line),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box)),
         ),
       ),
       const SizedBox(height: 12),
@@ -518,7 +518,7 @@ class _FieldsPanelState extends State<FieldsPanel> {
           onTap: () => setState(() => shown ? _shown.remove(f['id']) : _shown.add(f['id'].toString())),
           onLongPress: () {
             Clipboard.setData(ClipboardData(text: v.toString()));
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('COPIED')));
+            say(context, '> COPIED. PASTE AWAY.');
           },
           child: Text(shown ? v.toString() : '•' * v.toString().length.clamp(4, 10), style: txt()),
         );
@@ -557,7 +557,7 @@ class _FieldsPanelState extends State<FieldsPanel> {
         return GestureDetector(
           onLongPress: () {
             Clipboard.setData(ClipboardData(text: v.toString()));
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('COPIED')));
+            say(context, '> COPIED. PASTE AWAY.');
           },
           child: Text(v.toString().isEmpty ? '—' : v.toString(), style: txt()),
         );
@@ -584,7 +584,7 @@ class _FieldsPanelState extends State<FieldsPanel> {
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
               decoration: BoxDecoration(
                 color: alpha(widget.card.main, 0.14),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(Round.box),
                 border: Border.all(color: alpha(widget.card.main, 0.5)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -599,7 +599,6 @@ class _FieldsPanelState extends State<FieldsPanel> {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'U-01',
         title: 'YOUR FIELDS',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final f in fields)

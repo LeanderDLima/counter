@@ -504,7 +504,7 @@ class Store extends ChangeNotifier {
     currencyLabel = opt('currency').trim().isEmpty ? 'AED' : opt('currency').trim();
     clock24 = flag('clock24');
     bigCodeNumber = opt('codeNumber') != 'small';
-    showCodes = flag('showTags');
+    motionOn = flag('motion');
     hapticsOn = flag('haptics');
     faceLogoOn = flag('faceLogo');
     Perf.quietInSaver = settings['saverDrift'] == true;

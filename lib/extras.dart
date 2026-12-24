@@ -60,7 +60,6 @@ class TicketExtras extends StatelessWidget {
         final ads = c.n('ads', 20).toInt();
         final film = w?.add(Duration(minutes: ads));
         out.add(Panel(
-          tag: 'F-01',
           title: 'THE FILM',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('ACTUALLY STARTS', style: pixel(9, color: Pal.muted)),
@@ -97,7 +96,6 @@ class TicketExtras extends StatelessWidget {
           if (t != null && now.isAfter(t)) current = i;
         }
         out.add(Panel(
-          tag: 'C-02',
           title: 'SET TIMES',
           child: Column(children: [
             for (var i = 0; i < steps.length; i++)
@@ -144,7 +142,6 @@ class TicketExtras extends StatelessWidget {
                   style: ui(22, weight: FontWeight.w800, color: Colors.white)),
             );
         out.add(Panel(
-          tag: 'M-02',
           title: c.s('comp').isEmpty ? 'MATCH' : c.s('comp').toUpperCase(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -167,7 +164,6 @@ class TicketExtras extends StatelessWidget {
         final iv = c.n('interval').toInt();
         final at = iv > 0 ? w?.add(Duration(minutes: iv)) : null;
         out.add(Panel(
-          tag: 'H-01',
           title: 'THE PERFORMANCE',
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (at != null) ...[
@@ -191,7 +187,6 @@ class TicketExtras extends StatelessWidget {
         if (closes != null) {
           final left = closes.difference(now);
           out.add(Panel(
-            tag: 'K-01',
             title: 'PARK HOURS',
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(left.isNegative ? 'PARK CLOSED' : 'TIME LEFT TODAY',
@@ -212,7 +207,6 @@ class TicketExtras extends StatelessWidget {
       case 'event':
         if (c.s('days').isNotEmpty || c.s('zone').isNotEmpty || c.s('gate').isNotEmpty) {
           out.add(Panel(
-            tag: 'E-01',
             title: 'THE EVENT',
             child: Column(children: [
               if (c.s('days').isNotEmpty) _row('DAYS VALID', c.s('days')),
@@ -228,7 +222,6 @@ class TicketExtras extends StatelessWidget {
     if (c.s('ref').isNotEmpty) {
       if (out.isNotEmpty) out.add(const SizedBox(height: 12));
       out.add(Panel(
-        tag: 'B-01',
         title: 'BOOKING REF',
         trailing: GestureDetector(
           onTap: () {
@@ -250,14 +243,14 @@ class TicketExtras extends StatelessWidget {
 
 Widget _miniBtn(String label, VoidCallback onTap, {Color color = Pal.surface2}) => InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(Round.tile),
       child: Container(
         width: 52,
         height: 40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(Round.tile),
           border: Border.all(color: Pal.line),
         ),
         child: Text(label, style: mono(30, color: onColor(color))),
@@ -296,7 +289,6 @@ class _PointsCalcState extends State<PointsCalc> {
     final goal = c.n('goal');
     final after = c.n('points') + pts;
     return Panel(
-      tag: 'V-02',
       title: 'EARN CALCULATOR',
       trailing: c.s('tier').isEmpty ? null : Tag(c.s('tier').toUpperCase(), color: c.main),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -326,7 +318,7 @@ class _PointsCalcState extends State<PointsCalc> {
               style: FilledButton.styleFrom(
                   backgroundColor: c.main,
                   foregroundColor: onColor(c.main),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box))),
               onPressed: () {
                 buzz('click');
                 widget.store!.update(c, (x) {
@@ -344,7 +336,7 @@ class _PointsCalcState extends State<PointsCalc> {
         ],
         const SizedBox(height: 6),
         Text('${fmtRate(earn)} PTS PER $currencyLabel 1 SPENT · CHANGE IT IN EDIT',
-            style: pixel(7, color: Pal.faint)),
+            style: pixel(8, color: Pal.faint)),
       ]),
     );
   }
@@ -390,14 +382,13 @@ class StampPace extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'S-02',
         title: 'YOUR PACE',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(ago == 0 ? 'LAST STAMP TODAY' : 'LAST STAMP ${ago}D AGO',
               style: mono(34, color: Colors.white)),
           if (pace != null) Text(pace, style: pixel(9, color: c.main)),
           Text('${log.length} STAMPS LOGGED SINCE ${dateLabel(DateTime.fromMillisecondsSinceEpoch(log.first))}',
-              style: pixel(7, color: Pal.faint)),
+              style: pixel(8, color: Pal.faint)),
         ]),
       ),
     );
@@ -422,7 +413,6 @@ class MemberValue extends StatelessWidget {
     final v = c.visitsThisMonth();
     if (fee <= 0 && guests <= 0 && hours.isEmpty) {
       return Panel(
-        tag: 'M-03',
         title: 'IS IT WORTH IT?',
         child: Text('Add the monthly fee when you edit this card, and COUNTER works out what each visit costs you.',
             style: ui(14, color: Pal.muted, height: 1.4)),
@@ -432,7 +422,6 @@ class MemberValue extends StatelessWidget {
     // 'worth it' when a visit costs under a quarter of the fee (4+ visits)
     final worth = fee > 0 ? (v / 8).clamp(0.0, 1.0) : 0.0;
     return Panel(
-      tag: 'M-03',
       title: 'IS IT WORTH IT?',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (fee > 0) ...[
@@ -504,7 +493,6 @@ class _SplitBillState extends State<SplitBill> {
     final card = math.min(bill, bal);
     final you = bill - card;
     return Panel(
-      tag: 'G-03',
       title: 'AT THE TILL',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         TextField(
@@ -546,7 +534,6 @@ class IdExpiry extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'I-02',
         title: 'THE CARD ITSELF',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (e != null) ...[
@@ -624,7 +611,7 @@ class SuggestBar extends StatelessWidget {
       child: Container(
         height: 64,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(Round.box),
           gradient: LinearGradient(colors: [alpha(c.main, 0.35), alpha(c.second, 0.12)]),
           border: Border.all(color: alpha(c.main, 0.6)),
         ),
@@ -637,7 +624,7 @@ class SuggestBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('SUGGESTED · ${s.why}', style: pixel(7, color: alpha(Colors.white, 0.6))),
+                Text('SUGGESTED · ${s.why}', style: pixel(8, color: alpha(Colors.white, 0.6))),
                 const SizedBox(height: 2),
                 Text(c.name,
                     maxLines: 1,
@@ -720,7 +707,6 @@ class PointsHistory extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'V-03',
         title: 'EARNED',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -746,7 +732,7 @@ class PointsHistory extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 6),
-          Text('LAST ${last.length} CHANGES · RED IS SPENT', style: pixel(7, color: Pal.faint)),
+          Text('LAST ${last.length} CHANGES · RED IS SPENT', style: pixel(8, color: Pal.faint)),
         ]),
       ),
     );
@@ -774,7 +760,6 @@ class RewardLadder extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'V-04',
         title: 'REWARD LADDER',
         child: Column(children: [
           for (var i = steps.length - 1; i >= 0; i--)
@@ -798,7 +783,7 @@ class RewardLadder extends StatelessWidget {
                         pts >= steps[i].key
                             ? 'UNLOCKED'
                             : '${fmtNum(steps[i].key - pts)} TO GO',
-                        style: pixel(7, color: pts >= steps[i].key ? c.main : Pal.faint)),
+                        style: pixel(8, color: pts >= steps[i].key ? c.main : Pal.faint)),
                   ]),
                 ),
                 Text(groupDigits(steps[i].key), style: mono(26, color: Colors.white)),
@@ -843,7 +828,7 @@ class UsualOrder extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: const Color(0xFFFBF3E4),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Round.box),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: pixel(8, color: const Color(0xFF6F6B66))),
@@ -874,7 +859,6 @@ class WeekdayHeat extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'A-02',
         title: 'YOUR DAYS',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SizedBox(
@@ -944,7 +928,6 @@ class GymWeek extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'M-04',
         title: goal > 0 ? 'THIS WEEK · $thisWeek/$goal' : 'THIS WEEK',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
@@ -1014,7 +997,6 @@ class ActivityGrid extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Panel(
-        tag: 'A-01',
         title: 'LAST 12 WEEKS',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
@@ -1042,7 +1024,7 @@ class ActivityGrid extends StatelessWidget {
               ),
           ]),
           const SizedBox(height: 6),
-          Text('${c.log.length} TIMES SHOWN · EACH SQUARE IS A DAY', style: pixel(7, color: Pal.faint)),
+          Text('${c.log.length} TIMES SHOWN · EACH SQUARE IS A DAY', style: pixel(8, color: Pal.faint)),
         ]),
       ),
     );

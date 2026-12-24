@@ -13,6 +13,7 @@ import 'statement.dart';
 import 'store.dart';
 import 'summary.dart';
 import 'theme.dart';
+import 'types.dart';
 import 'widgets.dart';
 import 'platform.dart';
 
@@ -202,26 +203,12 @@ class _TodayPageState extends State<TodayPage> with SingleTickerProviderStateMix
         return SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
-              Row(children: [
-                Expanded(
-                  child: Text('Today',
-                      style: ui(40, weight: FontWeight.w800, color: Colors.white, spacing: -1.6)),
-                ),
-                IconButton(
-                  tooltip: 'Search',
-                  onPressed: widget.onSearch,
-                  icon: const Icon(Icons.search, color: Pal.ink),
-                ),
-                IconButton(
-                  tooltip: 'Add',
-                  onPressed: widget.onAdd,
-                  icon: const Icon(Icons.add, color: Pal.ink),
-                ),
+              TabTitle('Today', sub: '$greeting${name.isEmpty ? '' : ', $name'}. Here\'s your day.', actions: [
+                TabAction(iconSearch, 'Search', widget.onSearch),
+                TabAction(iconPlus, 'Add', widget.onAdd),
               ]),
-              Text('$greeting${name.isEmpty ? '' : ', $name'}. Here\'s your day.',
-                  style: ui(15, color: Pal.muted)),
               const SizedBox(height: 18),
               AnimatedBuilder(
                 animation: _print,

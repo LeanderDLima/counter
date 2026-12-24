@@ -125,11 +125,10 @@ class _StatsPageState extends State<StatsPage> {
         return SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
             children: [
-              Text('Stats', style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
-              Text('COUNTED ON THIS PHONE · NEVER UPLOADED', style: pixel(9, color: Pal.muted)),
-              const SizedBox(height: 16),
+              const TabTitle('Stats', sub: 'Counted on this phone, never uploaded.'),
+              const SizedBox(height: 18),
               if (store.flag('measure')) ...[
                 _speed(),
                 const SizedBox(height: 12),
@@ -159,7 +158,6 @@ class _StatsPageState extends State<StatsPage> {
               ),
               const SizedBox(height: 12),
               Panel(
-                tag: 'S-03',
                 title: 'MOST USED',
                 trailing: ranked.isEmpty ? null : Text('% OF SHOWS', style: pixel(8, color: Pal.muted)),
                 child: ranked.isEmpty
@@ -201,7 +199,7 @@ class _StatsPageState extends State<StatsPage> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: Pal.surface,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(Round.box),
                     border: Border.all(color: Pal.line),
                   ),
                   child: Text(_more ? 'FEWER STATS' : 'MORE STATS', style: pixel(10, color: store.tint)),
@@ -210,7 +208,6 @@ class _StatsPageState extends State<StatsPage> {
               if (_more) ...[
                 const SizedBox(height: 12),
                 Panel(
-                  tag: 'S-01',
                   title: weekly ? 'SHOWS PER WEEK' : 'SHOWS PER DAY',
                   trailing: Text('AVG ${(cur.length / span * 7).toStringAsFixed(1)} / WEEK', style: pixel(8, color: Pal.muted)),
                   child: SizedBox(
@@ -242,19 +239,17 @@ class _StatsPageState extends State<StatsPage> {
                 if (byType.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Panel(
-                    tag: 'S-02',
                     title: 'SHARE OF SHOWS',
                     child: _share(byType, cur.length),
                   ),
                 ],
                 if (cur.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Panel(tag: 'S-04', title: 'WHEN YOU SHOW CARDS', child: _when(wd, parts, cur.length)),
+                  Panel(title: 'WHEN YOU SHOW CARDS', child: _when(wd, parts, cur.length)),
                 ],
                 if (pointsValue > 0 || giftLeft > 0) ...[
                   const SizedBox(height: 12),
                   Panel(
-                    tag: 'S-05',
                     title: 'WHAT YOUR WALLET IS WORTH',
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Text(aed(pointsValue + giftLeft), style: mono(52, color: Colors.white)),
@@ -275,7 +270,6 @@ class _StatsPageState extends State<StatsPage> {
                 if (asleep.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Panel(
-                    tag: 'S-06',
                     title: 'SLEEPING CARDS',
                     trailing: Text('${(asleep.length / math.max(1, wallet.length) * 100).round()}% OF WALLET',
                         style: pixel(8, color: Pal.muted)),
@@ -287,7 +281,7 @@ class _StatsPageState extends State<StatsPage> {
                         for (final c in asleep.take(8))
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(Round.tile)),
                             child: Text(c.name, style: ui(13, weight: FontWeight.w700)),
                           ),
                       ]),
@@ -300,7 +294,7 @@ class _StatsPageState extends State<StatsPage> {
                   onTap: () => openStatement(context, store),
                   child: Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: paperOf(store), borderRadius: BorderRadius.circular(18)),
+                    decoration: BoxDecoration(color: paperOf(store), borderRadius: BorderRadius.circular(Round.box)),
                     child: Row(children: [
                       const Icon(Icons.receipt_long_rounded, color: Color(0xFF16141A)),
                       const SizedBox(width: 12),
@@ -334,7 +328,6 @@ class _StatsPageState extends State<StatsPage> {
       if (b > 0) trend = ((a - b) / b * 100).round();
     }
     return Panel(
-      tag: 'S-00',
       title: 'TIME TO BARCODE',
       border: alpha(Pal.good, 0.4),
       color: const Color(0xFF0F1A14),
@@ -345,7 +338,7 @@ class _StatsPageState extends State<StatsPage> {
           if (l.isNotEmpty)
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text('$under%', style: mono(34, color: Colors.white)),
-              Text('UNDER 2S', style: pixel(7, color: Pal.muted)),
+              Text('UNDER 2S', style: pixel(8, color: Pal.muted)),
             ]),
         ]),
         Text(
@@ -391,7 +384,7 @@ class _StatsPageState extends State<StatsPage> {
 
   Widget _periods() => Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: Pal.line)),
+        decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(Round.box), border: Border.all(color: Pal.line)),
         child: Row(children: [
           for (final r in const [7, 30, 90, 0])
             Expanded(
@@ -407,7 +400,7 @@ class _StatsPageState extends State<StatsPage> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: _range == r ? store.tint : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(Round.tile),
                   ),
                   child: Text(r == 0 ? 'ALL' : '${r}D', style: pixel(9, color: _range == r ? onColor(store.tint) : Pal.ink)),
                 ),
@@ -495,7 +488,7 @@ class _StatsPageState extends State<StatsPage> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Pal.surface,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(Round.panel),
           border: Border.all(color: Pal.line),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -520,7 +513,7 @@ class _StatsPageState extends State<StatsPage> {
     final order = byType.entries.toList()..sort((a, b) => b.value - a.value);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ClipRRect(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(Round.tag),
         child: SizedBox(
           height: 18,
           child: Row(children: [
@@ -572,14 +565,14 @@ class _StatsPageState extends State<StatsPage> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  Text('${(wd[i] / total * 100).round()}%', style: pixel(6, color: i == top ? Colors.white : Pal.faint)),
+                  Text('${(wd[i] / total * 100).round()}%', style: pixel(8, color: i == top ? Colors.white : Pal.faint)),
                   const SizedBox(height: 3),
                   Container(
                     height: 54 * wd[i] / maxD + 2,
                     color: i == top ? store.tint : Pal.ink.withValues(alpha: 0.75),
                   ),
                   const SizedBox(height: 4),
-                  Text(daysShort[i][0], style: pixel(7, color: Pal.faint)),
+                  Text(daysShort[i][0], style: pixel(8, color: Pal.faint)),
                 ]),
               ),
             ),
@@ -594,11 +587,13 @@ class _StatsPageState extends State<StatsPage> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
                 color: i == topPart ? alpha(store.tint, 0.18) : Pal.surface2,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Round.tile),
               ),
               child: Column(children: [
                 Text('${(parts[i] / total * 100).round()}%', style: mono(22, color: Colors.white)),
-                Text(names[i].toUpperCase(), style: pixel(6, color: Pal.muted)),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(names[i].toUpperCase(), style: pixel(8, color: Pal.muted))),
               ]),
             ),
           ),
@@ -607,7 +602,7 @@ class _StatsPageState extends State<StatsPage> {
   }
 
   Widget _twoPart(double frac, Color a, Color b) => ClipRRect(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(Round.tag),
         child: SizedBox(
           height: 12,
           child: Row(children: [

@@ -156,7 +156,7 @@ class _BarcodeViewState extends State<BarcodeView> {
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
             color: Pal.panel,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: Pal.line)),
         child: Text('NO BARCODE · SHOW THE DETAILS BELOW',
             textAlign: TextAlign.center, style: pixel(10, color: Pal.muted)),
@@ -202,7 +202,7 @@ class _BarcodeViewState extends State<BarcodeView> {
       padding: EdgeInsets.fromLTRB(
           widget.quiet + 4, widget.quiet, widget.quiet + 4, math.max(12, widget.quiet * 0.6)),
       decoration: BoxDecoration(
-          color: widget.paper, borderRadius: BorderRadius.circular(18)),
+          color: widget.paper, borderRadius: BorderRadius.circular(Round.box)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -493,7 +493,7 @@ class PixelTrack extends StatelessWidget {
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: lit ? color : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(Round.tag),
           border: Border.all(color: lit || next ? color : Pal.line, width: 2),
           boxShadow: lit ? [BoxShadow(color: alpha(color, 0.45), blurRadius: 12)] : null,
         ),
@@ -511,7 +511,7 @@ class PixelTrack extends StatelessWidget {
           child: Text(nodes[i].label,
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: pixel(7, color: lit ? Colors.white : Pal.muted)),
+              style: pixel(8, color: lit ? Colors.white : Pal.muted)),
         ),
       ]));
       if (i < nodes.length - 1) {
@@ -578,7 +578,7 @@ class Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-          color: color, borderRadius: BorderRadius.circular(3)),
+          color: color, borderRadius: BorderRadius.circular(Round.tag)),
       child: Text(text, style: pixel(9, color: fg ?? onColor(color))),
     );
   }
@@ -588,7 +588,6 @@ class Tag extends StatelessWidget {
 class Panel extends StatelessWidget {
   const Panel({
     super.key,
-    this.tag,
     this.title,
     this.trailing,
     required this.child,
@@ -596,7 +595,6 @@ class Panel extends StatelessWidget {
     this.border,
     this.color = Pal.surface,
   });
-  final String? tag;
   final String? title;
   final Widget? trailing;
   final Widget child;
@@ -611,25 +609,17 @@ class Panel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(Round.panel),
         border: Border.all(color: border ?? Pal.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (tag != null || title != null) ...[
+          if (title != null) ...[
             Row(children: [
-              // the C-01 / S-02 style codes follow Settings → Card IDs
-              if (tag != null && showCodes) ...[
-                Tag(tag!, color: Pal.ink),
-                const SizedBox(width: 8)
-              ],
-              if (title != null)
-                Expanded(
-                    child: Text(title!.toUpperCase(),
-                        style: pixel(10, color: Pal.muted))),
-              if (title == null) const Spacer(),
+              Expanded(
+                  child: Text(title!.toUpperCase(), style: pixel(10, color: Pal.muted))),
               if (trailing != null) trailing!,
             ]),
             const SizedBox(height: 14),
@@ -639,6 +629,43 @@ class Panel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The top of every tab: the same size, height and place on all five.
+class TabTitle extends StatelessWidget {
+  const TabTitle(this.title, {super.key, this.sub, this.actions = const []});
+  final String title;
+  final String? sub;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(children: [
+          Expanded(
+            child: Text(title,
+                style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
+          ),
+          ...actions,
+        ]),
+      ),
+      if (sub != null) Text(sub!, style: ui(15, color: Pal.muted)),
+    ]);
+  }
+}
+
+/// A pixel icon button for the top of a tab.
+class TabAction extends StatelessWidget {
+  const TabAction(this.art, this.tip, this.onTap, {super.key});
+  final List<String> art;
+  final String tip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) =>
+      IconButton(tooltip: tip, onPressed: onTap, icon: PixelArt(art, size: 20, ink: Pal.ink));
 }
 
 /// Scales down a little while pressed, springs back.
@@ -768,7 +795,7 @@ class BigButton extends StatelessWidget {
           foregroundColor: fg,
           disabledBackgroundColor: Pal.line,
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box)),
           padding: const EdgeInsets.symmetric(horizontal: 22),
         ),
         child: Row(
@@ -808,7 +835,7 @@ class SoftButton extends StatelessWidget {
           foregroundColor: Pal.ink,
           side: const BorderSide(color: Pal.line),
           shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box)),
           padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
         child: Text(label, style: ui(14, weight: FontWeight.w600)),
@@ -1648,11 +1675,11 @@ class ContrastMeter extends StatelessWidget {
       ]),
       const SizedBox(height: 4),
       Row(children: [
-        Text('1', style: pixel(7, color: Pal.faint)),
+        Text('1', style: pixel(8, color: Pal.faint)),
         const Spacer(),
-        Text('3 MIN · 7 SAFE', style: pixel(7, color: Pal.faint)),
+        Text('3 MIN · 7 SAFE', style: pixel(8, color: Pal.faint)),
         const Spacer(),
-        Text('21', style: pixel(7, color: Pal.faint)),
+        Text('21', style: pixel(8, color: Pal.faint)),
       ]),
       if (inverted) ...[
         const SizedBox(height: 6),
@@ -2067,12 +2094,19 @@ bool hasMemory(CardItem c) => c.s('memory').isNotEmpty || memoryDrawOf(c).isNotE
 // for things that went wrong, things that worked, and work in progress.
 // ---------------------------------------------------------------------------
 
-/// A one-off message in the terminal voice ("> COPIED. PASTE AWAY.").
-void say(BuildContext context, String line) {
+/// A one-off message in the terminal voice ("> COPIED. PASTE AWAY."), with an
+/// Undo when there's something to take back. The only way COUNTER says things.
+void say(BuildContext context, String line,
+    {VoidCallback? undo, Duration length = const Duration(seconds: 4)}) {
   if (!context.mounted) return;
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(content: Text(line, style: mono(21, color: Pal.ink, height: 1.05))));
+  m.showSnackBar(SnackBar(
+    duration: length,
+    persist: false, // goes away by itself, even with Undo on it
+    content: Text(line),
+    action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
+  ));
 }
 
 /// "> READING BARCODE…" with a blinking cursor while [work] runs.

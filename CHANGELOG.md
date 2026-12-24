@@ -14,12 +14,14 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - F-Droid submission (signing key is set up, so this is ready to start)
 - iPhone: free web version (PWA, Add to Home Screen, no widget/NFC/live notification); a real iOS app needs Apple's $99/year account
 - Automatic logo: cards with your own picture hide the logo by default, plain coloured cards keep it (the per-card switch would still override)
-- Panel codes (S-02, A-02, F-01): swap for small pixel icons, and tap a panel's label to collapse it
+- Tap a panel's label to collapse it (the panel codes it came with are gone)
 - Write tap-to-open NFC tags from COUNTER itself: hold a blank tag to the back of the phone, no NFC Tools needed (added 16 Dec)
 - Coupons: a card type for one-time codes, with a countdown to the expiry, stamped USED and filed away once used (added 22 Dec)
 - Hand-over mode: the phone stays locked on one card until you unlock it (added 22 Dec)
 - Tear the ticket: drag along the perforation to tear off the stub, and it drops into the scrapbook (added 22 Dec)
 - Card ageing, off by default: cards you use a lot slowly pick up light scuffs and worn edges (added 22 Dec)
+- The card travels: the card you tap slides from its place in the wallet to the top of its page and back again, and its code grows into full screen (added 24 Dec)
+- One tap, one meaning: tapping a card opens the card, tapping a code or a "you'll need this" suggestion opens the code. Today and Cards do different things with the suggestion now (added 24 Dec)
 
 ## Next release
 
@@ -28,6 +30,14 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Fixed: removing the last card of a type or folder while filtering by it could leave an empty page with no way back.
 - Fixed: with Animations off, opening a card in the list no longer trips over a resize that takes no time.
 - Tap a card's code in the list and it goes full screen, the same as on the card's own page.
+- Tidier all over: ordinary pages all open the same way, and a full-screen code opens the way a card does.
+- Fixed: with Animations off, the full-screen code and pages like Statement still moved. They just open now.
+- Every tab has the same title, in the same place, with the same pixel icons.
+- Every message speaks in the terminal voice, and Undo looks the same everywhere.
+- Buttons are written like words ("Cancel", "Save"). The pixel capitals are for labels.
+- Four corner sizes instead of 23, and the tiniest labels are a little bigger. Cards, tickets and seat maps keep their own shapes.
+- The little codes on panels (S-02, F-01) are gone: several meant two different things. Cards keep theirs (C-01).
+- Fixed: "Ask before deleting" said a delete can't be undone. It can, for a few seconds, and now it says so.
 - Tests: all of these are checked on every build.
 
 ## 2.11.0 — 22 Dec 2026

@@ -27,10 +27,10 @@ Future<void> showNfcShare(BuildContext context, Store store, CardItem first) asy
   final state = await Launch.i.nfcState();
   if (!context.mounted) return;
   if (state != 'on') {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(state == 'off'
-            ? 'TURN ON NFC IN YOUR PHONE\'S SETTINGS, OR USE THE QR CODE'
-            : 'THIS PHONE CAN\'T SHARE BY NFC · USE THE QR CODE')));
+    say(context,
+        state == 'off'
+            ? '> NFC IS OFF. TURN IT ON IN YOUR PHONE\'S SETTINGS, OR USE THE QR CODE.'
+            : '> THIS PHONE CAN\'T SHARE BY NFC. HERE\'S THE QR CODE.');
     if (state != 'off') showShareQr(context, first);
     return;
   }
@@ -110,8 +110,8 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('CANCEL')),
-            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('DONE')),
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Done')),
           ],
         ),
       ),
@@ -220,7 +220,7 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
                       child: Container(
                         width: 64,
                         height: 64,
-                        decoration: BoxDecoration(color: Pal.good, borderRadius: BorderRadius.circular(18)),
+                        decoration: BoxDecoration(color: Pal.good, borderRadius: BorderRadius.circular(Round.box)),
                         child: const Icon(Icons.check_rounded, size: 40, color: Colors.black),
                       ),
                     ),
@@ -238,7 +238,7 @@ class _TapShareState extends State<_TapShare> with TickerProviderStateMixin {
           if (!_sent) ...[
             const SizedBox(height: 6),
             Text('NO COUNTER ON IT? IT OPENS A PAGE TO GET IT',
-                textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+                textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
             const SizedBox(height: 14),
             Row(children: [
               Expanded(child: SoftButton(label: n == 1 ? 'Add more cards' : 'Change cards', onPressed: _addMore)),
@@ -383,9 +383,7 @@ Future<List<CardItem>> showReceived(BuildContext context, Store store, List<Card
                 style: FilledButton.styleFrom(
                     backgroundColor: store.tint, padding: const EdgeInsets.symmetric(vertical: 15)),
                 onPressed: () => Navigator.pop(s, true),
-                child: Text(
-                    got.length == 1 ? (updates == 1 ? 'UPDATE IT' : 'ADD IT') : 'ADD ALL',
-                    style: pixel(11, color: Colors.black)),
+                child: Text(got.length == 1 ? (updates == 1 ? 'Update it' : 'Add it') : 'Add all'),
               ),
             ),
           ]),

@@ -129,7 +129,7 @@ class _PicturePageState extends State<PicturePage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: on ? widget.store.tint : Pal.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(Round.tile),
             border: Border.all(color: on ? widget.store.tint : Pal.line),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -149,7 +149,7 @@ class _PicturePageState extends State<PicturePage> {
     final o = PicOptions(_on, _square);
     return Scaffold(
       backgroundColor: Pal.bg,
-      appBar: AppBar(backgroundColor: Pal.bg, title: Text('SHARE AS A PICTURE', style: pixel(12))),
+      appBar: AppBar(backgroundColor: Pal.bg, title: const Text('SHARE AS A PICTURE')),
       body: SafeArea(
         child: Column(children: [
           Expanded(

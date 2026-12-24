@@ -28,6 +28,16 @@ const _dirhamVT = ['CounterDirhamVT'];
 /// because the phone's own fonts can't draw the sign yet.
 String plainMoney(String s) => s.replaceAll(dirham, 'AED');
 
+/// The only corner sizes in the app. Real things (a card, a ticket, a seat map)
+/// keep their own shape.
+class Round {
+  static const double tag = 4; // tiny labels and swatches
+  static const double tile = 12; // chips, fields, icon tiles, things inside a box
+  static const double box = 16; // buttons, rows, notices
+  static const double panel = 22; // panels, dialogs, sheets
+  static const double pill = 99; // fully round ends
+}
+
 /// Readable text (names, notes, sentences). Inter Tight, variable weight.
 TextStyle ui(double size,
     {FontWeight weight = FontWeight.w500,
@@ -48,7 +58,8 @@ TextStyle ui(double size,
   );
 }
 
-/// Pixel caps for labels, tags and buttons (Silkscreen).
+/// Pixel caps for labels and tags (Silkscreen). Sizes in use: 8 fine print,
+/// 9 and 10 labels, 12 titles, 14 the loud one. Smaller only on printed things.
 TextStyle pixel(double size,
     {Color color = Pal.ink, double? spacing, double? height}) {
   return TextStyle(
@@ -84,7 +95,37 @@ Color readable(Color c) {
   return h.toColor();
 }
 
+/// How every ordinary page arrives: it fades in and rises a little. Cards have
+/// their own way in (cardZoom); nothing else does.
+class CounterPages extends PageTransitionsBuilder {
+  const CounterPages();
+
+  @override
+  Duration get transitionDuration => Duration(milliseconds: motionOn ? 360 : 0);
+
+  @override
+  Duration get reverseTransitionDuration => Duration(milliseconds: motionOn ? 260 : 0);
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (_, child) {
+        final v = motionOn ? Curves.easeOutCubic.transform(animation.value) : 1.0;
+        return Opacity(
+          opacity: v,
+          child: Transform.translate(offset: Offset(0, 40 * (1 - v)), child: child),
+        );
+      },
+    );
+  }
+}
+
 ThemeData buildTheme(Color accent) {
+  // buttons you read are written like words; pixel caps are for labels
+  final word = ui(15, weight: FontWeight.w700);
   final scheme = ColorScheme.dark(
     primary: accent,
     onPrimary: onColor(accent),
@@ -100,28 +141,42 @@ ThemeData buildTheme(Color accent) {
     scaffoldBackgroundColor: Pal.bg,
     fontFamily: 'InterTight',
     fontFamilyFallback: _dirhamSmooth,
+    pageTransitionsTheme: PageTransitionsTheme(
+        builders: {for (final p in TargetPlatform.values) p: const CounterPages()}),
+    actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_ios_new_rounded, size: 18)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(textStyle: word)),
+    filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+            textStyle: word,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box)))),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+            textStyle: word,
+            side: const BorderSide(color: Pal.line),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box)))),
     appBarTheme: AppBarTheme(
       backgroundColor: Pal.bg,
       surfaceTintColor: Colors.transparent,
       foregroundColor: Pal.ink,
       elevation: 0,
-      titleTextStyle: pixel(14, color: Pal.ink),
+      titleTextStyle: pixel(12, color: Pal.ink),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Pal.panel,
       hintStyle: ui(16, color: Pal.faint),
-      labelStyle: pixel(11, color: Pal.muted),
-      floatingLabelStyle: pixel(11, color: accent),
+      labelStyle: pixel(12, color: Pal.muted),
+      floatingLabelStyle: pixel(12, color: accent),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(Round.tile),
           borderSide: const BorderSide(color: Pal.line)),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(Round.tile),
           borderSide: const BorderSide(color: Pal.line)),
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(Round.tile),
           borderSide: BorderSide(color: accent, width: 1.5)),
     ),
     // the clock you pick times on, in COUNTER's own type
@@ -131,22 +186,28 @@ ThemeData buildTheme(Color accent) {
       dialHandColor: accent,
       hourMinuteTextStyle: mono(64, color: Pal.ink, height: 1),
       dayPeriodTextStyle: pixel(10),
-      dialTextStyle: pixel(11),
+      dialTextStyle: pixel(12),
       helpTextStyle: pixel(10, color: Pal.muted),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.panel)),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Pal.surface2,
-      contentTextStyle: pixel(12),
+      // every message speaks in the terminal voice, whoever shows it
+      contentTextStyle: mono(21, color: Pal.ink, height: 1.05),
+      actionTextColor: accent,
       behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box)),
     ),
     dialogTheme: const DialogThemeData(
         backgroundColor: Pal.panel,
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(6)),
+            borderRadius: BorderRadius.all(Radius.circular(Round.panel)),
             side: BorderSide(color: Pal.line))),
     bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Pal.panel, surfaceTintColor: Colors.transparent),
+        backgroundColor: Pal.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(Round.panel)))),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) =>
           s.contains(WidgetState.selected) ? onColor(accent) : Pal.muted),
@@ -218,9 +279,6 @@ String currencyLabel = 'AED';
 /// Set from settings: the number under a barcode big (for cashiers) or small.
 bool bigCodeNumber = true;
 
-/// Set from settings: show the little C-01 / S-02 style codes.
-bool showCodes = true;
-
 String clockLabel(DateTime d) {
   if (clock24) return '${two(d.hour)}:${two(d.minute)}';
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
@@ -281,6 +339,9 @@ String countdown(Duration d) {
   return '${two(h)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
 }
 
+
+/// Animations on or off (Settings), set when settings load.
+bool motionOn = true;
 
 /// Haptics on or off (Settings), set when settings load.
 bool hapticsOn = true;

@@ -72,7 +72,24 @@ class ShowTimes {
   }
 }
 
-/// Opens a card with a soft zoom, fade and blur.
+/// How a card arrives: a soft zoom, fade and blur. Its code opens full screen
+/// the same way.
+Widget cardZoom(Animation<double> a, Widget child) {
+  final v = Curves.easeOutCubic.transform(a.value);
+  return Opacity(
+    opacity: v,
+    child: Transform.scale(
+      scale: 0.92 + 0.08 * v,
+      child: ImageFiltered(
+        enabled: v < 0.98,
+        imageFilter: dui.ImageFilter.blur(sigmaX: 12 * (1 - v), sigmaY: 12 * (1 - v)),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// Opens a card, with a wash of its colour.
 Future<void> openCard(BuildContext context, Store store, CardItem c) {
   final motion = store.flag('motion');
   sfx('open');
@@ -81,7 +98,6 @@ Future<void> openCard(BuildContext context, Store store, CardItem c) {
     reverseTransitionDuration: Duration(milliseconds: motion ? 300 : 0),
     pageBuilder: (context, a, b) => CardView(store: store, cardId: c.id),
     transitionsBuilder: (context, a, b, child) {
-      final v = Curves.easeOutCubic.transform(a.value);
       final pulse = math.sin(a.value * math.pi);
       return Stack(children: [
         // the screen 'reacts': a wash of the card's colour blooms and fades
@@ -101,18 +117,7 @@ Future<void> openCard(BuildContext context, Store store, CardItem c) {
             ),
           ),
         ),
-        Opacity(
-          opacity: v,
-          child: Transform.scale(
-            scale: 0.92 + 0.08 * v,
-            child: ImageFiltered(
-              enabled: v < 0.98,
-              imageFilter:
-                  dui.ImageFilter.blur(sigmaX: 12 * (1 - v), sigmaY: 12 * (1 - v)),
-              child: child,
-            ),
-          ),
-        ),
+        cardZoom(a, child),
       ]);
     },
   ));
@@ -200,7 +205,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: sel ? store.tint : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Round.tile),
             border: Border.all(color: sel ? store.tint : Pal.line),
           ),
           child: Text(label, style: pixel(8, color: sel ? onColor(store.tint) : Pal.ink)),
@@ -251,15 +256,15 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             Expanded(
               child: Text(
                   'NEXT\n${day(next)} · ${clockLabel(next)}',
-                  style: pixel(7, color: Pal.muted, height: 1.6)),
+                  style: pixel(8, color: Pal.muted, height: 1.6)),
             ),
             Text(target != null ? '$what\n${day(target)}' : 'LAST\n${day(end)}',
-                textAlign: TextAlign.right, style: pixel(7, color: Colors.white, height: 1.6)),
+                textAlign: TextAlign.right, style: pixel(8, color: Colors.white, height: 1.6)),
           ]),
           if (has && (off || missed)) ...[
             const SizedBox(height: 4),
             Text(off ? 'THE CARD\'S OWN REMINDER IS OFF' : 'THE CARD\'S OWN REMINDER HAS PASSED',
-                style: pixel(7, color: Pal.faint)),
+                style: pixel(8, color: Pal.faint)),
           ],
         ]),
       );
@@ -289,7 +294,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             setState(() => _remindOpen = true);
           },
           child: Panel(
-            tag: 'R-01',
             title: 'REMINDERS',
             trailing: const Icon(Icons.expand_more_rounded, color: Pal.faint, size: 20),
             child: Text('> ${parts.join(' · ')}', style: mono(18, color: Pal.muted)),
@@ -301,7 +305,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     return [
       const SizedBox(height: 12),
       Panel(
-        tag: 'R-01',
         title: 'REMINDERS',
         trailing: GestureDetector(
           onTap: () => setState(() => _remindOpen = false),
@@ -343,7 +346,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('ON THE REMINDER', style: pixel(6, color: const Color(0xFF8A8478))),
+                  Text('ON THE REMINDER', style: pixel(8, color: const Color(0xFF8A8478))),
                   const SizedBox(height: 4),
                   Text(note.isEmpty ? 'tap to add a note' : note,
                       style: mono(20, color: note.isEmpty ? const Color(0xFFB5AE9F) : const Color(0xFF2B4C9B))),
@@ -358,7 +361,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           // repeating, with your own words
           if (mine.isNotEmpty) ...[
             SizedBox(height: has ? 18 : 0),
-            Text('ALSO REMIND ME', style: pixel(7, color: Pal.muted)),
+            Text('ALSO REMIND ME', style: pixel(8, color: Pal.muted)),
             const SizedBox(height: 6),
             for (final r in mine)
               GestureDetector(
@@ -374,7 +377,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         Text('${r['note'] ?? ''}'.trim().isEmpty ? 'Reminder' : '${r['note']}',
                             maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: ui(15, weight: FontWeight.w700, color: Colors.white)),
-                        Text(_reminderWhen(r), style: pixel(7, color: Pal.muted, height: 1.6)),
+                        Text(_reminderWhen(r), style: pixel(8, color: Pal.muted, height: 1.6)),
                       ]),
                     ),
                     const Icon(Icons.chevron_right_rounded, color: Pal.faint, size: 18),
@@ -400,7 +403,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                         'QUIET ${clockLabel(DateTime(2000, 1, 1, store.number('quietFrom'), store.number('quietFromMinute')))}–${clockLabel(DateTime(2000, 1, 1, store.number('quietTo'), store.number('quietToMinute')))}',
                       ticket ? 'TICKETS CHANNEL' : 'DATES CHANNEL',
                     ].join(' · '),
-              style: (on ? pixel(7, color: Pal.faint) : mono(16, color: Pal.muted))),
+              style: (on ? pixel(8, color: Pal.faint) : mono(16, color: Pal.muted))),
         ]),
       ),
     ];
@@ -435,7 +438,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
                   color: repeat == v ? store.tint : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(Round.tile),
                   border: Border.all(color: repeat == v ? store.tint : Pal.line),
                 ),
                 child: Text(label, style: pixel(8, color: repeat == v ? onColor(store.tint) : Pal.ink)),
@@ -492,12 +495,12 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               if (r != null)
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, 'delete'),
-                  child: Text('DELETE', style: pixel(10, color: Pal.warn)),
+                  child: Text('Delete', style: ui(15, weight: FontWeight.w700, color: Pal.warn)),
                 ),
               const Spacer(),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, 'save'),
-                child: Text('SAVE', style: pixel(10, color: store.tint)),
+                child: const Text('Save'),
               ),
             ]),
           ]),
@@ -628,7 +631,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final keep = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text('IN THE MIDDLE OF THE SHOW?', style: pixel(13)),
+        title: Text('IN THE MIDDLE OF THE SHOW?', style: pixel(12)),
         content: Text(
             'Looks like ${c.name} is on right now, so we dimmed your screen to keep the row behind you happy.',
             style: ui(15, color: Pal.muted, height: 1.4)),
@@ -665,8 +668,8 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             leadingWidth: 120,
             leading: TextButton.icon(
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
-              label: Text('BACK', style: pixel(11)),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Pal.ink),
+              label: Text('BACK', style: pixel(12)),
             ),
             actions: [
               if (store.flag('brightness') || _dimmed)
@@ -834,7 +837,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                     // so it reads first after the code: a solid strip, bigger type
                     // (rounded by clipping: a one-sided border can't carry a radius itself)
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(Round.tile),
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                         decoration: BoxDecoration(
@@ -907,7 +910,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   if (c.note.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Panel(
-                        tag: 'N-01',
                         title: 'NOTE',
                         child: Text(c.note, style: ui(16, height: 1.4))),
                   ],
@@ -1557,7 +1559,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                     style: FilledButton.styleFrom(
                         backgroundColor: store.tint, padding: const EdgeInsets.symmetric(vertical: 15)),
                     onPressed: cells.isEmpty ? null : () => Navigator.pop(ctx, cells.toList()),
-                    child: Text('KEEP IT', style: pixel(11, color: Colors.black)),
+                    child: const Text('Keep it'),
                   ),
                 ),
               ]),
@@ -1678,7 +1680,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final goal = c.n('goal');
     final exp = c.date('expiry');
     return Panel(
-      tag: 'V-01',
       title: "WHAT IT'S WORTH",
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _big2(fmtNum(pts), 'PTS'),
@@ -1759,7 +1760,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final ends = c.date('stampsExpire');
     final terms = c.s('stampTerms').trim();
     return Panel(
-      tag: 'S-01',
       title: rewardOn ? 'STAMP CARD · ${reward.toUpperCase()}' : 'STAMP CARD',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // the framed stamps and the chest can be switched off for a plain counter
@@ -1865,7 +1865,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     });
     final plan = c.s('plan');
     return Panel(
-      tag: 'M-01',
       title: plan.isEmpty ? 'MEMBERSHIP' : plan,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _big2('$visits', 'VISITS · ${monthsShort[now.month - 1]}'),
@@ -1891,7 +1890,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   ),
                   const SizedBox(height: 4),
                   Text(daysShort[e.key.weekday - 1][0],
-                      style: pixel(7, color: Pal.faint)),
+                      style: pixel(8, color: Pal.faint)),
                 ]),
               ),
           ],
@@ -1920,7 +1919,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
         : <dynamic>[];
     return [
       Panel(
-        tag: 'G-01',
         title: 'BALANCE',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _big2(bal.toStringAsFixed(2), currencyLabel),
@@ -1990,7 +1988,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       if (spends.isNotEmpty) ...[
         const SizedBox(height: 12),
         Panel(
-          tag: 'G-02',
           title: 'SPENDS',
           child: Column(
             children: [
@@ -2023,7 +2020,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
     final due = c.date('due');
     final label = c.s('dueLabel');
     return Panel(
-      tag: 'I-01',
       title: 'DUE DATES',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (due == null)
@@ -2288,7 +2284,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   end: Alignment.bottomRight,
                   colors: [alpha(tint, 0.42), alpha(tint, 0.10)],
                 ),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(Round.box),
                 border: Border.all(color: alpha(tint, 0.6)),
                 boxShadow: [BoxShadow(color: alpha(tint, 0.22), blurRadius: 18, offset: const Offset(0, 8))],
               ),
@@ -2305,11 +2301,10 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             ),
           ),
         );
-    void nope(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
     return Row(children: [
       tile(Icons.place_outlined, 'Directions', c.main, () async {
         if (venue.isEmpty) {
-          nope('ADD A VENUE FIRST (EDIT TICKET)');
+          say(context, '> NO VENUE ON THIS TICKET. ADD ONE IN EDIT.');
           return;
         }
         try {
@@ -2317,13 +2312,13 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
                   action: 'action_view', data: Uri.encodeFull('geo:0,0?q=$venue'))
               .launch();
         } catch (_) {
-          nope('NO MAPS APP FOUND');
+          say(context, '> NO MAPS APP ON THIS PHONE.');
         }
       }),
       const SizedBox(width: 8),
       tile(Icons.calendar_month_outlined, 'Calendar', Color.lerp(c.main, c.second, 0.5)!, () async {
         if (w == null) {
-          nope('SET A DATE FIRST (EDIT TICKET)');
+          say(context, '> NO DATE ON THIS TICKET. SET ONE IN EDIT.');
           return;
         }
         final end = ShowTimes(c).end ?? w.add(const Duration(hours: 2));
@@ -2344,7 +2339,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             },
           ).launch();
         } catch (_) {
-          nope('NO CALENDAR APP FOUND');
+          say(context, '> NO CALENDAR APP ON THIS PHONE.');
         }
       }),
       const SizedBox(width: 8),
@@ -2384,7 +2379,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           [f.label[0] + f.label.substring(1).toLowerCase(), c.s(f.key)],
     ];
     return Panel(
-      tag: 'D-01',
       title: 'DETAILS',
       trailing: c.isPast
           ? Text('KEPT', style: pixel(9, color: Pal.muted))
@@ -2467,7 +2461,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
             color: Pal.surface2,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.box),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: ui(12, weight: FontWeight.w600, color: Pal.muted)),
@@ -2501,7 +2495,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Pal.surface,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(Round.panel),
         border: Border.all(color: Pal.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -2512,7 +2506,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: alpha(chipCol, 0.16),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(Round.pill),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (stage == 2)
@@ -2593,7 +2587,6 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
       'data': c.data,
     });
     return Panel(
-      tag: 'R-01',
       title: 'RAW DATA',
       child: Text(enc, style: mono(18, color: Pal.muted, height: 1.2)),
     );
@@ -2659,7 +2652,7 @@ class _LiveChipState extends State<_LiveChip> with SlowLoopState {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: alpha(Colors.black, 0.4),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(Round.pill),
         border: Border.all(color: alpha(Colors.white, 0.2)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2695,7 +2688,7 @@ class _PinRowState extends State<_PinRow> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
             color: Pal.panel,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(Round.tile),
             border: Border.all(color: Pal.line)),
         child: Row(children: [
           Text('PIN', style: pixel(10, color: Pal.muted)),
@@ -2722,7 +2715,7 @@ Future<double?> numberDialog(BuildContext context, String title, String hint) as
   final v = await showDialog<double>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text(title, style: pixel(13)),
+      title: Text(title, style: pixel(12)),
       content: TextField(
         controller: ctl,
         autofocus: true,
@@ -2749,7 +2742,7 @@ Future<String?> textDialog(BuildContext context, String title, String hint,
   final v = await showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text(title, style: pixel(13)),
+      title: Text(title, style: pixel(12)),
       content: TextField(
         controller: ctl,
         autofocus: true,
@@ -3364,7 +3357,7 @@ class _LiveToggleState extends State<LiveToggle> {
     if (!widget.steps.last.at.isAfter(DateTime.now())) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 6, 8, 10),
-      decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: Pal.surface2, borderRadius: BorderRadius.circular(Round.box)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Icon(Icons.notifications_active_outlined, size: 20, color: on ? card.main : Pal.muted),

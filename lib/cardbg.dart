@@ -120,7 +120,7 @@ class _CropPageState extends State<_CropPage> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: Text(widget.title, style: pixel(12)),
+        title: Text(widget.title.toUpperCase()),
       ),
       body: SafeArea(
         child: Padding(
@@ -145,7 +145,7 @@ class _CropPageState extends State<_CropPage> {
                     ? const Center(child: CircularProgressIndicator())
                     : Stack(children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(Round.box),
                           child: InteractiveViewer(
                             transformationController: _ctl,
                             constrained: false,
@@ -163,7 +163,7 @@ class _CropPageState extends State<_CropPage> {
                         IgnorePointer(
                           child: Container(
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(Round.box),
                               border: Border.all(color: Colors.white, width: 2),
                             ),
                             child: CustomPaint(painter: _Thirds(), size: Size.infinite),
@@ -180,14 +180,14 @@ class _CropPageState extends State<_CropPage> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('CANCEL'),
+                  child: const Text('Cancel'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
                   onPressed: src == null || _busy ? null : _use,
-                  child: Text(_busy ? 'CUTTING…' : 'USE THIS'),
+                  child: Text(_busy ? 'Cutting…' : 'Use this'),
                 ),
               ),
             ]),

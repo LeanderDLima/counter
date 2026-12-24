@@ -252,11 +252,11 @@ class _SeatPickerState extends State<SeatPicker> {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Pal.panel,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Round.box),
         border: Border.all(color: Pal.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('SEATS · ADD THEM ONE BY ONE', style: pixel(11, color: Pal.muted)),
+        Text('SEATS · ADD THEM ONE BY ONE', style: pixel(10, color: Pal.muted)),
         const SizedBox(height: 10),
         Row(children: [
           SizedBox(
@@ -290,8 +290,8 @@ class _SeatPickerState extends State<SeatPicker> {
                 style: FilledButton.styleFrom(
                     backgroundColor: col,
                     foregroundColor: onColor(col),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                child: Text('+ ADD', style: pixel(11, color: onColor(col))),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.tile))),
+                child: Text('+ ADD', style: pixel(12, color: onColor(col))),
               ),
             ),
           ),
@@ -303,7 +303,7 @@ class _SeatPickerState extends State<SeatPicker> {
               padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
               decoration: BoxDecoration(
                 color: alpha(col, 0.16),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(Round.tile),
                 border: Border.all(color: alpha(col, 0.6)),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -323,7 +323,7 @@ class _SeatPickerState extends State<SeatPicker> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(Round.tile),
                   border: Border.all(color: Pal.line),
                 ),
                 child: Text('+ NEXT SEAT', style: pixel(9, color: col)),
@@ -368,7 +368,7 @@ class VenueMap extends StatelessWidget {
       ...parts,
       const SizedBox(height: 8),
       Text('A ROUGH MAP FROM WHAT YOU TYPED, NOT THE REAL VENUE',
-          style: pixel(7, color: Pal.faint)),
+          style: pixel(8, color: Pal.faint)),
     ]);
   }
 }
@@ -404,7 +404,7 @@ class _SeatGrid extends StatelessWidget {
       Text('YOUR SEATS · ${seats.join('  ')}', style: pixel(9, color: Pal.muted)),
       const SizedBox(height: 10),
       CustomPaint(size: const Size(double.infinity, 18), painter: _Arc(color)),
-      Text(stage, textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+      Text(stage, textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
       const SizedBox(height: 10),
       for (var r = firstRow; r <= lastRow; r++)
         Padding(
@@ -459,7 +459,7 @@ extension on _SeatGrid {
       Text('YOUR SEATS · ${seats.join('  ')}', style: pixel(9, color: Pal.muted)),
       const SizedBox(height: 10),
       CustomPaint(size: const Size(double.infinity, 18), painter: _Arc(color)),
-      Text(stage, textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+      Text(stage, textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
       const SizedBox(height: 10),
       for (final e in sorted)
         Padding(
@@ -469,7 +469,7 @@ extension on _SeatGrid {
             for (var n = e.value - 6; n <= e.value + 6; n++) n < 1 ? const Expanded(child: SizedBox()) : cell(isMine(e.key, n)),
             SizedBox(
               width: 54,
-              child: Text('SEAT ${e.value}', textAlign: TextAlign.right, style: pixel(7, color: Pal.muted)),
+              child: Text('SEAT ${e.value}', textAlign: TextAlign.right, style: pixel(8, color: Pal.muted)),
             ),
           ]),
         ),
@@ -560,7 +560,7 @@ class _Stadium extends StatelessWidget {
       if (side.isEmpty && stand.isNotEmpty) ...[
         const SizedBox(height: 6),
         Text('TYPE NORTH, SOUTH, EAST OR WEST IN THE STAND TO LIGHT IT UP',
-            style: pixel(7, color: Pal.faint)),
+            style: pixel(8, color: Pal.faint)),
       ],
       if (gate.isNotEmpty) ...[
         const SizedBox(height: 8),
@@ -740,7 +740,6 @@ class PlanChecklist extends StatelessWidget {
         : <String>{};
     final col = card.main;
     return Panel(
-      tag: 'P-01',
       title: ticketKindOf(card).id == 'park'
           ? 'RIDES · ${done.length}/${items.length}'
           : 'TO SEE · ${done.length}/${items.length}',

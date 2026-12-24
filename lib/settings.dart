@@ -52,7 +52,7 @@ class SettingsPage extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
             color: Pal.surface,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(Round.panel),
             border: Border.all(color: Pal.line)),
         child: Material(
           type: MaterialType.transparency,
@@ -71,7 +71,7 @@ class SettingsPage extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-            color: alpha(store.tint, 0.14), borderRadius: BorderRadius.circular(12)),
+            color: alpha(store.tint, 0.14), borderRadius: BorderRadius.circular(Round.tile)),
         child: Icon(i, size: 20, color: store.tint),
       );
 
@@ -222,7 +222,7 @@ class SettingsPage extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
                 color: Pal.surface2,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(Round.tile),
                 border: Border.all(color: Pal.line),
               ),
               child: Text(label(cur), style: pixel(10)),
@@ -245,7 +245,7 @@ class SettingsPage extends StatelessWidget {
         if (power) {
           return Scaffold(
             backgroundColor: Pal.bg,
-            appBar: AppBar(title: Text('POWER USER', style: pixel(12))),
+            appBar: AppBar(title: const Text('POWER USER')),
             body: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
               children: [
@@ -271,7 +271,7 @@ class SettingsPage extends StatelessWidget {
               _group([
                 _toggle('statusStrip', Icons.schedule_rounded, Pal.ink, 'Status strip',
                     'The little clock and OFFLINE line at the top'),
-                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on cards and S-02 on panels'),
+                _toggle('showTags', Icons.tag_rounded, Pal.ink, 'Card IDs', 'The little codes like C-01 on your cards'),
                 _toggle('swipe', Icons.swipe_rounded, Pal.ink, 'Swipe actions',
                     'Swipe a card right to open, left for more'),
               ]),
@@ -420,7 +420,7 @@ class SettingsPage extends StatelessWidget {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (d) => AlertDialog(
-                      title: Text('RESET COUNTER?', style: pixel(13)),
+                      title: Text('RESET COUNTER?', style: pixel(12)),
                       content: Text(
                           'Every card, ticket, setting and your member card is deleted from this phone, and COUNTER starts from the intro. There is no cloud copy, so make a backup first if you want them back.',
                           style: ui(15, color: Pal.muted)),
@@ -430,7 +430,7 @@ class SettingsPage extends StatelessWidget {
                             child: const Text('Cancel')),
                         TextButton(
                             onPressed: () => Navigator.pop(d, true),
-                            child: Text('Reset everything', style: ui(15, color: Pal.warn))),
+                            child: Text('Reset everything', style: ui(15, weight: FontWeight.w700, color: Pal.warn))),
                       ],
                     ),
                   );
@@ -447,11 +447,9 @@ class SettingsPage extends StatelessWidget {
         return SafeArea(
           bottom: false,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
-              Text('Settings',
-                  style: ui(34, weight: FontWeight.w800, color: Colors.white, spacing: -1)),
-              const SizedBox(height: 14),
+              const TabTitle('Settings'),
               _section('YOUR MEMBER CARD'),
               // tilts with the phone like every other card; double-tap to flip it
               MemberCardHolder(
@@ -579,7 +577,7 @@ class SettingsPage extends StatelessWidget {
                     trailing: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12), border: Border.all(color: Pal.line)),
+                          borderRadius: BorderRadius.circular(Round.tile), border: Border.all(color: Pal.line)),
                       child: Text(store.opt('currency'), style: pixel(10)),
                     ),
                     onTap: () => pickCurrency(context, store)),
@@ -650,7 +648,7 @@ class SettingsPage extends StatelessWidget {
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: const Color(0xFF0F1A14),
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(Round.panel),
                   border: Border.all(color: alpha(Pal.good, 0.35)),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -856,7 +854,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: _avatar == i ? alpha(s.tint, 0.2) : Pal.surface,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(Round.box),
                     border: Border.all(
                         color: _avatar == i ? s.tint : Pal.line, width: _avatar == i ? 2 : 1),
                   ),
@@ -875,7 +873,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   width: 100,
                   height: 60,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Round.tile),
                     border: Border.all(
                         color: _pattern == p ? Colors.white : Colors.transparent, width: 2),
                   ),
@@ -922,11 +920,11 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => setState(() => _more = !_more),
             child: Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(Round.box)),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('MORE LOOKS', style: pixel(11, color: Colors.white)),
+                    Text('MORE LOOKS', style: pixel(12, color: Colors.white)),
                     const SizedBox(height: 4),
                     Text('Colour, finish, texture, shine, edition, seal, stickers, picture, name style, number, stats, milestones and the back',
                         style: ui(13, color: Pal.muted, height: 1.3)),
@@ -998,7 +996,7 @@ class _ProfilePageState extends State<ProfilePage> {
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(Round.tile),
                   border: Border.all(color: v == current ? Colors.white : Colors.transparent, width: 2),
                 ),
                 child: SizedBox(
@@ -1150,7 +1148,7 @@ class _ProfilePageState extends State<ProfilePage> {
             MilestoneBadge(got: m.got, color: s.tint, size: 18),
             const SizedBox(width: 10),
             Expanded(child: Text(m.title, style: ui(15, weight: FontWeight.w700, color: m.got ? Colors.white : Pal.muted))),
-            Text(m.got ? 'DONE' : m.how.toUpperCase(), style: pixel(7, color: m.got ? s.tint : Pal.faint)),
+            Text(m.got ? 'DONE' : m.how.toUpperCase(), style: pixel(8, color: m.got ? s.tint : Pal.faint)),
           ]),
         ),
       _label('THE BACK OF THE CARD'),
@@ -1187,7 +1185,7 @@ class UsageLogPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('USAGE LOG')),
       body: log.isEmpty
-          ? Center(child: Text('NOTHING SHOWN YET', style: pixel(11, color: Pal.muted)))
+          ? Center(child: Text('> NOTHING SHOWN YET.', style: mono(22, color: Pal.muted, height: 1.1)))
           : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
               itemCount: log.length,
@@ -1323,12 +1321,12 @@ class ArchivedPage extends StatelessWidget {
               final c = l[i];
               return Container(
                 padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-                decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(Round.box)),
                 child: Row(children: [
                   Container(
                       width: 14,
                       height: 34,
-                      decoration: BoxDecoration(color: c.main, borderRadius: BorderRadius.circular(5))),
+                      decoration: BoxDecoration(color: c.main, borderRadius: BorderRadius.circular(Round.tag))),
                   const SizedBox(width: 12),
                   Expanded(child: Text(c.name, style: ui(16, color: Colors.white))),
                   TextButton(
@@ -1437,7 +1435,7 @@ class MakerCard extends StatelessWidget {
     if (!ok && context.mounted) {
       await Clipboard.setData(ClipboardData(text: url));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('LINK COPIED')));
+        say(context, '> NO BROWSER HERE. LINK COPIED.');
       }
     }
   }
@@ -1450,7 +1448,7 @@ class MakerCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: Pal.surface2,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Round.tile),
               border: Border.all(color: Pal.line),
             ),
             child: Text(label, style: pixel(8, color: Colors.white)),
@@ -1462,12 +1460,12 @@ class MakerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // frosted glass: a pale, grainy pane with a lit top edge
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(Round.box),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: alpha(Colors.white, 0.14)),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -1489,7 +1487,7 @@ class MakerCard extends StatelessWidget {
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: alpha(tint, 0.15), borderRadius: BorderRadius.circular(6)),
+                    decoration: BoxDecoration(color: alpha(tint, 0.15), borderRadius: BorderRadius.circular(Round.tag)),
                     child: Text(appVersion(), style: pixel(8, color: tint)),
                   ),
                 ]),
@@ -1514,7 +1512,7 @@ class MakerCard extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: Pal.surface2,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(Round.tile),
                           border: Border.all(color: Pal.line),
                         ),
                         child: Text('CREDITS', style: pixel(8, color: Colors.white)),
@@ -1526,7 +1524,7 @@ class MakerCard extends StatelessWidget {
                 ]),
                 const SizedBox(height: 10),
                 Text('LINKS OPEN IN YOUR BROWSER. COUNTER ITSELF NEVER GOES ONLINE.',
-                    textAlign: TextAlign.center, style: pixel(7, color: Pal.faint)),
+                    textAlign: TextAlign.center, style: pixel(8, color: Pal.faint)),
               ]),
             ),
           ]),
@@ -1598,7 +1596,7 @@ class _CreditsPageState extends State<CreditsPage> with SingleTickerProviderStat
     final h = MediaQuery.of(context).size.height;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, title: Text('CREDITS', style: pixel(12))),
+      appBar: AppBar(backgroundColor: Colors.black, title: const Text('CREDITS')),
       body: Listener(
         onPointerDown: (_) => _held = true,
         onPointerUp: (_) => _held = false,
@@ -1711,13 +1709,13 @@ class _ArrangeCardsPageState extends State<ArrangeCardsPage> {
     return Scaffold(
       backgroundColor: Pal.bg,
       appBar: AppBar(
-        title: Text('ARRANGE CARDS', style: pixel(12)),
+        title: const Text('ARRANGE CARDS'),
         actions: [
-          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(10, color: widget.store.tint))),
+          TextButton(onPressed: _save, child: Text('SAVE', style: pixel(12, color: widget.store.tint))),
         ],
       ),
       body: _cards.isEmpty
-          ? Center(child: Text('No cards yet.', style: ui(15, color: Pal.muted)))
+          ? Center(child: Text('> NO CARDS YET.', style: mono(22, color: Pal.muted, height: 1.1)))
           : ReorderableListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
               itemCount: _cards.length,
@@ -1734,7 +1732,7 @@ class _ArrangeCardsPageState extends State<ArrangeCardsPage> {
                   padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
                   decoration: BoxDecoration(
                     color: Pal.surface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Round.tile),
                     border: Border.all(color: Pal.line),
                   ),
                   child: Row(children: [

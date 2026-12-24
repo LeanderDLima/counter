@@ -158,7 +158,6 @@ class FilesPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final files = filesOf(card);
     return Panel(
-      tag: 'F-01',
       title: 'YOUR FILES',
       trailing: GestureDetector(
         onTap: () async {
@@ -188,13 +187,13 @@ class FilesPanel extends StatelessWidget {
                       final ok = await showDialog<bool>(
                         context: context,
                         builder: (d) => AlertDialog(
-                          title: Text('REMOVE FILE?', style: pixel(13)),
+                          title: Text('REMOVE FILE?', style: pixel(12)),
                           content: Text((f['name'] ?? '').toString(), style: ui(15, color: Pal.muted)),
                           actions: [
                             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
                             TextButton(
                                 onPressed: () => Navigator.pop(d, true),
-                                child: Text('Remove', style: ui(15, color: Pal.warn))),
+                                child: Text('Remove', style: ui(15, weight: FontWeight.w700, color: Pal.warn))),
                           ],
                         ),
                       );
@@ -211,7 +210,7 @@ class FilesPanel extends StatelessWidget {
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: Pal.surface2,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(Round.tile),
                         border: Border.all(color: Pal.line),
                       ),
                       child: f['kind'] == 'image'
@@ -233,7 +232,7 @@ class FilesPanel extends StatelessWidget {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.center,
-                                      style: pixel(7, color: Pal.muted)),
+                                      style: pixel(8, color: Pal.muted)),
                                 ],
                               ),
                             ),

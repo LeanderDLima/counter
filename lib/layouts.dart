@@ -51,7 +51,7 @@ class LayoutPicker extends StatelessWidget {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Pal.panel,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(Round.box),
                     border: Border.all(
                         color: cur == id ? store.tint : Pal.surface2, width: cur == id ? 2 : 1),
                   ),
@@ -61,7 +61,7 @@ class LayoutPicker extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                            color: Colors.black, borderRadius: BorderRadius.circular(12)),
+                            color: Colors.black, borderRadius: BorderRadius.circular(Round.tile)),
                         child: id == 'data' || id == 'minimal'
                             ? ClipRect(
                                 child: SingleChildScrollView(
@@ -217,11 +217,11 @@ class VisualsPicker extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
                 color: cur == id ? store.tint : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(Round.tile),
               ),
               alignment: Alignment.center,
               child: Text(label,
-                  style: pixel(11, color: cur == id ? Colors.black : Pal.muted)),
+                  style: pixel(10, color: cur == id ? Colors.black : Pal.muted)),
             ),
           ),
         );
@@ -232,7 +232,7 @@ class VisualsPicker extends StatelessWidget {
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(Round.box)),
           child: Row(children: [seg('calm', 'CALM'), seg('balanced', 'BALANCED'), seg('full', 'FULL')]),
         ),
         const SizedBox(height: 8),

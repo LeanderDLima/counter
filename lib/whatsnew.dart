@@ -46,7 +46,7 @@ Future<void> showWhatsNew(BuildContext context, Store store) {
                     Container(
                       width: 38,
                       height: 38,
-                      decoration: BoxDecoration(color: alpha(store.tint, 0.16), borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: alpha(store.tint, 0.16), borderRadius: BorderRadius.circular(Round.tile)),
                       child: Icon(icon, size: 20, color: store.tint),
                     ),
                     const SizedBox(width: 12),
@@ -65,7 +65,7 @@ Future<void> showWhatsNew(BuildContext context, Store store) {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: store.tint, padding: const EdgeInsets.symmetric(vertical: 15)),
             onPressed: () => Navigator.pop(ctx),
-            child: Text('NICE', style: pixel(12, color: Colors.black)),
+            child: const Text('Nice'),
           ),
         ]),
       ),

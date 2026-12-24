@@ -9,6 +9,7 @@ import 'scan.dart';
 import 'sounds.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'widgets.dart';
 import 'types.dart';
 import 'platform.dart';
 
@@ -93,7 +94,7 @@ class _BulkPageState extends State<_BulkPage> {
     buzz('click');
     sfx('stamp');
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$n CARDS ADDED')));
+    say(context, '> $n ${n == 1 ? 'CARD' : 'CARDS'} ADDED.');
     Navigator.of(context).pop();
   }
 
@@ -106,7 +107,7 @@ class _BulkPageState extends State<_BulkPage> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        title: Text('Add from screenshots', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
+        title: const Text('ADD FROM SCREENSHOTS'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
@@ -131,7 +132,7 @@ class _BulkPageState extends State<_BulkPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Pal.surface,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(Round.box),
                 border: Border(left: BorderSide(color: r.result == null ? Pal.line : Color(r.color), width: 5)),
               ),
               child: !r.done

@@ -66,14 +66,12 @@ Future<void> setUpAutoBackup(BuildContext context, Store store) async {
   if (ok) {
     await store.put('autoBackup', true);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('> BACKED UP. A NEW ONE EVERY WEEK, NEWEST 5 KEPT.', style: mono(21, color: Pal.ink, height: 1.05))));
+      say(context, '> BACKED UP. A NEW ONE EVERY WEEK, NEWEST 5 KEPT.');
     }
   } else {
     await store.put('autoBackupDir', old);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('CAN\'T WRITE THERE · TRY A FOLDER IN DOCUMENTS OR DOWNLOAD')));
+      say(context, '> CAN\'T WRITE THERE.\n> TRY A FOLDER IN DOCUMENTS OR DOWNLOAD.');
     }
   }
 }
@@ -123,7 +121,7 @@ Future<void> maybeNudgeBackup(BuildContext context, Store store) async {
               runBackup(context, store);
             },
           ),
-          TextButton(onPressed: () => Navigator.pop(s), child: Text('LATER', style: pixel(10, color: Pal.muted))),
+          TextButton(onPressed: () => Navigator.pop(s), child: const Text('Later')),
         ]),
       ),
     ),

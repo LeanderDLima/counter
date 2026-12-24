@@ -37,24 +37,14 @@ import 'platform.dart';
 
 Future<void> openAddCard(BuildContext context, Store store,
     {CardItem? editing, String? type, bool scan = false, bool fromImage = false, Uint8List? sharedImage}) {
-  final motion = store.flag('motion');
-  return Navigator.of(context).push(PageRouteBuilder<void>(
-    transitionDuration: Duration(milliseconds: motion ? 460 : 0),
-    reverseTransitionDuration: Duration(milliseconds: motion ? 320 : 0),
-    pageBuilder: (context, a, b) => AddCardPage(
+  return Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => AddCardPage(
         store: store,
         editing: editing,
         type: type,
         scan: scan,
         fromImage: fromImage || sharedImage != null,
         sharedImage: sharedImage),
-    transitionsBuilder: (context, a, b, child) {
-      final v = Curves.easeOutCubic.transform(a.value);
-      return Opacity(
-        opacity: v.clamp(0.0, 1.0).toDouble(),
-        child: Transform.translate(offset: Offset(0, 60 * (1 - v)), child: child),
-      );
-    },
   ));
 }
 
@@ -360,8 +350,7 @@ class _AddCardPageState extends State<AddCardPage> {
     buzz('heavy');
     sfx('stamp');
     if (!mounted) return true;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('ADDED ${c.name.toUpperCase()} FROM ANOTHER PHONE')));
+    say(context, '> ADDED ${c.name.toUpperCase()} FROM ANOTHER PHONE.');
     Navigator.of(context).pop();
     return true;
   }
@@ -438,8 +427,7 @@ class _AddCardPageState extends State<AddCardPage> {
     setState(() => _tried = true);
     final p = _problem();
     if (p != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(p.toUpperCase())));
+      say(context, '> ${p.toUpperCase()}.');
       if (_type == null) {
         _go(0);
       } else if (_type != 'ticket' && _code.text.trim().isEmpty) {
@@ -460,13 +448,13 @@ class _AddCardPageState extends State<AddCardPage> {
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: Pal.surface,
-            title: Text('Already in your wallet', style: ui(20, weight: FontWeight.w700, color: Colors.white)),
+            title: Text('ALREADY IN YOUR WALLET', style: pixel(12)),
             content: Text('${twin.name} already has this number. Open that one, or save a second copy anyway?',
                 style: ui(15, color: Pal.muted)),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: Text('CANCEL', style: pixel(11, color: Pal.muted))),
-              TextButton(onPressed: () => Navigator.pop(ctx, 'open'), child: Text('OPEN IT', style: pixel(11, color: Colors.white))),
-              TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text('SAVE ANYWAY', style: pixel(11, color: store.tint))),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Cancel')),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'open'), child: const Text('Open it')),
+              TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save anyway')),
             ],
           ),
         );
@@ -860,11 +848,11 @@ class _AddCardPageState extends State<AddCardPage> {
                       final leave = await showDialog<bool>(
                         context: context,
                         builder: (d) => AlertDialog(
-                          title: Text('LEAVE THIS CARD?', style: pixel(13)),
+                          title: Text('LEAVE THIS CARD?', style: pixel(12)),
                           content: Text('What you typed won\'t be saved.', style: ui(15, color: Pal.muted)),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('KEEP GOING')),
-                            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('LEAVE')),
+                            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Keep going')),
+                            TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Leave')),
                           ],
                         ),
                       );
@@ -874,7 +862,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   },
                   icon: const Icon(Icons.close_rounded),
                 ),
-                Text(_editing ? 'EDIT CARD' : 'NEW CARD', style: pixel(13)),
+                Text(_editing ? 'EDIT CARD' : 'NEW CARD', style: pixel(12)),
                 const Spacer(),
                 // the big Save button takes over on the last step
                 if (_editing && _step != 3)
@@ -915,7 +903,7 @@ class _AddCardPageState extends State<AddCardPage> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: i == _step ? _main : Pal.surface,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(Round.tile),
                             border: Border.all(color: i == _step ? _main : Pal.line),
                           ),
                           child: Text(_steps[i],
@@ -1102,7 +1090,7 @@ class _AddCardPageState extends State<AddCardPage> {
     final g = _guess;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(Round.box)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           const Icon(Icons.bolt_rounded, color: Pal.muted, size: 20),
@@ -1128,7 +1116,7 @@ class _AddCardPageState extends State<AddCardPage> {
           if (g != null)
             TextButton(
               onPressed: _useGuess,
-              child: Text('${typeOf(g.type).label} →', style: pixel(11, color: store.tint)),
+              child: Text('${typeOf(g.type).label} →', style: pixel(10, color: store.tint)),
             ),
         ]),
       ]),
@@ -1149,7 +1137,7 @@ class _AddCardPageState extends State<AddCardPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             color: Pal.panel,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(Round.box),
             border: Border.all(color: accent ? alpha(store.tint, 0.5) : Pal.surface2),
           ),
           child: Row(children: [
@@ -1252,7 +1240,7 @@ class _AddCardPageState extends State<AddCardPage> {
               height: 84,
               decoration: BoxDecoration(
                   color: Pal.panel,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(Round.box),
                   border: Border.all(color: Pal.line)),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                 PixelArt(icon, size: 26, ink: Pal.ink),
@@ -1306,7 +1294,7 @@ class _AddCardPageState extends State<AddCardPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
               color: Pal.panel,
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(Round.tile),
               border: Border.all(color: Pal.line)),
           child: Row(children: [
             Text('FORMAT', style: pixel(10, color: Pal.muted)),
@@ -1431,7 +1419,7 @@ class _AddCardPageState extends State<AddCardPage> {
     Widget line(int i, String code, {VoidCallback? remove}) => Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(children: [
-            SizedBox(width: 26, child: Text('$i', style: pixel(11, color: readable(_main)))),
+            SizedBox(width: 26, child: Text('$i', style: pixel(12, color: readable(_main)))),
             Expanded(child: Text(code, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono(20))),
             if (_seatList.length == _others.length + 1)
               Text(_seatList[i - 1], style: pixel(9, color: Pal.muted)),
@@ -1450,7 +1438,7 @@ class _AddCardPageState extends State<AddCardPage> {
       padding: const EdgeInsets.fromLTRB(14, 14, 8, 10),
       decoration: BoxDecoration(
         color: Pal.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Round.box),
         border: Border.all(color: Pal.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1563,12 +1551,12 @@ class _AddCardPageState extends State<AddCardPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: Pal.panel,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(Round.tile),
             border: Border.all(
                 color: _tried && k == 'when' && d == null ? Pal.warn : Pal.line),
           ),
           child: Row(children: [
-            Expanded(child: Text(label, style: pixel(11, color: Pal.muted))),
+            Expanded(child: Text(label, style: pixel(10, color: Pal.muted))),
             Text(
                 d == null
                     ? 'SET'
@@ -1633,13 +1621,13 @@ class _AddCardPageState extends State<AddCardPage> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Pal.panel,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(Round.box),
                 border: Border.all(color: _stampMore ? alpha(store.tint, 0.6) : Pal.surface2),
               ),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('STAMP CARD OPTIONS', style: pixel(11, color: Colors.white)),
+                    Text('STAMP CARD OPTIONS', style: pixel(12, color: Colors.white)),
                     const SizedBox(height: 4),
                     Text(
                         _stampMore
@@ -1691,7 +1679,7 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
             if (!_usualHide) ...[
               const SizedBox(height: 4),
-              Text('THE FAVOURITE IS', style: pixel(11, color: Pal.muted)),
+              Text('THE FAVOURITE IS', style: pixel(10, color: Pal.muted)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final k in usualKinds.keys)
@@ -1707,7 +1695,7 @@ class _AddCardPageState extends State<AddCardPage> {
             _dateField('stampsExpire', 'STAMPS EXPIRE (OPTIONAL)'),
             _field('stampTerms', 'SMALL PRINT (OPTIONAL)', hint: 'e.g. Any size · one stamp per visit'),
           ],
-          Text('YOUR STAMP', style: pixel(11, color: Pal.muted)),
+          Text('YOUR STAMP', style: pixel(10, color: Pal.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (var i = 0; i < stampDesigns.length; i++)
@@ -1723,14 +1711,14 @@ class _AddCardPageState extends State<AddCardPage> {
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
                     color: _stampDesign == i ? alpha(Pal.ink, 0.1) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(Round.tile),
                     border: Border.all(
                         color: _stampDesign == i ? Pal.ink : Colors.transparent, width: 2),
                   ),
                   child: Column(children: [
                     PostageStamp(design: stampDesigns[i], size: 52, label: '${i + 1}'),
                     const SizedBox(height: 4),
-                    Text(stampDesigns[i].name, style: pixel(7, color: Pal.muted)),
+                    Text(stampDesigns[i].name, style: pixel(8, color: Pal.muted)),
                   ]),
                 ),
               ),
@@ -1770,7 +1758,7 @@ class _AddCardPageState extends State<AddCardPage> {
         final kind = ticketKinds.firstWhere((k) => k.id == _kind,
             orElse: () => ticketKinds.first);
         fields.addAll([
-          Text('WHAT KIND OF TICKET?', style: pixel(11, color: Pal.muted)),
+          Text('WHAT KIND OF TICKET?', style: pixel(10, color: Pal.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final k in ticketKinds)
@@ -1785,7 +1773,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
                     color: _kind == k.id ? _main : Pal.surface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Round.tile),
                     border: Border.all(color: _kind == k.id ? _main : Pal.line),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -1819,7 +1807,7 @@ class _AddCardPageState extends State<AddCardPage> {
                     ),
                   )
                 : _field(f.key, f.label, hint: f.hint, number: f.number),
-          Text('THE BASICS', style: pixel(11, color: Pal.muted)),
+          Text('THE BASICS', style: pixel(10, color: Pal.muted)),
           const SizedBox(height: 10),
           _field('runtime', 'HOW LONG (MINUTES)', hint: '${kind.runtime}', number: true),
           _field('doors', 'DOORS OPEN (MIN BEFORE)', hint: '${kind.doors}', number: true),
@@ -1859,7 +1847,7 @@ class _AddCardPageState extends State<AddCardPage> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
               color: Pal.surface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(Round.box),
               border: Border.all(color: _more ? _main : Pal.line),
             ),
             child: Row(children: [
@@ -1916,7 +1904,7 @@ class _AddCardPageState extends State<AddCardPage> {
             const SizedBox(height: 14),
             ColorPixelEditor(accent: _main, onChanged: (c) => cols = c),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('USE THIS STICKER')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Use this sticker')),
           ]),
         ),
       ),
@@ -1948,7 +1936,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 child: Column(children: [
                   if (px != null) MySticker(data: {'k': 'px', 'n': 16, 'c': px}, size: 90),
                   const SizedBox(height: 8),
-                  Text('PIXEL', style: pixel(11, color: Colors.white)),
+                  Text('PIXEL', style: pixel(12, color: Colors.white)),
                 ]),
               ),
             ),
@@ -1958,7 +1946,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 child: Column(children: [
                   MySticker(data: {'k': 'img', 'b': base64Encode(bytes)}, size: 90),
                   const SizedBox(height: 8),
-                  Text('AS IT IS', style: pixel(11, color: Colors.white)),
+                  Text('AS IT IS', style: pixel(12, color: Colors.white)),
                 ]),
               ),
             ),
@@ -2018,7 +2006,7 @@ class _AddCardPageState extends State<AddCardPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(Round.panel)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
@@ -2034,7 +2022,7 @@ class _AddCardPageState extends State<AddCardPage> {
             onTap: _roll,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(color: store.tint, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: store.tint, borderRadius: BorderRadius.circular(Round.tile)),
               child: Row(children: [
                 const Icon(Icons.casino_rounded, color: Colors.black, size: 20),
                 const SizedBox(width: 6),
@@ -2052,7 +2040,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: _keep.contains(p) ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(99),
+                  borderRadius: BorderRadius.circular(Round.pill),
                   border: Border.all(color: _keep.contains(p) ? Colors.white : Pal.surface2),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2072,7 +2060,7 @@ class _AddCardPageState extends State<AddCardPage> {
   List<Widget> _inkPicker(String title, int? value, void Function(int?) set, bool wheel,
       void Function(bool) setWheel, String key, Color second) {
     return [
-      Text(title, style: pixel(11, color: Pal.muted)),
+      Text(title, style: pixel(10, color: Pal.muted)),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in <List<Object?>>[
@@ -2093,7 +2081,7 @@ class _AddCardPageState extends State<AddCardPage> {
               padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
               decoration: BoxDecoration(
                 color: Pal.surface,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(Round.tile),
                 border: Border.all(
                     color: value == o[1] && !wheel ? Pal.ink : Pal.line,
                     width: value == o[1] && !wheel ? 2 : 1),
@@ -2105,7 +2093,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: o[1] == null ? Pal.surface2 : Color(o[1] as int),
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(Round.tag),
                     border: Border.all(color: Pal.line),
                   ),
                   child: o[1] == null ? Text('A', style: pixel(8, color: Pal.ink)) : null,
@@ -2124,7 +2112,7 @@ class _AddCardPageState extends State<AddCardPage> {
             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
             decoration: BoxDecoration(
               color: Pal.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Round.tile),
               border: Border.all(color: wheel ? Pal.ink : Pal.line, width: wheel ? 2 : 1),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2166,7 +2154,7 @@ class _AddCardPageState extends State<AddCardPage> {
       children: [
         _rollBar(),
         Row(children: [
-          Text('COLOUR', style: pixel(11, color: Pal.muted)),
+          Text('COLOUR', style: pixel(10, color: Pal.muted)),
           const Spacer(),
           // two-colour cards are an extra: the switch shows under MORE LOOKS,
           // or straight away if this card already has its own second colour
@@ -2206,7 +2194,7 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
           ),
         const SizedBox(height: 18),
-        Text('PATTERN', style: pixel(11, color: Pal.muted)),
+        Text('PATTERN', style: pixel(10, color: Pal.muted)),
         const SizedBox(height: 10),
         GridView.count(
           shrinkWrap: true,
@@ -2223,7 +2211,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(Round.box),
                     border: Border.all(
                         color: _pattern == p ? Colors.white : Colors.transparent,
                         width: 2.5),
@@ -2256,11 +2244,11 @@ class _AddCardPageState extends State<AddCardPage> {
             onTap: () => setState(() => _allLooks = true),
             child: Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: Pal.panel, borderRadius: BorderRadius.circular(Round.box)),
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('MORE LOOKS', style: pixel(11, color: Colors.white)),
+                    Text('MORE LOOKS', style: pixel(12, color: Colors.white)),
                     const SizedBox(height: 4),
                     Text(_lookSummary, style: ui(13, color: Pal.muted, height: 1.3)),
                   ]),
@@ -2274,7 +2262,7 @@ class _AddCardPageState extends State<AddCardPage> {
             labels: finishLabel),
         // how much light the surface throws back when you tilt it
         Row(children: [
-          Text('SHINE', style: pixel(11, color: Pal.muted)),
+          Text('SHINE', style: pixel(10, color: Pal.muted)),
           const Spacer(),
           Text(_shine == 0 ? 'OFF' : '${(_shine * 100).round()}%', style: pixel(9, color: Pal.ink)),
         ]),
@@ -2316,7 +2304,7 @@ class _AddCardPageState extends State<AddCardPage> {
         ),
         _choice('WAX SEAL', cardSeals, _seal, (v) => setState(() => _seal = v)),
         if (_seal != 'none') ...[
-          Text('PRESSED INTO THE WAX', style: pixel(11, color: Pal.muted)),
+          Text('PRESSED INTO THE WAX', style: pixel(10, color: Pal.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (final em in sealEmblems.keys.where((k) => k != 'pad' || store.flag('konami') || _sealEmblem == 'pad'))
@@ -2328,7 +2316,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: Pal.surface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Round.tile),
                     border: Border.all(color: _sealEmblem == em ? Colors.white : Pal.line, width: _sealEmblem == em ? 2 : 1),
                   ),
                   child: WaxSeal(color: sealColor(_seal), emblem: em, size: 44),
@@ -2337,7 +2325,7 @@ class _AddCardPageState extends State<AddCardPage> {
           ]),
           const SizedBox(height: 16),
         ],
-        Text('STICKERS · UP TO 4', style: pixel(11, color: Pal.muted)),
+        Text('STICKERS · UP TO 4', style: pixel(10, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, children: [
           for (var i = 0; i < stampDesigns.length; i++)
@@ -2359,7 +2347,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 child: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(Round.tag),
                     border: Border.all(
                         color: _stickers.contains(i) ? _main : Colors.transparent, width: 2),
                   ),
@@ -2369,7 +2357,7 @@ class _AddCardPageState extends State<AddCardPage> {
             ),
         ]),
         const SizedBox(height: 16),
-        Text('YOUR OWN STICKERS · UP TO 2', style: pixel(11, color: Pal.muted)),
+        Text('YOUR OWN STICKERS · UP TO 2', style: pixel(10, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
           for (var i = 0; i < _mine.length; i++)
@@ -2385,13 +2373,13 @@ class _AddCardPageState extends State<AddCardPage> {
               ]),
             ),
           if (_mine.length < 2) ...[
-            OutlinedButton.icon(onPressed: _drawSticker, icon: const Icon(Icons.brush_rounded, size: 18), label: const Text('DRAW')),
-            OutlinedButton.icon(onPressed: _photoSticker, icon: const Icon(Icons.photo_rounded, size: 18), label: const Text('PHOTO')),
+            OutlinedButton.icon(onPressed: _drawSticker, icon: const Icon(Icons.brush_rounded, size: 18), label: const Text('Draw')),
+            OutlinedButton.icon(onPressed: _photoSticker, icon: const Icon(Icons.photo_rounded, size: 18), label: const Text('Photo')),
           ],
         ]),
         if (_seal != 'none' || _stickers.isNotEmpty || _mine.isNotEmpty) ...[
           const SizedBox(height: 18),
-          Text('PLACE THEM · DRAG ANYWHERE', style: pixel(11, color: Pal.muted)),
+          Text('PLACE THEM · DRAG ANYWHERE', style: pixel(10, color: Pal.muted)),
           const SizedBox(height: 10),
           ArrangeBoard(
             aspect: _aspectOf(_preview()),
@@ -2440,7 +2428,7 @@ class _AddCardPageState extends State<AddCardPage> {
         _codeStyle(_main, second),
         const SizedBox(height: 22),
         Row(children: [
-          Text('ICON', style: pixel(11, color: Pal.muted)),
+          Text('ICON', style: pixel(10, color: Pal.muted)),
           const Spacer(),
           SegmentedButton<String>(
             showSelectedIcon: false,
@@ -2537,7 +2525,7 @@ class _AddCardPageState extends State<AddCardPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       color: _chipPx == n ? _main : Pal.surface,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(Round.tile),
                       border: Border.all(color: _chipPx == n ? _main : Pal.line),
                     ),
                     child: Text(n == 0 ? 'SMOOTH' : '$n×$n',
@@ -2566,18 +2554,18 @@ class _AddCardPageState extends State<AddCardPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('YOUR OWN PICTURE · FRONT', style: pixel(11, color: Pal.muted)),
+        Text('YOUR OWN PICTURE · FRONT', style: pixel(10, color: Pal.muted)),
         const SizedBox(height: 10),
         if (_bg.isEmpty)
           OutlinedButton.icon(
             onPressed: pick,
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-            label: const Text('UPLOAD A PICTURE'),
+            label: const Text('Upload a picture'),
           )
         else ...[
           Row(children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(Round.tile),
               child: SizedBox(
                 width: 110,
                 height: 110 / cardAspect,
@@ -2588,13 +2576,13 @@ class _AddCardPageState extends State<AddCardPage> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                OutlinedButton(onPressed: pick, child: const Text('CHANGE')),
+                OutlinedButton(onPressed: pick, child: const Text('Change')),
                 TextButton(
                   onPressed: () => setState(() {
                     _bg = '';
                     _bgSrc = '';
                   }),
-                  child: Text('REMOVE', style: pixel(10, color: Pal.muted)),
+                  child: const Text('Remove'),
                 ),
               ]),
             ),
@@ -2618,7 +2606,7 @@ class _AddCardPageState extends State<AddCardPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: _bgPx == n ? _main : Pal.surface,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(Round.tile),
                     border: Border.all(color: _bgPx == n ? _main : Pal.line),
                   ),
                   child: Text(n == 0 ? 'SMOOTH' : '$n×${(n / cardAspect).round()}',
@@ -2639,7 +2627,7 @@ class _AddCardPageState extends State<AddCardPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: pixel(11, color: Pal.muted)),
+        Text(title, style: pixel(10, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 10, runSpacing: 12, children: [
           for (final v in values)
@@ -2652,11 +2640,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 onTap: () {
                   if (left > 0) {
                     buzz('heavy');
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(SnackBar(
-                          duration: const Duration(seconds: 3),
-                          content: Text('${v.toUpperCase()} OPENS AFTER $left MORE SHOWS AT THE COUNTER')));
+                    say(context, '> ${v.toUpperCase()} OPENS AFTER $left MORE ${left == 1 ? 'SHOW' : 'SHOWS'} AT THE COUNTER.');
                     return;
                   }
                   haptic(store.flag('haptics'));
@@ -2668,7 +2652,7 @@ class _AddCardPageState extends State<AddCardPage> {
                     curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(Round.tile),
                       border: Border.all(color: on ? Colors.white : Colors.transparent, width: 2),
                     ),
                     child: SizedBox(
@@ -2685,7 +2669,7 @@ class _AddCardPageState extends State<AddCardPage> {
                               alignment: Alignment.center,
                               child: Column(mainAxisSize: MainAxisSize.min, children: [
                                 const Icon(Icons.lock_rounded, size: 14, color: Pal.muted),
-                                Text('$left TO GO', style: pixel(7, color: Pal.muted)),
+                                Text('$left TO GO', style: pixel(8, color: Pal.muted)),
                               ]),
                             ),
                           ),
@@ -2722,7 +2706,7 @@ class _AddCardPageState extends State<AddCardPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(title, style: pixel(11, color: Pal.muted)),
+        Text(title, style: pixel(10, color: Pal.muted)),
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final v in values)
@@ -2737,7 +2721,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: v == current ? _main : Pal.surface,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Round.tile),
                   border: Border.all(color: v == current ? _main : Pal.line),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2774,7 +2758,7 @@ class _AddCardPageState extends State<AddCardPage> {
             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
             decoration: BoxDecoration(
               color: Pal.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(Round.tile),
               border: Border.all(color: on ? Pal.ink : Pal.line, width: on ? 2 : 1),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2783,7 +2767,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 height: 22,
                 decoration: BoxDecoration(
                     color: swatch,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(Round.tag),
                     border: Border.all(color: Pal.line)),
               ),
               const SizedBox(width: 8),
@@ -2793,7 +2777,7 @@ class _AddCardPageState extends State<AddCardPage> {
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('CODE COLOUR', style: pixel(11, color: Pal.muted)),
+      Text('CODE COLOUR', style: pixel(10, color: Pal.muted)),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in options)
@@ -2812,7 +2796,7 @@ class _AddCardPageState extends State<AddCardPage> {
                 })),
       ]),
       const SizedBox(height: 14),
-      Text('BACKGROUND', style: pixel(11, color: Pal.muted)),
+      Text('BACKGROUND', style: pixel(10, color: Pal.muted)),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final pp in codePapers)
@@ -2979,7 +2963,7 @@ class _TypeTileState extends State<_TypeTile> with SingleTickerProviderStateMixi
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
                   decoration: BoxDecoration(
                     color: on ? Color.lerp(Pal.panel, accent, 0.12) : Pal.panel,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(Round.panel),
                     border: Border.all(color: on ? accent : Pal.surface2, width: on ? 2 : 1),
                     boxShadow: on ? [BoxShadow(color: alpha(accent, 0.35), blurRadius: 22)] : null,
                   ),

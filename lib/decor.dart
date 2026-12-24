@@ -426,7 +426,7 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
         final w = box.maxWidth, h = box.maxHeight;
         final k = decorScale(h);
         return ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Round.box),
           child: Stack(children: [
             Positioned.fill(child: widget.background),
             for (final key in keys)
@@ -472,7 +472,7 @@ class _ArrangeBoardState extends State<ArrangeBoard> {
                             decoration: picked
                                 ? BoxDecoration(
                                     border: Border.all(color: Colors.white, width: 1.5),
-                                    borderRadius: BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(Round.tag),
                                   )
                                 : null,
                             child: widget.items[key],
@@ -575,7 +575,7 @@ class _ColorPixelEditorState extends State<ColorPixelEditor> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
             color: on ? Colors.white : Pal.surface2,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Round.tile),
           ),
           child: Text(label, style: pixel(9, color: on ? Pal.bg : Colors.white)),
         ),
@@ -610,7 +610,7 @@ class _ColorPixelEditorState extends State<ColorPixelEditor> {
               height: 30,
               decoration: BoxDecoration(
                 color: Color(col),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(Round.tag),
                 border: Border.all(
                     color: _ink == col && _tool != 'erase' ? Colors.white : Pal.line,
                     width: _ink == col && _tool != 'erase' ? 3 : 1),
@@ -670,7 +670,7 @@ class _ColorGridPainter extends CustomPainter {
 Widget builtInSticker(int i, {double size = 34}) => PostageStamp(design: stampOf(i), size: size);
 
 /// Theme helpers kept here so the decor file stands alone.
-TextStyle decorLabel() => pixel(11, color: Pal.muted);
+TextStyle decorLabel() => pixel(10, color: Pal.muted);
 
 
 // A photo sticker used to be decoded again on every redraw (every tilt), which also

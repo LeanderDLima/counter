@@ -104,7 +104,7 @@ Future<String?> _password(BuildContext context, {required bool confirm}) {
     context: context,
     builder: (d) => StatefulBuilder(
       builder: (d, set) => AlertDialog(
-        title: Text(confirm ? 'LOCK YOUR BACKUP' : 'UNLOCK BACKUP', style: pixel(13)),
+        title: Text(confirm ? 'LOCK YOUR BACKUP' : 'UNLOCK BACKUP', style: pixel(12)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(
               confirm
@@ -165,15 +165,6 @@ Future<T> _busy<T>(BuildContext context, String label, Future<T> Function() work
   }
 }
 
-void _say(BuildContext context, String m) {
-  if (!context.mounted) return;
-  if (m.startsWith('>')) {
-    say(context, m);
-  } else {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-  }
-}
-
 Future<Uint8List?> _pickBytes() async {
   final l = await FilePicker.pickFiles();
   if (l.isEmpty) return null;
@@ -185,7 +176,7 @@ Future<String?> _exportPassword(BuildContext context) async {
   final choice = await showDialog<String>(
     context: context,
     builder: (d) => AlertDialog(
-      title: Text('EXPORT .COUNTER', style: pixel(13)),
+      title: Text('EXPORT .COUNTER', style: pixel(12)),
       content: Text(
           'Lock it with a password? Locked files can only be opened with it. '
           'Unlocked files are fine for moving to a new phone you control.',
@@ -218,7 +209,7 @@ Future<Set<String>?> _exportWhat(BuildContext context, Store store) {
               subtitle: Text(sub, style: pixel(8, color: Pal.muted)),
             );
         return AlertDialog(
-          title: Text('WHAT TO EXPORT', style: pixel(13)),
+          title: Text('WHAT TO EXPORT', style: pixel(12)),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             row('cards', 'Cards', '$nCards CARDS, WITH THEIR FILES'),
             row('tickets', 'Tickets', '$nTickets TICKETS, KEPT ONES INCLUDED'),
@@ -265,11 +256,11 @@ Future<void> runBackup(BuildContext context, Store store) async {
     );
     if (uri != null) store.put('lastBackupAt', DateTime.now().millisecondsSinceEpoch);
     if (uri != null && context.mounted) {
-      _say(context,
+      say(context,
           '> SAVED · $nCards CARDS · $nTickets TICKETS${pw.isEmpty ? '' : '\n> SEALED. KEEP THE PASSWORD SAFE.'}');
     }
   } catch (e) {
-    if (context.mounted) _say(context, '> COULDN\'T SAVE THE BACKUP. YOUR CARDS ARE FINE. TRY AGAIN.');
+    if (context.mounted) say(context, '> COULDN\'T SAVE THE BACKUP. YOUR CARDS ARE FINE. TRY AGAIN.');
   }
 }
 
@@ -286,7 +277,7 @@ Future<void> shareCardFile(BuildContext context, Store store, CardItem c) async 
       text: 'A ${c.name} card for COUNTER. Open it with COUNTER to add it.',
     ));
   } catch (_) {
-    if (context.mounted) _say(context, 'COULD NOT SHARE THAT CARD');
+    if (context.mounted) say(context, '> COULDN\'T SHARE THAT CARD. TRY AGAIN.');
   }
 }
 
@@ -302,7 +293,7 @@ Future<void> runPictureRescue(BuildContext context, Store store) async {
   final bytes = await _pickBytes();
   if (bytes == null || !context.mounted) return;
   if (!isCounterFile(bytes)) {
-    _say(context, '> THAT ISN\'T A .COUNTER FILE.');
+    say(context, '> THAT ISN\'T A .COUNTER FILE.');
     return;
   }
   String? pw;
@@ -316,12 +307,12 @@ Future<void> runPictureRescue(BuildContext context, Store store) async {
       return store.fillPicturesFrom(jsonDecode(json) as Map<String, dynamic>);
     });
     if (context.mounted) {
-      _say(context, n == 0 ? '> NOTHING MISSING THAT THIS BACKUP HAS.' : '> $n ${n == 1 ? 'PICTURE' : 'PICTURES'} BACK.');
+      say(context, n == 0 ? '> NOTHING MISSING THAT THIS BACKUP HAS.' : '> $n ${n == 1 ? 'PICTURE' : 'PICTURES'} BACK.');
     }
   } on SecretBoxAuthenticationError {
-    if (context.mounted) _say(context, '> WRONG PASSWORD.');
+    if (context.mounted) say(context, '> WRONG PASSWORD.');
   } catch (_) {
-    if (context.mounted) _say(context, '> COULDN\'T OPEN THAT FILE. NOTHING CHANGED.');
+    if (context.mounted) say(context, '> COULDN\'T OPEN THAT FILE. NOTHING CHANGED.');
   }
 }
 
@@ -405,7 +396,7 @@ Future<String?> _addOrReplace(BuildContext context, Store store, Map<String, dyn
                 final yes = await showDialog<bool>(
                   context: s,
                   builder: (d) => AlertDialog(
-                    title: Text('REPLACE YOUR WALLET?', style: pixel(13)),
+                    title: Text('REPLACE YOUR WALLET?', style: pixel(12)),
                     content: Text(
                         [
                           if (gone.isNotEmpty)
@@ -421,7 +412,7 @@ Future<String?> _addOrReplace(BuildContext context, Store store, Map<String, dyn
                       TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
                       TextButton(
                           onPressed: () => Navigator.pop(d, true),
-                          child: Text('Replace', style: ui(15, color: Pal.warn))),
+                          child: Text('Replace', style: ui(15, weight: FontWeight.w700, color: Pal.warn))),
                     ],
                   ),
                 );
@@ -437,7 +428,7 @@ Future<String?> _addOrReplace(BuildContext context, Store store, Map<String, dyn
 /// Opens a .counter file: everything, or a single shared card.
 Future<void> importCounterBytes(BuildContext context, Store store, Uint8List bytes) async {
   if (!isCounterFile(bytes)) {
-    _say(context, '> THAT ISN\'T A .COUNTER FILE.');
+    say(context, '> THAT ISN\'T A .COUNTER FILE.');
     return;
   }
   String? pw;
@@ -466,7 +457,7 @@ Future<void> importCounterBytes(BuildContext context, Store store, Uint8List byt
         return store.addMissing(b);
       });
       if (context.mounted) {
-        _say(context,
+        say(context,
             n == 0 ? '> ALREADY IN YOUR WALLET. NOTHING CHANGED.' : '> ADDED ${_count(n, 'card').toUpperCase()}.');
       }
       return;
@@ -485,21 +476,13 @@ Future<void> importCounterBytes(BuildContext context, Store store, Uint8List byt
       }
     });
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      duration: const Duration(seconds: 10),
-      persist: false,
-      content: Text('> RESTORED ${_count(n, 'card').toUpperCase()}.', style: mono(18, color: Pal.ink)),
-      action: before == null
-          ? null
-          : SnackBarAction(
-              label: 'UNDO',
-              textColor: store.tint,
-              onPressed: () => store.restore(jsonDecode(before) as Map<String, dynamic>)),
-    ));
+    say(context, '> RESTORED ${_count(n, 'card').toUpperCase()}.',
+        length: const Duration(seconds: 10),
+        undo: before == null ? null : () => store.restore(jsonDecode(before) as Map<String, dynamic>));
   } on SecretBoxAuthenticationError {
-    if (context.mounted) _say(context, '> WRONG PASSWORD.');
+    if (context.mounted) say(context, '> WRONG PASSWORD.');
   } catch (_) {
-    if (context.mounted) _say(context, '> COULDN\'T OPEN THAT FILE. NOTHING CHANGED.');
+    if (context.mounted) say(context, '> COULDN\'T OPEN THAT FILE. NOTHING CHANGED.');
   }
 }
 
@@ -737,14 +720,14 @@ Future<void> runImport(BuildContext context, Store store) async {
     }
     if (cards.isEmpty) {
       if (context.mounted) {
-        _say(context, 'NOTHING TO IMPORT. TRY A CATIMA EXPORT (NO PASSWORD) OR A .PKPASS');
+        say(context, '> NOTHING TO IMPORT.\n> TRY A CATIMA EXPORT (NO PASSWORD) OR A .PKPASS.');
       }
       return;
     }
     await store.addAll(cards);
-    if (context.mounted) _say(context, 'IMPORTED ${cards.length} CARD${cards.length == 1 ? '' : 'S'}');
+    if (context.mounted) say(context, '> IMPORTED ${_count(cards.length, 'card').toUpperCase()}.');
   } catch (_) {
-    if (context.mounted) _say(context, 'COULD NOT READ THAT FILE');
+    if (context.mounted) say(context, '> COULDN\'T READ THAT FILE. NOTHING CHANGED.');
   }
 }
 
