@@ -500,7 +500,7 @@ class _CardViewState extends State<CardView> with SingleTickerProviderStateMixin
               const Spacer(),
               TextButton(
                 onPressed: () => Navigator.pop(ctx, 'save'),
-                child: const Text('Save'),
+                child: Text('Save', style: ui(15, weight: FontWeight.w700, color: store.tint)),
               ),
             ]),
           ]),

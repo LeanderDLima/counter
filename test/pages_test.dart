@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:counter/add_card.dart';
+import 'package:counter/card_menu.dart';
 import 'package:counter/card_view.dart';
 import 'package:counter/demo.dart';
 import 'package:counter/home.dart';
@@ -21,6 +22,7 @@ import 'package:counter/store.dart';
 import 'package:counter/theme.dart';
 import 'package:counter/tickets.dart';
 import 'package:counter/today.dart';
+import 'package:counter/widgets.dart' show say;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +46,11 @@ Future<Store> _wallet({bool big = false, bool empty = false}) async {
 final _act = SearchActions(
     openCard: (_) {}, goTab: (_) {}, addCard: ({type, scan = false}) {}, copyCsv: () {}, command: (_) {});
 
+/// A page with one button that opens something on top of the Cards tab.
+Widget _over(Store s, void Function(BuildContext) open) => Scaffold(
+    floatingActionButton: Builder(builder: (c) => TextButton(onPressed: () => open(c), child: const Text('go'))),
+    body: CardsPage(store: s, act: _act, onSearch: ({type}) {}, onVault: () {}));
+
 void main() {
   setUpAll(loadFonts);
 
@@ -55,6 +62,15 @@ void main() {
 
   final pages = <String, Widget Function(Store)>{
     'home': (s) => HomeShell(store: s),
+    for (final l in ['data', 'minimal', 'grid', 'stack'])
+      'cards $l': (s) {
+        s.settings['layout'] = l;
+        return Scaffold(body: CardsPage(store: s, act: _act, onSearch: ({type}) {}, onVault: () {}));
+      },
+    'message': (s) => _over(s, (c) => say(c, '> NESTO DELETED.', undo: () {})),
+    'delete dialog': (s) => _over(s, (c) => confirmDelete(c, 'Dubai Public Library')),
+    'text dialog': (s) => _over(s, (c) => textDialog(c, 'THEIR TICKET NUMBER', 'e.g. VX-48214')),
+    'card menu': (s) => _over(s, (c) => showCardMenu(c, s, s.cards.first)),
     'today': (s) => Scaffold(body: TodayPage(store: s, onSearch: () {}, onAdd: () {})),
     'tickets': (s) => Scaffold(body: TicketsPage(store: s)),
     'stats': (s) => Scaffold(body: StatsPage(store: s)),

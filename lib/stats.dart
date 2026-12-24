@@ -146,7 +146,7 @@ class _StatsPageState extends State<StatsPage> {
                   mainAxisExtent: 82 + MediaQuery.textScalerOf(context).scale(96),
                 ),
                 children: [
-                  _kpi('SHOWS', '${cur.length}', _delta(cur.length, prev.length), 'times at the counter',
+                  _kpi('SHOWS', '${cur.length}', _delta(cur.length, prev.length), 'times shown',
                       _bars(counts.length > 30 ? counts.sublist(counts.length - 30) : counts)),
                   _kpi('ACTIVE DAYS', '${(activeDays / span * 100).round()}%', _delta(activeDays, prevActive),
                       '$activeDays of $span days', _dayGrid(days, today, math.min(span, 35))),

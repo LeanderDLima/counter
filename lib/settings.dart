@@ -1097,7 +1097,7 @@ class _ProfilePageState extends State<ProfilePage> {
               if (got != null) _set('bg', got);
             },
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
-            label: Text(bg.isEmpty ? 'UPLOAD A PICTURE' : 'CHANGE PICTURE'),
+            label: Text(bg.isEmpty ? 'Upload a picture' : 'Change picture'),
           ),
         ),
         if (bg.isNotEmpty) ...[
@@ -1405,7 +1405,7 @@ Future<void> pickCurrency(BuildContext context, Store store) {
               store.put('currency', custom.text.trim());
               Navigator.pop(ctx);
             },
-            child: const Text('USE'),
+            child: const Text('Use'),
           ),
         ]),
       ]),

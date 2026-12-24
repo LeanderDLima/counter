@@ -145,7 +145,9 @@ ThemeData buildTheme(Color accent) {
         builders: {for (final p in TargetPlatform.values) p: const CounterPages()}),
     actionIconTheme: ActionIconThemeData(
         backButtonIconBuilder: (_) => const Icon(Icons.arrow_back_ios_new_rounded, size: 18)),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(textStyle: word)),
+    textButtonTheme: TextButtonThemeData(
+        // quiet, so Cancel never looks like Delete; the accent is for the main button
+        style: TextButton.styleFrom(textStyle: word, foregroundColor: Pal.ink)),
     filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
             textStyle: word,
@@ -155,6 +157,9 @@ ThemeData buildTheme(Color accent) {
             textStyle: word,
             side: const BorderSide(color: Pal.line),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.box)))),
+    chipTheme: ChipThemeData(
+        side: const BorderSide(color: Pal.line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Round.tile))),
     appBarTheme: AppBarTheme(
       backgroundColor: Pal.bg,
       surfaceTintColor: Colors.transparent,

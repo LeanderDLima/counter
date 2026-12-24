@@ -37,6 +37,8 @@ Leander moves an idea out of this list. Write the date it was added next to it.
 - Buttons are written like words ("Cancel", "Save"). The pixel capitals are for labels.
 - Four corner sizes instead of 23, and the tiniest labels are a little bigger. Cards, tickets and seat maps keep their own shapes.
 - The little codes on panels (S-02, F-01) are gone: several meant two different things. Cards keep theirs (C-01).
+- Fixed: cards in the grid didn't fit on small phones and with Bigger text. They shrink as a whole now, and MEMBER SINCE stays off them because it ran into the number.
+- Cancel is cream, so it no longer looks like Delete. The choice buttons in the editors have a quieter outline.
 - Fixed: "Ask before deleting" said a delete can't be undone. It can, for a few seconds, and now it says so.
 - Tests: all of these are checked on every build.
 

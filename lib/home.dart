@@ -1584,7 +1584,14 @@ class _GridTile extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: Stack(children: [
-        CardFace(card: c, store: store, showIcon: false, animate: false, shadow: false),
+        // the words on a card have a smallest size they fit at: on a narrow phone
+        // the whole card is drawn at that size and shrunk, instead of cut off
+        LayoutBuilder(builder: (context, box) {
+          final face = CardFace(card: c, store: store, showIcon: false, animate: false, shadow: false);
+          final least = MediaQuery.textScalerOf(context).scale(182);
+          if (box.maxWidth >= least) return face;
+          return FittedBox(child: SizedBox(width: least, height: least / 1.586, child: face));
+        }),
         if (c.data['pinned'] == true)
           Positioned(
             top: 8,

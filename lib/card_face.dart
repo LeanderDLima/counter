@@ -143,7 +143,9 @@ class CardFace extends StatelessWidget {
                                 child: Text(hide ? '•••• ••••' : emb,
                                     maxLines: 1, overflow: TextOverflow.clip, style: emboss(22)),
                               ),
-                              Text(
+                              // a small card (the grid) has no room for both
+                              if (w >= 240)
+                                Text(
                                   'MEMBER SINCE\n${two(made.month)}/${(made.year % 100).toString().padLeft(2, '0')}',
                                   textAlign: TextAlign.right,
                                   style: pixel(6, color: alpha(fg, 0.7), height: 1.4)),
